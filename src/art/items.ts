@@ -203,9 +203,67 @@ export const CLASS_ART: Record<string, ItemPicture> = {
     \/\/\/\/
 `,
   },
+  Clocks: {
+    glow: '|_',
+    picture: String.raw`
+    .-----.
+   /   |   \
+  |    |    |
+  |    '--  |
+  |         |
+   \       /
+    '-----'
+`,
+  },
 };
 
 export const ITEM_ART: Record<string, ItemPicture> = {
+  'lag-spike': {
+    glow: '/\\_',
+    picture: String.raw`
+        /\
+       /  \
+      /    \
+  ___/      \  /\__
+             \/
+  [ 9999 ms ]
+`,
+  },
+  'interrupt-switch': {
+    glow: '!',
+    picture: String.raw`
+    .-------.
+    |  /!\  |
+    |  ===  |
+    | |   | |
+    | |ON | |
+    | |___| |
+    '-------'
+`,
+  },
+  'task-scheduler': {
+    glow: '#x',
+    picture: String.raw`
+   _|_____|_
+  |=========|
+  |x|x|x|#|#|
+  |x|x|#|#| |
+  |#|#| | | |
+  |_|_|_|_|_|
+`,
+  },
+  'real-time-kernel': {
+    glow: '>*',
+    picture: String.raw`
+     .-*-*-.
+   -/   |   \-
+  -|  > | >> |-
+  -|    '--* |-
+  -|  >>>    |-
+   -\       /-
+     '-----'
+`,
+  },
   // Evolved items
   'plasma-edge': {
     tints: { hot: '*.~' },

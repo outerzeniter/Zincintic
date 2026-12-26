@@ -1,6 +1,6 @@
 // The basic things effects are made of. Each takes a fight and returns the changed one.
 
-import { distance } from './board.ts';
+import { canSee, distance } from './board.ts';
 import type { Effect, Reach } from './effects.ts';
 import type { Fight, Opponent, Random } from './fight.ts';
 import type { Card } from './items.ts';
@@ -21,12 +21,12 @@ export function takeHit<T extends Body>(body: T, damage: number, pierce = false)
   };
 }
 
-/** Changes the target, or every enemy still standing. */
+/** Changes the target, or every enemy still standing. Whoever is in the fog can't be reached. */
 function changeEnemies(fight: Fight, all: boolean | undefined, change: (o: Opponent) => Opponent): Fight {
   return {
     ...fight,
     opponents: fight.opponents.map((opponent, index) =>
-      opponent.health > 0 && (all || index === fight.target) ? change(opponent) : opponent,
+      opponent.health > 0 && (all || index === fight.target) && canSee(fight, opponent.tile) ? change(opponent) : opponent,
     ),
   };
 }

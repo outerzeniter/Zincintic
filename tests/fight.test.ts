@@ -3,8 +3,8 @@ import { describe, test } from 'node:test';
 
 import type { Area, Tile } from '../src/game/board.ts';
 import {
-  block, burn, charge, chill, cleanse, damage, describePerk, draw, echo, type Effect, enhance, heal, keep, type Perk,
-  poison, power, shock, thorns, weaken,
+  block, burn, charge, chill, cleanse, damage, delay, describePerk, draw, echo, type Effect, enhance, heal, keep, type Perk,
+  poison, power, rush, shock, thorns, weaken,
 } from '../src/game/effects.ts';
 import { CIRCUITS, enemiesFor } from '../src/game/circuits.ts';
 import { describeMove, ENEMIES, type Enemy, type Move } from '../src/game/enemies.ts';
@@ -403,6 +403,89 @@ describe('the battlefield', () => {
   });
 });
 
+describe('fog', () => {
+  const at = (column: number, row: number): Tile => ({ column, row });
+  /** A big room where the only enemy stands this many tiles in front of you. */
+  const inFog = (away: number, changes: Partial<Enemy> = {}, options: Options = {}) =>
+    withFirst(
+      handOf([card(damage(6))], { size: { columns: 7, rows: 9 }, sight: 3, tile: at(3, 8), aimedAt: at(3, 8), enemies: [enemy(changes)], ...options }),
+      { tile: at(3, 8 - away) },
+    );
+
+  test('enemies that cannot see you do not attack, and come looking', () => {
+    assert.equal(endTurn(inFog(3), random).health, 24);
+    const hidden = endTurn(inFog(6), random);
+    assert.equal(hidden.health, 32);
+    assert.deepEqual([hidden.opponents[0].tile, hidden.opponents[0].moved], [at(3, 4), 0]);
+  });
+
+  test('you cannot reach what you cannot see', () => {
+    assert.equal(canPlay(inFog(3), card(damage(6))), true);
+    assert.equal(canPlay(inFog(4), card(damage(6))), false);
+    assert.equal(canPlay(inFog(4), card(damage(6), block(3))), true);
+    assert.equal(healths(play({ ...inFog(4), hand: [card(damage(6, { all: true }), block(3))] }))[0], 40);
+  });
+
+  test('artillery fires from the fog, over cover, and stays where it is', () => {
+    const crate: PlacedProp = { id: 'crate', tile: at(3, 7), hitsLeft: 2 };
+    const fired = endTurn(inFog(6, { type: 'artillery' }, { props: [crate] }), random);
+    assert.deepEqual([fired.health, fired.opponents[0].tile, fired.props[0].hitsLeft], [24, at(3, 2), 2]);
+    assert.equal(fired.statuses.weaken, 2);
+  });
+
+  test('the target moves to an enemy in sight', () => {
+    const fight = handOf([], { size: { columns: 7, rows: 9 }, sight: 3, tile: at(3, 8), aimedAt: at(3, 8) });
+    const apart = { ...fight, opponents: fight.opponents.map((o, i) => ({ ...o, tile: at(3, i === 0 ? 0 : 4) })) };
+    assert.equal(chooseTarget(apart, 0).target, 0, 'no change');
+    assert.equal(step(apart, at(3, 7), random).target, 1);
+  });
+
+  test('enemies find their way around props', () => {
+    const wall = [2, 3, 4].map((column): PlacedProp => ({ id: 'crate', tile: at(column, 3), hitsLeft: 2 }));
+    let fight = inFog(6, {}, { props: wall, maxHealth: 999, health: 999 });
+    for (let turn = 0; turn < 8; turn++) fight = endTurn(fight, random);
+    assert.ok(fight.opponents[0].tile.row > 3);
+  });
+});
+
+describe('turn order', () => {
+  const three = (hand: Card[]) => handOf(hand, { enemies: [enemy(), enemy(), enemy()], health: 99 });
+
+  test('enemies act in order, and those after you wait a turn', () => {
+    const fight = three([card(delay(1))]);
+    assert.deepEqual(fight.order, [0, 1, 2, 'you']);
+    assert.deepEqual(play(fight).order, [1, 0, 2, 'you']);
+    const late = play(three([card(delay(3))]));
+    assert.deepEqual(late.order, [1, 2, 'you', 0]);
+    const next = playTurn(late, random);
+    assert.deepEqual(next.steps.map((step) => step.enemy), [1, 2]);
+    assert.deepEqual(next.fight.order, [0, 1, 2, 'you']);
+    assert.deepEqual(playTurn(next.fight, random).steps.map((step) => step.enemy), [0, 1, 2]);
+  });
+
+  test('an enemy cannot be held back twice before it acts', () => {
+    const held = endTurn(play(handOf([card(delay(1))], { enemies: [enemy()] })), random);
+    assert.equal(held.health, 32);
+    const again = play({ ...held, hand: [card(delay(1))] });
+    assert.deepEqual(again.order, [0, 'you']);
+    assert.deepEqual(play({ ...held, hand: [card(rush(1))] }).order, [0, 'you']);
+    const acted = endTurn(again, random);
+    assert.equal(acted.health, 24);
+    assert.deepEqual(play({ ...acted, hand: [card(delay(1))] }).order, ['you', 0]);
+  });
+
+  test('rushing lets you act before the enemies you pass', () => {
+    const fight = play(three([card(rush(2))]));
+    assert.deepEqual(fight.order, [0, 'you', 1, 2]);
+    assert.equal(endTurn(fight, random).health, 91);
+  });
+
+  test('beaten enemies do not count as a place', () => {
+    const fight = withFirst(three([card(rush(1))]), { health: 0 });
+    assert.deepEqual(play({ ...fight, target: 1 }).order, [1, 'you', 2]);
+  });
+});
+
 describe('the first room', () => {
   test('rewards blocking the big hit', () => {
     const watchful = winRate(true);
@@ -425,7 +508,7 @@ function winRate(blocks: boolean) {
 /** Draws first, then attacks. With `blocks` it blocks before a hard hit; without, never. */
 function autoPlay(random: () => number, blocks: boolean): Fight {
   const { deck, perks, maxHealth } = equipment(STARTING_ITEMS, STARTING_LOADOUT);
-  const enemies = enemiesFor(CIRCUITS[0], { room: 0, classId: 'charge', laps: 0, seed: 0 });
+  const enemies = enemiesFor(CIRCUITS[0], 0, { room: 0, classId: 'charge', seed: 0 });
   let fight = startFight({ deck, perks, enemies, maxHealth }, random);
   while (fight.result === 'fighting') {
     const incoming = fight.opponents

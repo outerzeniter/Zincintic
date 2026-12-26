@@ -3,7 +3,7 @@
 
 import type { StatusId, Statuses } from './statuses.ts';
 
-export type EnemyType = 'machine' | 'thermal' | 'cryo' | 'toxic' | 'volt' | 'void';
+export type EnemyType = 'machine' | 'thermal' | 'cryo' | 'toxic' | 'volt' | 'void' | 'artillery';
 
 type TypeRules = {
   id: EnemyType;
@@ -16,6 +16,8 @@ type TypeRules = {
   startBlock?: number;
   /** What its hits leave on the player when they get past block. */
   onHit?: Statuses;
+  /** Fires in an arc: cover doesn't help, and it can hit you without seeing you. */
+  indirect?: boolean;
 };
 
 export const ENEMY_TYPES: TypeRules[] = [
@@ -25,6 +27,7 @@ export const ENEMY_TYPES: TypeRules[] = [
   { id: 'toxic', name: 'Toxic', text: 'Runs infected code. Its hits poison.', immune: 'poison', weakTo: 'burn', onHit: { poison: 1 } },
   { id: 'volt', name: 'Volt', text: 'Carries a live current. Its hits shock.', immune: 'shock', weakTo: 'chill', onHit: { shock: 2 } },
   { id: 'void', name: 'Void', text: 'Missing data. Its hits weaken you.', immune: 'chill', weakTo: 'shock', onHit: { weaken: 1 } },
+  { id: 'artillery', name: 'Artillery', text: 'Fires over cover and out of the fog. Its hits weaken you.', immune: 'shock', weakTo: 'burn', onHit: { weaken: 2 }, indirect: true },
 ];
 
 export const typeById = (id: EnemyType) => ENEMY_TYPES.find((type) => type.id === id)!;

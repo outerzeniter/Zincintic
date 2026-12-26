@@ -3,25 +3,38 @@
 
 import type { Random } from './fight.ts';
 
-export const COLUMNS = 5;
-export const ROWS = 4;
+export type Size = { columns: number; rows: number };
 
 export type Tile = { column: number; row: number };
 
-export const START: Tile = { column: 2, row: ROWS - 1 };
+/** The smallest room. Harder ones are bigger, see classes.ts. */
+export const SMALL: Size = { columns: 5, rows: 4 };
 
-export const TILES: Tile[] = Array.from({ length: COLUMNS * ROWS }, (_, index) => ({
-  column: index % COLUMNS,
-  row: Math.floor(index / COLUMNS),
-}));
+export const startTile = ({ columns, rows }: Size): Tile => ({
+  column: Math.floor(columns / 2),
+  row: rows - 1,
+});
+
+export const tilesOf = ({ columns, rows }: Size): Tile[] =>
+  Array.from({ length: columns * rows }, (_, index) => ({
+    column: index % columns,
+    row: Math.floor(index / columns),
+  }));
+
+export const keyOf = ({ column, row }: Tile) => `${column},${row}`;
 
 export const isSame = (a: Tile, b: Tile) => a.column === b.column && a.row === b.row;
 
-const isOnBoard = ({ column, row }: Tile) => column >= 0 && column < COLUMNS && row >= 0 && row < ROWS;
+const isOnBoard = ({ columns, rows }: Size, { column, row }: Tile) =>
+  column >= 0 && column < columns && row >= 0 && row < rows;
 
 /** How many tiles apart, counting a diagonal as one. */
 export const distance = (a: Tile, b: Tile) =>
   Math.max(Math.abs(a.column - b.column), Math.abs(a.row - b.row));
+
+/** Whether you can see a tile through the fog. Whoever stands there can see you just as well. */
+export const canSee = ({ tile, sight }: { tile: Tile; sight: number | null }, other: Tile) =>
+  sight === null || distance(tile, other) <= sight;
 
 /** Steps go straight, never diagonally. */
 export const DIRECTIONS: Tile[] = [
@@ -32,9 +45,9 @@ export const DIRECTIONS: Tile[] = [
 ];
 
 /** The next tile that way, or undefined at the edge. */
-export function nextTile(from: Tile, direction: Tile): Tile | undefined {
+export function nextTile(size: Size, from: Tile, direction: Tile): Tile | undefined {
   const tile = { column: from.column + direction.column, row: from.row + direction.row };
-  return isOnBoard(tile) ? tile : undefined;
+  return isOnBoard(size, tile) ? tile : undefined;
 }
 
 const inStraightLine = (a: Tile, b: Tile) =>
@@ -58,11 +71,11 @@ export type Area = keyof typeof AREAS;
 
 export const isInArea = (area: Area, center: Tile, tile: Tile) => AREAS[area](tile, center);
 
-/** Where each enemy starts, by how many there are. */
-const ENEMY_COLUMNS = [[2], [1, 3], [0, 2, 4], [0, 1, 3, 4], [0, 1, 2, 3, 4]];
-
-export const placeEnemies = (count: number, random: Random): Tile[] =>
-  ENEMY_COLUMNS[count - 1].map((column) => ({
-    column,
-    row: Math.floor(random() * 2),
+/** Spreads enemies out from left to right, in the back half of the room. */
+export function placeEnemies(size: Size, count: number, random: Random): Tile[] {
+  const share = size.columns / count;
+  return Array.from({ length: count }, (_, index) => ({
+    column: Math.floor((index + 0.5) * share),
+    row: Math.floor(random() * Math.floor(size.rows / 2)),
   }));
+}

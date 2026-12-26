@@ -138,6 +138,17 @@ const LIST: Enemy[] = [
       { name: 'Flux pinch', damage: 12, area: 'row' },
     ],
   },
+  {
+    id: 'packet-mortar',
+    name: 'Packet Mortar',
+    type: 'artillery',
+    health: 28,
+    moves: [
+      { name: 'Lob', damage: 7 },
+      { name: 'Range finder', block: 5 },
+      { name: 'Bombard', damage: 12, area: 'square' },
+    ],
+  },
   // Coolant Circuit
   {
     id: 'cryo-nanite',
@@ -215,6 +226,17 @@ const LIST: Enemy[] = [
       { name: 'Hot air', damage: 14, area: 'line' },
       { name: 'Smoke screen', block: 8, inflicts: { weaken: 2 }, area: 'square' },
       { name: 'Vent core', damage: 20, area: 'square' },
+    ],
+  },
+  {
+    id: 'frost-howitzer',
+    name: 'Frost Howitzer',
+    type: 'artillery',
+    health: 36,
+    moves: [
+      { name: 'Calibrate', block: 6 },
+      { name: 'Ice shell', damage: 11, inflicts: { chill: 2 } },
+      { name: 'Hailstorm', damage: 15, area: 'square' },
     ],
   },
   // Garden Circuit
@@ -296,6 +318,17 @@ const LIST: Enemy[] = [
       { name: 'Stack overflow', damage: 20, area: 'square' },
     ],
   },
+  {
+    id: 'spam-cannon',
+    name: 'Spam Cannon',
+    type: 'artillery',
+    health: 36,
+    moves: [
+      { name: 'Bulk mail', damage: 9, inflicts: { poison: 1 } },
+      { name: 'Load list', block: 7 },
+      { name: 'Mail bomb', damage: 16, area: 'square' },
+    ],
+  },
   // Dark Circuit
   {
     id: 'ghost-process',
@@ -373,6 +406,17 @@ const LIST: Enemy[] = [
       { name: 'Ghosting', damage: 11, inflicts: { poison: 2 }, area: 'row' },
       { name: 'Blank out', block: 12 },
       { name: 'Corrupt', damage: 20, inflicts: { burn: 2 } },
+    ],
+  },
+  {
+    id: 'orbital-relay',
+    name: 'Orbital Relay',
+    type: 'artillery',
+    health: 44,
+    moves: [
+      { name: 'Uplink', block: 8 },
+      { name: 'Ping', damage: 12 },
+      { name: 'Orbital strike', damage: 20, area: 'square' },
     ],
   },
 ];

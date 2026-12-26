@@ -5,6 +5,7 @@
 
 import { drawCards, gainBlock, healPlayer, hitEnemies, putStatus } from './actions.ts';
 import type { Fight, Random } from './fight.ts';
+import { delay as delayTarget, rush as rushAhead } from './order.ts';
 import { cleanStatuses } from './synthesis.ts';
 import { type StatusId, STATUSES } from './statuses.ts';
 
@@ -79,6 +80,20 @@ const INSTANT = {
     grows: true,
     apply: (fight, { amount }) => ({ ...fight, statuses: cleanStatuses(fight.statuses, amount) }),
   },
+  delay: {
+    name: 'Delay',
+    text: ({ amount }) => `delay ${amount}`,
+    help: 'The target drops this many places in the turn order. Behind you, it waits until your next turn is over. It has to act before it can be held back again.',
+    grows: false,
+    apply: (fight, { amount }) => delayTarget(fight, amount),
+  },
+  rush: {
+    name: 'Rush',
+    text: ({ amount }) => `rush ${amount}`,
+    help: 'You move up this many places in the turn order. The enemies you pass wait until your next turn is over.',
+    grows: false,
+    apply: (fight, { amount }) => rushAhead(fight, amount),
+  },
 } satisfies Record<string, EffectRules>;
 
 export type EffectId = keyof typeof INSTANT | StatusId;
@@ -118,6 +133,12 @@ export const thorns = maker('thorns');
 export const keep = maker('keep');
 export const echo = maker('echo');
 export const cleanse = maker('cleanse');
+export const delay = maker('delay');
+export const rush = maker('rush');
+
+/** Whether an effect does something to enemies, and not to you. */
+export const isOnEnemy = ({ type }: Effect) =>
+  type === 'damage' || type === 'delay' || (type in STATUSES && STATUSES[type as StatusId].goesOn === 'enemy');
 
 const sentence = (text: string) => text[0].toUpperCase() + text.slice(1);
 
@@ -174,12 +195,12 @@ export function describePerk({ when, every, effects }: Perk): string {
   return `${moment}: ${what}.`;
 }
 
-export type Keyword = { name: string; help: string };
+export type Keyword = { type: EffectId; name: string; help: string };
 
 /** Explanations for the effects a player may not know, each listed once. */
 export function keywords(effects: Effect[]): Keyword[] {
   return [...new Set(effects.map(({ type }) => type))].flatMap((type) => {
     const { name, help } = effectRules(type);
-    return help ? [{ name, help }] : [];
+    return help ? [{ type, name, help }] : [];
   });
 }

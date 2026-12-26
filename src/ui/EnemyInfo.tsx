@@ -40,6 +40,16 @@ export function EnemyInfo({ opponents }: { opponents: Opponent[] }) {
           );
         })}
         <Note>Block the whole hit and nothing it carries can reach you.</Note>
+        <Heading>Who acts when</Heading>
+        <Body>
+          The numbers show the order enemies act in once your turn ends. Cards with delay or rush change it.
+          An enemy that waits only acts after your next turn.
+        </Body>
+        <Heading>Fog</Heading>
+        <Body>
+          In big rooms everyone sees 3 tiles far. Out of sight, enemies can't attack you and you can't
+          attack them, but they come looking. Artillery fires out of the fog, over any cover.
+        </Body>
         <Heading>When statuses meet</Heading>
         <Reactions />
       </Sheet>

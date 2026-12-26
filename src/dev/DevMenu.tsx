@@ -115,9 +115,10 @@ function RoomPicker({ save, onOpen }: { save: Save; onOpen: (save: Save) => void
   const [room, setRoom] = useState(0);
   const [classId, setClass] = useState<ClassId>('charge');
   const [group, setGroup] = useState(0);
-  const { rooms } = circuitById(circuitId);
+  const circuit = circuitById(circuitId);
+  const { rooms } = circuit;
   const groups = 1 + (rooms[room].others?.length ?? 0);
-  const enemies = guards(rooms[room], group).map((id) => ENEMIES[id].name);
+  const enemies = guards(circuit, { room, classId, seed: group }).map((id) => ENEMIES[id].name);
 
   return (
     <>

@@ -270,10 +270,24 @@ def check_dev_mode(apk):
     tap("Unlock everything")
     wait_for("99999 parts")
     screenshot("10-dev-mode")
+    scroll_to("Overload")
+    tap("Overload")
     scroll_to("Fight here")
     tap("Fight here")
     wait_for("Scan the enemies")
     print("PASS: Dev Mode is a separate app and unlocks everything")
+
+    # The biggest rooms have fog and a view that moves along, so walk a few steps in one.
+    scroll_to("Step to row")
+    for _ in range(3):
+        tap("Step to row")
+    screenshot("11-fog")
+    scroll_to("End turn")
+    tap("End turn")
+    time.sleep(3)
+    if GAME in crashes():
+        fail("The game crashed in a big room")
+    print("PASS: a big room with fog can be played")
 
 
 if __name__ == "__main__":

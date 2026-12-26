@@ -337,7 +337,7 @@ export function update(save: Save, action: Action): Save {
       return { ...save, door: { ...save.door, class: easier.id, eased: save.door.eased + 1 } };
     }
     case 'winFight':
-      return save.door.state === 'open' ? clearRoom(save, save.door.seed, action.reward) : save;
+      return save.door.state === 'open' ? clearRoom(save, save.door, action.reward) : save;
     case 'scanCreature': {
       if (save.door.state !== 'cleared' || !save.door.reward.creature) return save;
       const { reward } = save.door;
@@ -497,8 +497,9 @@ function finishSession(save: Save, session: Session, now: number): Save {
   };
 }
 
-function clearRoom(save: Save, seed: number, reward: Reward): Save {
-  const enemies = guards(circuitById(save.circuit).rooms[save.room], seed);
+function clearRoom(save: Save, door: { class: ClassId; seed: number }, reward: Reward): Save {
+  const visit = { room: save.room, classId: door.class, seed: door.seed };
+  const enemies = guards(circuitById(save.circuit), visit);
   const progress = save.progress[save.circuit];
   const items = { ...save.items };
   const loadout = { ...save.loadout };

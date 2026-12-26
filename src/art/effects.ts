@@ -351,6 +351,42 @@ export const EFFECT_ART = {
      . .     
 `,
   ),
+  // An artillery hit. It covers all the tiles it lands on, so it is drawn wider.
+  shell: effect(
+    'power',
+    String.raw`
+          |              
+         \|/             
+          V              
+                         
+                         
+                         
+`,
+    String.raw`
+                         
+        . | .            
+      '  \|/  '          
+     - --(#)-- -         
+      .  /|\  .          
+                         
+`,
+    String.raw`
+      .  \ | /  .        
+   ' .  \###//  . '     
+  - --(#########)-- -    
+   . '  //###\  ' .     
+      '  / | \  '        
+     _.-'     '-._       
+`,
+    String.raw`
+     .  (    )  .        
+   (  )  .  .  (  )      
+  .   ( .    . )   .     
+    .   '    '   .       
+   ' .    __    . '      
+     _.-'    '-._        
+`,
+  ),
 } satisfies Record<string, Effect>;
 
 export type EffectName = keyof typeof EFFECT_ART;

@@ -8,7 +8,13 @@
 // Any size works: the game shrinks wide art until it fits. Ordinary keyboard characters line up
 // on every phone; other symbols may not.
 
-import type { Art } from './art.ts';
+import { type Art, flicker, type Tints } from './art.ts';
+
+/** Three frames from one picture, where the given characters flicker. */
+const flickering = (picture: string, characters: string, tints: Tints): Art => ({
+  frames: flicker(picture, characters),
+  tints,
+});
 
 export const ENEMY_ART: Record<string, Art> = {
   'sentry-node': {
@@ -1199,4 +1205,63 @@ export const ENEMY_ART: Record<string, Art> = {
 `,
     ],
   },
+  'packet-mortar': flickering(
+    String.raw`
+             .--.
+            / o /
+           /   /
+          / : /
+     ____/ : /__
+    |___/___/___|
+   /   \  ||  /   \
+  |  o  | [] |  o  |
+   \___/______\___/
+`,
+    'o:',
+    { hot: ':.', power: 'oO' },
+  ),
+  'frost-howitzer': flickering(
+    String.raw`
+                  __
+               .-'* |
+            .-' * .-'
+     __  .-' * .-'
+   _|~~|'__.-'
+  |  ~~~~  |___
+  |__[####]____|\
+   (O)(O)(O)(O)  \__
+`,
+    '*~',
+    { cold: '*+~-' },
+  ),
+  'spam-cannon': flickering(
+    String.raw`
+    ________ ____
+   |@ @ @ @|/   /|
+   | @ @ @ |===( >
+   |@ @ @ @|\___\|
+   '---.---'
+    ___|___  [>_]
+   /  .-.  \__/
+  |  ( @ )  |
+   \__'-'__/
+`,
+    '@=>',
+    { poison: '@o', shock: '=>' },
+  ),
+  'orbital-relay': flickering(
+    String.raw`
+        .  *  .
+   _      |      _
+  |#|__.--+--.__|#|
+  |#|__|  O  |__|#|
+  |#|  '--+--'  |#|
+        \ | /
+     .___\|/___.
+      \  ===  /
+       '-----'
+`,
+    '*#=',
+    { shock: '*+', void: '#=', hot: 'O' },
+  ),
 };

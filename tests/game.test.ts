@@ -8,8 +8,8 @@ import { CLASS_ART, ITEM_ART } from '../src/art/items.ts';
 import { MATERIAL_ART } from '../src/art/materials.ts';
 import { bountiesFor, TIERS } from '../src/game/bounties.ts';
 import { breakMinutes } from '../src/game/breaks.ts';
-import { CIRCUITS, circuitById, enemiesFor, openableRooms, visibleRooms } from '../src/game/circuits.ts';
-import { classFor } from '../src/game/classes.ts';
+import { CIRCUITS, circuitById, enemiesFor, guards, openableRooms, visibleRooms } from '../src/game/circuits.ts';
+import { CLASSES, classFor, type ClassId } from '../src/game/classes.ts';
 import { CREATURES } from '../src/game/creatures.ts';
 import { DAILY_CHANGES, dailyChange } from '../src/game/daily.ts';
 import { addDays, dayName, dayOf, daysBetween, monthName, readTime, startOfMonth, timeName, weekOf, weeksOf } from '../src/game/dates.ts';
@@ -254,13 +254,25 @@ describe('circuits', () => {
     assert.deepEqual(visibleRooms(dark, [0, 1]), [0, 1, 2, 3]);
   });
 
-  test('a Spark has fewer, weaker enemies and an Overload stronger ones', () => {
+  test('each difficulty has more or stronger enemies, in a bigger room', () => {
     const [starter] = CIRCUITS;
-    assert.equal(enemiesFor(starter, { room: 0, classId: 'spark', laps: 0, seed: 0 }).length, 1);
-    assert.equal(enemiesFor(starter, { room: 5, classId: 'spark', laps: 0, seed: 0 }).length, 1, 'the boss always shows up');
-    const health = (id: 'spark' | 'charge' | 'overload', laps = 0) => enemiesFor(starter, { room: 0, classId: id, laps, seed: 0 })[0].health;
-    assert.ok(health('spark') < health('charge') && health('charge') < health('overload'));
-    assert.ok(health('charge', 1) > health('charge'));
+    const met = (classId: ClassId, room = 0, laps = 0) => enemiesFor(starter, laps, { room, classId, seed: 0 });
+    assert.deepEqual(CLASSES.map(({ id }) => met(id).length), [1, 2, 3, 4]);
+    assert.deepEqual(CLASSES.map(({ id }) => met(id, 5).length), [1, 1, 2, 3], 'the boss always shows up');
+    assert.ok(met('spark')[0].health < met('charge')[0].health && met('charge')[0].health < met('overload')[0].health);
+    assert.ok(met('charge', 0, 1)[0].health > met('charge')[0].health);
+    const tiles = CLASSES.map(({ size }) => size.columns * size.rows);
+    assert.deepEqual(tiles, [...tiles].sort((a, b) => a - b));
+    for (const circuit of CIRCUITS) {
+      const group = guards(circuit, { room: 0, classId: 'surge', seed: 0 });
+      assert.equal(group.filter((id) => ENEMIES[id].type === 'artillery').length, 1, circuit.id);
+    }
+  });
+
+  test('every enemy a room held counts as beaten', () => {
+    const open: Save = { ...NEW_SAVE, door: { state: 'open', class: 'overload', seed: 0, minutes: 90, eased: 0 } };
+    const won = run(open, { type: 'winFight', reward: { parts: 1, items: [], materials: {}, creature: null } });
+    assert.deepEqual(won.beaten, ['sentry-node', 'voltage-spike', 'packet-mortar']);
   });
 
   test('every item can be found somewhere or merged, but not both', () => {

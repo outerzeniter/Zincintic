@@ -7,7 +7,7 @@ import { isAimed, type Move } from '../game/enemies.ts';
 import type { EnemyStep, Fight } from '../game/fight.ts';
 import { type Card, ITEMS } from '../game/items.ts';
 import { type PlacedProp, propById } from '../game/props.ts';
-import type { EnemyType } from '../game/types.ts';
+import { type EnemyType, typeById } from '../game/types.ts';
 
 /** The player, or the index of an enemy. */
 export type Body = 'you' | number;
@@ -23,6 +23,8 @@ export type Scene = {
   /** Who moves. */
   actor: Body;
   hits: Hit[];
+  /** Plays over the tiles an attack was aimed at, whether it hit anyone or not. */
+  ground?: EffectName;
 };
 
 const BY_EFFECT: Partial<Record<EffectId, EffectName>> = {
@@ -54,6 +56,7 @@ const BY_TYPE: Record<EnemyType, EffectName> = {
   toxic: 'toxin',
   volt: 'spark',
   void: 'void',
+  artillery: 'smash',
 };
 
 const ON_ENEMIES: EffectId[] = ['damage', 'burn', 'chill', 'poison', 'shock', 'weaken'];
@@ -92,7 +95,8 @@ export function sceneOfMove({ enemy, move, fight }: EnemyStep, before: Fight): S
   if (effect || own !== 0) hits.push({ on: enemy, effect: effect ?? (own < 0 ? 'slash' : 'heal'), change: own });
   // A move can also blow up a prop next to other enemies.
   const others = blastHits(before, fight, 'fire').filter(({ on }) => on !== 'you' && on !== enemy);
-  return { actor: enemy, hits: [...hits, ...others] };
+  const ground = typeById(type).indirect && isAimed(move) ? 'shell' : undefined;
+  return { actor: enemy, hits: [...hits, ...others], ground };
 }
 
 export function sceneOfShot({ id }: PlacedProp, before: Fight, after: Fight): Scene {

@@ -1,7 +1,7 @@
 // Things that stand in a room. Each is plain data, and its picture is in src/art/props.ts under the
 // same id. To add one, add it here, draw it, and put its id in a Circuit's props in circuits.ts.
 
-import { isSame, type Tile, TILES } from './board.ts';
+import { isSame, type Size, type Tile, tilesOf } from './board.ts';
 import { charge, draw, type Effect, heal } from './effects.ts';
 import type { Random } from './fight.ts';
 import type { Statuses } from './statuses.ts';
@@ -14,8 +14,6 @@ export type Prop = {
   id: PropId;
   name: string;
   text: string;
-  /** The rows it can turn up in. Solid ones stay out of the front row, so you can always move. */
-  rows: number[];
   /** Nobody can stand on a solid prop. The others are picked up by stepping on them. */
   solid?: boolean;
   /** Halves this many hits on whoever stands right behind it, then breaks. */
@@ -31,13 +29,12 @@ export const PROPS: Prop[] = [
     id: 'crate',
     name: 'Server crate',
     text: 'Stand right behind it and hits on you are halved. It breaks after 2.',
-    rows: [1, 2],
     solid: true,
     hits: 2,
   },
-  { id: 'battery', name: 'Battery', text: 'Step on it for 1 more charge.', rows: [1, 2, 3], gives: [charge(1)] },
-  { id: 'repair-kit', name: 'Repair kit', text: 'Step on it to heal 5.', rows: [1, 2, 3], gives: [heal(5)] },
-  { id: 'data-chip', name: 'Data chip', text: 'Step on it to draw 2 cards.', rows: [1, 2, 3], gives: [draw(2)] },
+  { id: 'battery', name: 'Battery', text: 'Step on it for 1 more charge.', gives: [charge(1)] },
+  { id: 'repair-kit', name: 'Repair kit', text: 'Step on it to heal 5.', gives: [heal(5)] },
+  { id: 'data-chip', name: 'Data chip', text: 'Step on it to draw 2 cards.', gives: [draw(2)] },
   tank('fuel-cell', 'Fuel cell', 'burn 2', { burn: 2 }),
   tank('coolant-tank', 'Coolant tank', 'chill 3', { chill: 3 }),
   tank('spore-pod', 'Spore pod', 'poison 2', { poison: 2 }),
@@ -50,7 +47,6 @@ function tank(id: PropId, name: string, leaves: string, statuses: Statuses): Pro
     id,
     name,
     text: `Blows up when shot or hit: ${damage} damage and ${leaves} to everyone within 1 tile, you too.`,
-    rows: [0, 1, 2],
     solid: true,
     blast: { damage, statuses },
   };
@@ -60,14 +56,19 @@ export const propById = (id: PropId) => PROPS.find((prop) => prop.id === id)!;
 
 export type PlacedProp = { id: PropId; tile: Tile; hitsLeft: number };
 
-/** Puts each prop on a random free tile in the rows it can be in. */
-export function placeProps(ids: PropId[], taken: Tile[], random: Random): PlacedProp[] {
+/**
+ * Puts each prop on a random free tile. Solid ones stay out of the front row, so you can always move,
+ * and only what blows up can stand against the back wall, where you couldn't use the rest.
+ */
+export function placeProps(size: Size, ids: PropId[], taken: Tile[], random: Random): PlacedProp[] {
   const placed: PlacedProp[] = [];
   for (const id of ids) {
-    const { rows, hits = 1 } = propById(id);
-    const free = TILES.filter(
+    const { hits = 1, solid, blast } = propById(id);
+    const free = tilesOf(size).filter(
       (tile) =>
-        rows.includes(tile.row) && ![...taken, ...placed.map((prop) => prop.tile)].some((t) => isSame(t, tile)),
+        (!solid || tile.row < size.rows - 1) &&
+        (blast || tile.row > 0) &&
+        ![...taken, ...placed.map((prop) => prop.tile)].some((other) => isSame(other, tile)),
     );
     if (free.length === 0) continue;
     placed.push({ id, tile: free[Math.floor(random() * free.length)], hitsLeft: hits });

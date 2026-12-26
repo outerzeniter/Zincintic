@@ -54,7 +54,8 @@ export function Fighter({ body, playing, children, style }: Props) {
   );
 }
 
-function Effect({ hit: { effect, change } }: { hit: Hit }) {
+/** Plays once, with the health it changed. */
+export function Effect({ hit: { effect, change } }: { hit: Omit<Hit, 'on'> }) {
   const [frame, setFrame] = useState(0);
   useEffect(() => {
     const timer = setInterval(

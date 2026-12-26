@@ -10,8 +10,8 @@
 // Its picture is in src/art/items.ts, and its class's picture is used until it has its own.
 
 import {
-  block, burn, charge, chill, cleanse, damage, draw, echo, type Effect, heal, keep, type Perk, poison,
-  power, shock, thorns, type Trigger, weaken,
+  block, burn, charge, chill, cleanse, damage, delay, draw, echo, type Effect, heal, keep, type Perk, poison,
+  power, rush, shock, thorns, type Trigger, weaken,
 } from './effects.ts';
 import type { Card, CardStack, Extra, Item, Slot } from './items.ts';
 
@@ -591,6 +591,27 @@ const TOOLS: Item[] = [
     cards(1, 'Snap', 1, damage(9)),
     perk('Alarm', 'hurt', [draw(1)]),
   ),
+  tool(
+    'Clocks', 'Lag Spike', 'Everything is fine. It is just taking a moment.',
+    cards(1, 'Lag', 1, delay(2), damage(4)),
+    perk('Buffering', 'fightStart', [delay(1)]),
+    cards(1, 'Time Out', 2, delay(3), chill(4)),
+    perk('Packet Delay', 'turnStart', [weaken(3)], 2),
+  ),
+  tool(
+    'Clocks', 'Interrupt Switch', 'Excuse me. Excuse me. Excuse me.',
+    cards(1, 'Interrupt', 1, rush(1), block(3)),
+    perk('High Priority', 'fightStart', [rush(1)]),
+    cards(1, 'Cut In', 0, rush(1)),
+    perk('Do Not Disturb', 'turnStart', [block(4)], 3),
+  ),
+  tool(
+    'Clocks', 'Task Scheduler', 'It has you down for 3:15. Do not be late.',
+    cards(1, 'Reschedule', 1, delay(1), draw(1)),
+    perk('Time Slot', 'support', [charge(1)], 5),
+    cards(1, 'Move Up', 2, rush(2), draw(1)),
+    perk('Deadline', 'beaten', [rush(1)]),
+  ),
 ];
 
 /** Each is made by merging the two items named first. They never turn up as loot. */
@@ -731,6 +752,16 @@ const EVOLVED: Item[] = [
       perk('Standing Wave', 'fightStart', [keep(8), block(6)]),
       cards(1, 'Nova', 2, block(8), damage(12, ALL)),
       perk('Clean Room', 'turnStart', [cleanse(3)]),
+    ),
+  ),
+  evolved(
+    ['lag-spike', 'interrupt-switch'],
+    tool(
+      'Clocks', 'Real-Time Kernel', 'Now means now.',
+      cards(2, 'Preempt', 1, rush(1), delay(1)),
+      perk('Zero Latency', 'fightStart', [rush(2)]),
+      cards(1, 'Halt', 2, rush(3)),
+      perk('Tick Rate', 'turnStart', [charge(1)], 3),
     ),
   ),
 ];

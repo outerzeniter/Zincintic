@@ -1,11 +1,12 @@
 import { afflict, drawCards, shuffle, takeHit } from './actions.ts';
-import { isSame, placeEnemies, START, type Tile } from './board.ts';
-import { type Effect, effectRules, type Perk, type Trigger } from './effects.ts';
+import { canSee, distance, isSame, placeEnemies, type Size, SMALL, startTile, type Tile } from './board.ts';
+import { type Effect, effectRules, isOnEnemy, type Perk, type Trigger } from './effects.ts';
 import { type Enemy, isAimed, type Move } from './enemies.ts';
 import { gearById } from './enemyGear.ts';
 import type { Card } from './items.ts';
+import { type Actor, enemyOrder, isWaiting, startOrder } from './order.ts';
 import {
-  blowUp, coverOf, isInDanger, moveEnemy, propsHitBy, stepTiles, walkTo, wearCover,
+  blowUp, coverOf, hasYou, isInDanger, moveEnemy, propsHitBy, stepTiles, walkTo, wearCover,
 } from './positions.ts';
 import { type PlacedProp, placeProps, propById, type PropId } from './props.ts';
 import { addStatuses, afterTurn, damageBack, hitDamage, isFrozen, type Statuses } from './statuses.ts';
@@ -29,6 +30,10 @@ export type Opponent = {
   /** Statuses that reacted with each other since your last card or turn, by name. */
   reactions: string[];
   tile: Tile;
+  /** How many of its moves it has made. */
+  moved: number;
+  /** Something held it back past your turn, so it has to act before that can happen again. */
+  held: boolean;
 };
 
 export type Fight = {
@@ -47,6 +52,11 @@ export type Fight = {
   discard: Card[];
   /** The effects of equipped items, and how often the moment for each has come up. */
   perks: { perk: Perk; count: number }[];
+  size: Size;
+  /** How many tiles you and the enemies can see, or null without fog. */
+  sight: number | null;
+  /** Who acts next. See order.ts. */
+  order: Actor[];
   /** Where the player stands. */
   tile: Tile;
   /** Where the player stood when this turn started. The enemies' next moves are aimed there. */
@@ -66,13 +76,16 @@ type Setup = {
   maxHealth: number;
   props?: PropId[];
   slick?: boolean;
+  size?: Size;
+  sight?: number;
 };
 
 export function startFight(
-  { deck, perks = [], enemies, maxHealth, props = [], slick = false }: Setup,
+  { deck, perks = [], enemies, maxHealth, props = [], slick = false, size = SMALL, sight }: Setup,
   random: Random,
 ): Fight {
-  const tiles = placeEnemies(enemies.length, random);
+  const start = startTile(size);
+  const tiles = placeEnemies(size, enemies.length, random);
   const fight: Fight = {
     opponents: enemies.map((enemy, index) => ({
       enemy,
@@ -81,6 +94,8 @@ export function startFight(
       statuses: gearById(enemy.gear)?.startsWith ?? {},
       reactions: [],
       tile: tiles[index],
+      moved: 0,
+      held: false,
     })),
     target: 0,
     health: maxHealth,
@@ -94,34 +109,48 @@ export function startFight(
     hand: [],
     discard: [],
     perks: perks.map((perk) => ({ perk, count: 0 })),
-    tile: START,
-    aimedAt: START,
+    size,
+    sight: sight ?? null,
+    order: startOrder(enemies.length),
+    tile: start,
+    aimedAt: start,
     stepped: false,
     slick,
-    props: placeProps(props, [START, ...tiles], random),
+    props: placeProps(size, props, [start, ...tiles], random),
     result: 'fighting',
   };
-  const ready = drawCards(fight, HAND_SIZE, random);
+  const ready = drawCards(settle(fight), HAND_SIZE, random);
   return fire(fire(ready, 'fightStart', random), 'turnStart', random);
 }
 
 /** The enemy's next move, with what it will really do to you after statuses, cover and your steps. */
-export function nextMove(fight: Fight, { enemy, statuses }: Opponent): Move {
+export function nextMove(fight: Fight, opponent: Opponent): Move {
+  const { enemy, statuses, moved } = opponent;
   if (isFrozen(statuses)) return { name: 'Frozen' };
-  const move = enemy.moves[(fight.turn - 1) % enemy.moves.length];
+  if (!hasYou(fight, opponent)) return SEARCHING;
+  const move = enemy.moves[moved % enemy.moves.length];
   if (!isAimed(move)) return move;
   if (!isInDanger(fight, move, fight.tile)) return { ...move, misses: true };
   if (!move.damage) return move;
   const damage = hitDamage(move.damage, statuses, fight.statuses);
-  return { ...move, damage: coverOf(fight) ? Math.floor(damage / 2) : damage };
+  const covered = coverOf(fight) && !typeById(enemy.type).indirect;
+  return { ...move, damage: covered ? Math.floor(damage / 2) : damage };
 }
 
+/** What an enemy does while it can't see you. */
+const SEARCHING: Move = { name: 'Searching' };
+
+export const isSeen = (fight: Fight, { health, tile }: Opponent) => health > 0 && canSee(fight, tile);
+
 export function chooseTarget(fight: Fight, target: number): Fight {
-  return fight.opponents[target]?.health > 0 ? { ...fight, target } : fight;
+  const opponent = fight.opponents[target];
+  return opponent && isSeen(fight, opponent) ? { ...fight, target } : fight;
 }
 
 export function canPlay(fight: Fight, card: Card): boolean {
-  return fight.result === 'fighting' && card.cost <= fight.charge;
+  if (fight.result !== 'fighting' || card.cost > fight.charge) return false;
+  // A card that only does something to enemies needs one in sight.
+  return !card.effects.every(isOnEnemy) || isSeen(fight, fight.opponents[fight.target]);
 }
 
 export const isAttack = (card: Card) => card.effects.some(({ type }) => type === 'damage');
@@ -176,12 +205,16 @@ function celebrate(fight: Fight, standing: number, random: Random): Fight {
   return next;
 }
 
-/** Ends the fight if one side is down, and moves the target on if it was beaten. */
+/** Ends the fight if one side is down, and otherwise keeps the target on an enemy in sight. */
 function settle(fight: Fight): Fight {
   if (fight.opponents.every(({ health }) => health === 0)) return { ...fight, result: 'won' };
   if (fight.health === 0) return { ...fight, result: 'lost' };
-  if (fight.opponents[fight.target].health > 0) return fight;
-  return { ...fight, target: fight.opponents.findIndex(({ health }) => health > 0) };
+  if (isSeen(fight, fight.opponents[fight.target])) return fight;
+  const away = ({ tile }: Opponent) => distance(fight.tile, tile);
+  const [nearest] = fight.opponents
+    .filter((opponent) => opponent.health > 0)
+    .sort((a, b) => Number(isSeen(fight, b)) - Number(isSeen(fight, a)) || away(a) - away(b));
+  return { ...fight, target: fight.opponents.indexOf(nearest) };
 }
 
 /** What the next step costs. */
@@ -194,7 +227,7 @@ export const reachableTiles = (fight: Fight): Tile[] =>
 export function step(fight: Fight, tile: Tile, random: Random): Fight {
   if (!reachableTiles(fight).some((reachable) => isSame(reachable, tile))) return fight;
   const paid = { ...forgetReactions(fight), charge: fight.charge - stepCost(fight), stepped: true };
-  return walkTo(paid, tile, random);
+  return settle(walkTo(paid, tile, random));
 }
 
 export const canShoot = (fight: Fight, prop: PlacedProp) =>
@@ -213,7 +246,7 @@ export type EnemyStep = { enemy: number; move: Move; fight: Fight };
 export const endTurn = (fight: Fight, random: Random): Fight => playTurn(fight, random).fight;
 
 /**
- * Your statuses wear down, every enemy still standing moves, then you get a fresh hand. Also returns
+ * Your statuses wear down, the enemies before you in the order act, then you get a fresh hand. Also returns
  * each enemy's move on the way there, so the screen can show them one by one.
  */
 export function playTurn(fight: Fight, random: Random): { steps: EnemyStep[]; fight: Fight } {
@@ -231,11 +264,16 @@ export function playTurn(fight: Fight, random: Random): { steps: EnemyStep[]; fi
 
   const { health } = next;
   const standing = standingIn(next);
-  for (let index = 0; index < next.opponents.length && next.result === 'fighting'; index++) {
+  const acted: number[] = [];
+  while (next.result === 'fighting' && next.order[0] !== 'you') {
+    const [index, ...others] = next.order as number[];
+    next = { ...next, order: others };
     if (next.opponents[index].health === 0) continue;
     const move = nextMove(next, next.opponents[index]);
     next = settle(enemyTurn(next, index, move));
-    steps.push({ enemy: index, move, fight: next });
+    next = { ...next, order: [...next.order, index] };
+    acted.push(index);
+    if (move !== SEARCHING) steps.push({ enemy: index, move, fight: next });
   }
   const hurt = next.health < health;
   next = celebrate(next, standing, random);
@@ -249,15 +287,17 @@ export function playTurn(fight: Fight, random: Random): { steps: EnemyStep[]; fi
       turn: next.turn + 1,
       aimedAt: next.tile,
       stepped: false,
+      order: [...next.order.slice(1), 'you'],
       hand: [],
       discard: [...next.discard, ...next.hand],
     },
     HAND_SIZE,
     random,
   );
-  next.opponents.forEach((opponent, index) => {
-    next = moveEnemy(next, index, nextMove(next, opponent), random);
-  });
+  for (const index of acted) {
+    next = moveEnemy(next, index, nextMove(next, next.opponents[index]), random);
+  }
+  next = settle(next);
   if (hurt) next = fire(next, 'hurt', random);
   return { steps, fight: fire(next, 'turnStart', random) };
 }
@@ -277,6 +317,8 @@ function enemyTurn(fight: Fight, index: number, move: Move): Fight {
       health: Math.max(0, healed - worn.damage),
       block: move.block ?? 0,
       statuses: addStatuses(worn.statuses, move.gains ?? {}),
+      moved: opponent.moved + (move === SEARCHING ? 0 : 1),
+      held: false,
     };
   }
   let after: Fight = {
@@ -284,7 +326,7 @@ function enemyTurn(fight: Fight, index: number, move: Move): Fight {
     opponents: fight.opponents.map((other, i) => (i === index ? opponent : other)),
   };
   if (move.damage === undefined) return after;
-  if (!move.misses) after = wearCover(after);
+  if (!move.misses && !typeById(opponent.enemy.type).indirect) after = wearCover(after);
   return propsHitBy(fight, move).reduce(blowUp, after);
 }
 

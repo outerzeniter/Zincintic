@@ -1,3 +1,5 @@
+import { type Size, SMALL } from './board.ts';
+
 /** Longer sessions open tougher rooms. What a room holds depends on the exact time: see rewards.ts. */
 export type ClassId = 'spark' | 'charge' | 'surge' | 'overload';
 
@@ -12,13 +14,30 @@ export type SessionClass = {
   damage: number;
   /** How many enemies carry extra gear. */
   gear: number;
+  /** How many more or fewer enemies there are. Bosses always show up. */
+  extraEnemies: number;
+  size: Size;
+  /** How many tiles everyone can see. Left out for rooms without fog. */
+  sight?: number;
 };
 
 export const CLASSES: SessionClass[] = [
-  { id: 'spark', name: 'Spark', from: 5, room: 'a small room', health: 0.75, damage: 0.8, gear: 0 },
-  { id: 'charge', name: 'Charge', from: 25, room: 'a regular room', health: 1, damage: 1, gear: 1 },
-  { id: 'surge', name: 'Surge', from: 50, room: 'a tougher room', health: 1.15, damage: 1.15, gear: 2 },
-  { id: 'overload', name: 'Overload', from: 90, room: 'an elite room', health: 1.3, damage: 1.25, gear: 3 },
+  {
+    id: 'spark', name: 'Spark', from: 5, room: 'a small room', health: 0.75, damage: 0.8, gear: 0,
+    extraEnemies: -1, size: SMALL,
+  },
+  {
+    id: 'charge', name: 'Charge', from: 25, room: 'a regular room', health: 1, damage: 1, gear: 1,
+    extraEnemies: 0, size: { columns: 6, rows: 5 },
+  },
+  {
+    id: 'surge', name: 'Surge', from: 50, room: 'a big room with fog', health: 1, damage: 1, gear: 2,
+    extraEnemies: 1, size: { columns: 7, rows: 7 }, sight: 3,
+  },
+  {
+    id: 'overload', name: 'Overload', from: 90, room: 'a huge room with fog', health: 1.05, damage: 1.05, gear: 3,
+    extraEnemies: 2, size: { columns: 9, rows: 8 }, sight: 3,
+  },
 ];
 
 export function classFor(minutes: number): SessionClass {

@@ -1,12 +1,12 @@
 // Where everyone stands and what that does: stepping, cover, picking things up and blowing them up.
 
 import { afflict, takeHit } from './actions.ts';
-import { DIRECTIONS, distance, isInArea, isSame, nextTile, ROWS, type Tile } from './board.ts';
+import { canSee, DIRECTIONS, distance, isInArea, isSame, keyOf, nextTile, type Tile } from './board.ts';
 import { effectRules } from './effects.ts';
 import { isAimed, type Move } from './enemies.ts';
 import type { Fight, Opponent, Random } from './fight.ts';
 import { type PlacedProp, propById } from './props.ts';
-import { changedByType } from './types.ts';
+import { changedByType, typeById } from './types.ts';
 
 const propAt = (fight: Fight, tile: Tile) => fight.props.find((prop) => isSame(prop.tile, tile));
 
@@ -21,10 +21,10 @@ function isFree(fight: Fight, tile: Tile) {
 /** The tiles a step that way crosses. More than one on slick floors, none when something is in the way. */
 function pathOf(fight: Fight, direction: Tile): Tile[] {
   const path: Tile[] = [];
-  let next = nextTile(fight.tile, direction);
+  let next = nextTile(fight.size, fight.tile, direction);
   while (next && isFree(fight, next) && (fight.slick || path.length === 0)) {
     path.push(next);
-    next = nextTile(next, direction);
+    next = nextTile(fight.size, next, direction);
   }
   return path;
 }
@@ -47,15 +47,17 @@ export function walkTo(fight: Fight, tile: Tile, random: Random): Fight {
   return next;
 }
 
+/** Whether an enemy could attack you from where it stands. Artillery doesn't have to see you. */
+export const hasYou = (fight: Fight, { enemy, tile }: Opponent) =>
+  canSee(fight, tile) || typeById(enemy.type).indirect === true;
+
 /** Whether a move reaches this tile. Enemies aim at where you were when your turn started. */
 export const isInDanger = (fight: Fight, move: Move, tile: Tile) =>
   isAimed(move) && isInArea(move.area ?? 'cross', fight.aimedAt, tile);
 
-const inFrontOf = (tile: Tile) => nextTile(tile, { column: 0, row: -1 });
-
 /** What you are hiding behind, if anything. */
 export function coverOf(fight: Fight): PlacedProp | undefined {
-  const front = inFrontOf(fight.tile);
+  const front = nextTile(fight.size, fight.tile, { column: 0, row: -1 });
   const prop = front && propAt(fight, front);
   return prop && propById(prop.id).hits ? prop : undefined;
 }
@@ -91,15 +93,45 @@ export function blowUp(fight: Fight, prop: PlacedProp): Fight {
 export const propsHitBy = (fight: Fight, move: Move) =>
   fight.props.filter((prop) => propById(prop.id).blast && isInDanger(fight, move, prop.tile));
 
-/** An enemy about to attack comes a tile closer. One about to defend backs off. */
+/** How far an enemy goes each turn while it is looking for you. */
+const SEARCH_STEPS = 2;
+
+/**
+ * An enemy about to attack comes a tile closer, and one about to defend backs off. In the fog they come
+ * looking for you. Artillery stays where it is.
+ */
 export function moveEnemy(fight: Fight, index: number, move: Move, random: Random): Fight {
-  const { tile, health } = fight.opponents[index];
-  if (health === 0 || move.name === 'Frozen') return fight;
-  const steps = (to: Tile) => Math.abs(to.column - fight.tile.column) + Math.abs(to.row - fight.tile.row);
-  const closer = move.damage !== undefined ? 1 : -1;
-  const better = DIRECTIONS.map((direction) => nextTile(tile, direction)).filter(
+  const opponent = fight.opponents[index];
+  if (opponent.health === 0 || move.name === 'Frozen' || typeById(opponent.enemy.type).indirect) return fight;
+  if (canSee(fight, opponent.tile)) return walkEnemy(fight, index, move.damage !== undefined ? 1 : -1, random);
+  let next = fight;
+  for (let i = 0; i < SEARCH_STEPS; i++) next = walkEnemy(next, index, 1, random);
+  return next;
+}
+
+/** How many steps an enemy needs from each tile to reach you, around props. Keyed like `keyOf`. */
+export function stepsToYou(fight: Fight): Map<string, number> {
+  const steps = new Map([[keyOf(fight.tile), 0]]);
+  const reached = [fight.tile];
+  for (const tile of reached) {
+    for (const direction of DIRECTIONS) {
+      const next = nextTile(fight.size, tile, direction);
+      if (!next || steps.has(keyOf(next)) || propAt(fight, next)) continue;
+      steps.set(keyOf(next), steps.get(keyOf(tile))! + 1);
+      reached.push(next);
+    }
+  }
+  return steps;
+}
+
+/** Goes one tile closer to you with 1, or further away with -1. */
+function walkEnemy(fight: Fight, index: number, closer: 1 | -1, random: Random): Fight {
+  const { tile } = fight.opponents[index];
+  const all = stepsToYou(fight);
+  const steps = (to: Tile) => all.get(keyOf(to)) ?? Infinity;
+  const better = DIRECTIONS.map((direction) => nextTile(fight.size, tile, direction)).filter(
     // The front row stays yours, so enemies can't box you in.
-    (to): to is Tile => !!to && to.row < ROWS - 1 && !propAt(fight, to) && isFree(fight, to)
+    (to): to is Tile => !!to && to.row < fight.size.rows - 1 && !propAt(fight, to) && isFree(fight, to)
       && (steps(tile) - steps(to)) * closer > 0,
   );
   if (better.length === 0) return fight;

@@ -13,7 +13,9 @@ import {
   canPlay,
   canShoot,
   chooseTarget,
+  type Fight,
   CHARGE_PER_TURN,
+  isSeen,
   nextMove,
   type Opponent,
   SHOT_COST,
@@ -21,6 +23,8 @@ import {
 } from '../game/fight.ts';
 import { gearById } from '../game/enemyGear.ts';
 import { stackCards } from '../game/items.ts';
+import { enemyOrder, isWaiting } from '../game/order.ts';
+import { hasYou } from '../game/positions.ts';
 import { type PlacedProp, propById } from '../game/props.ts';
 import type { Action, Save } from '../game/save.ts';
 import { statusLabels, type Statuses } from '../game/statuses.ts';
@@ -36,6 +40,7 @@ import { FadeToBlack } from '../ui/FadeToBlack';
 import { Frame } from '../ui/Frame';
 import { GameCard } from '../ui/GameCard';
 import { HealthBar } from '../ui/HealthBar';
+import { offScreen } from '../ui/perspective';
 import { colors, fonts } from '../ui/theme';
 import { useBattle } from '../ui/useBattle';
 
@@ -55,6 +60,9 @@ export function FightScreen({ save, classId, dispatch }: Props) {
   // It may have been picked up or blown up since.
   const selected = chosen && fight.props.includes(chosen) ? chosen : null;
   const target = (index: number) => !enemiesMoving && battle.set(chooseTarget(fight, index));
+  const order = enemyOrder(fight);
+  // Artillery gives itself away by firing, even when you can't see it.
+  const known = order.filter((index) => hasYou(fight, fight.opponents[index]));
   const circuit = circuitById(save.circuit);
   const room = `Room ${save.room + 1}`;
 
@@ -109,22 +117,36 @@ export function FightScreen({ save, classId, dispatch }: Props) {
             <Backpack items={save.items} loadout={save.loadout} />
           </View>
         </View>
-        <View style={styles.enemies}>
-          {fight.opponents.map((opponent, index) => (
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          style={styles.enemyRow}
+          contentContainerStyle={styles.enemies}
+        >
+          {known.map((index) => (
             <EnemyBox
               key={index}
-              opponent={opponent}
+              opponent={fight.opponents[index]}
               // While it moves, it shows what it is doing instead of what comes next.
-              move={(playing?.scene.actor === index && playing.move) || nextMove(fight, opponent)}
+              move={(playing?.scene.actor === index && playing.move) || nextMove(fight, fight.opponents[index])}
+              place={isWaiting(fight, index) ? (enemiesMoving ? '' : 'Waits') : order.length > 1 ? `${order.indexOf(index) + 1}` : ''}
+              hidden={!isSeen(fight, fight.opponents[index])}
+              away={offScreen(fight.size, fight.tile, fight.opponents[index].tile)}
               targeted={index === fight.target}
               onPress={() => target(index)}
             />
           ))}
-        </View>
+          {order.length > known.length && (
+            <Text style={styles.inFog}>
+              {order.length - known.length}
+              {known.length > 0 && ' more'} in the fog
+            </Text>
+          )}
+        </ScrollView>
         <Battlefield
           fight={fight}
           playing={playing}
-          acting={typeof playing?.scene.actor === 'number' ? playing.scene.actor : null}
+          move={playing?.move ?? null}
           boss={!!circuit.rooms[save.room].boss}
           selected={selected}
           disabled={enemiesMoving}
@@ -140,7 +162,7 @@ export function FightScreen({ save, classId, dispatch }: Props) {
             {propById(selected.id).name}: {coloredText(propById(selected.id).text)}
           </Text>
         ) : (
-          fight.turn === 1 && <Text style={styles.tip}>{circuit.slick ? SLICK_TIP : STEP_TIP}</Text>
+          fight.turn <= 2 && <Text style={styles.tip}>{tipFor(fight)}</Text>
         )}
         <View style={styles.player}>
           <HealthBar name="You" health={fight.health} max={fight.maxHealth} block={fight.block} />
@@ -194,6 +216,13 @@ export function FightScreen({ save, classId, dispatch }: Props) {
   );
 }
 
+/** One short hint at a time, during the first turns. */
+function tipFor({ turn, slick, sight }: Fight) {
+  if (sight !== null && turn === 1) return FOG_TIP;
+  return slick ? SLICK_TIP : STEP_TIP;
+}
+
+const FOG_TIP = "Enemies in the fog can't attack you, unless they are artillery.";
 const STEP_TIP = 'Red tiles get hit next. Tap a dashed tile to step.';
 const SLICK_TIP = 'Slick floor: a step slides until something stops you.';
 
@@ -208,17 +237,24 @@ const TYPE_COLORS: Record<EnemyType, string> = {
   toxic: TINTS.poison,
   volt: TINTS.shock,
   void: TINTS.void,
+  artillery: TINTS.power,
 };
 
 type EnemyProps = {
   opponent: Opponent;
   move: Move;
+  /** When it acts, such as "1" for first. */
+  place: string;
+  /** It fires from the fog, so you only know it is there. */
+  hidden: boolean;
+  /** Where to look for it when it isn't on the screen. */
+  away: string | null;
   targeted: boolean;
   onPress: () => void;
 };
 
 /** An enemy's name, health and next move. */
-function EnemyBox({ opponent, move, targeted, onPress }: EnemyProps) {
+function EnemyBox({ opponent, move, place, hidden, away, targeted, onPress }: EnemyProps) {
   const { enemy, health, block, statuses, reactions } = opponent;
   const beaten = health === 0;
   const typeColor = TYPE_COLORS[enemy.type];
@@ -228,28 +264,36 @@ function EnemyBox({ opponent, move, targeted, onPress }: EnemyProps) {
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={[
-        enemy.name,
+        hidden ? 'Hidden enemy' : enemy.name,
         kind,
-        `${health} of ${enemy.health} health`,
+        !hidden && `${health} of ${enemy.health} health`,
         beaten ? 'beaten' : `next ${describeMove(move)}`,
+        place && (place === 'Waits' ? 'acts after your next turn' : `acts in place ${place}`),
+        hidden ? 'in the fog' : away,
         ...statusLabels(statuses),
       ]
         .filter(Boolean)
         .join(', ')}
-      accessibilityState={{ selected: targeted, disabled: beaten }}
-      disabled={beaten}
+      accessibilityState={{ selected: targeted, disabled: beaten || hidden }}
+      disabled={beaten || hidden}
       onPress={onPress}
       style={[styles.enemy, beaten && styles.faded]}
     >
       <Frame color={typeColor} glitching={targeted} style={styles.box}>
         <View style={[styles.kindBar, { backgroundColor: typeColor }]}>
-          <Text style={styles.kind}>{kind}</Text>
+          <Text style={[styles.kind, styles.grow]}>{kind}</Text>
+          <Text style={styles.kind}>{place}</Text>
         </View>
-        <HealthBar name={enemy.name} health={health} max={enemy.health} block={block} />
+        {hidden ? (
+          <Text style={styles.hidden}>In the fog</Text>
+        ) : (
+          <HealthBar name={enemy.name} health={health} max={enemy.health} block={block} />
+        )}
         <Text style={styles.move}>
           {beaten ? 'Beaten' : <MoveText move={move} />}
         </Text>
-        {!beaten && <StatusLine statuses={statuses} reactions={reactions} />}
+        {away && !hidden && <Text style={styles.away}>{away}</Text>}
+        {!beaten && !hidden && <StatusLine statuses={statuses} reactions={reactions} />}
       </Frame>
     </Pressable>
   );
@@ -297,7 +341,9 @@ const styles = StyleSheet.create({
   },
   topRight: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   class: { color: colors.muted, fontFamily: fonts.body, fontSize: 14 },
+  enemyRow: { flexGrow: 0, minHeight: 112 },
   enemies: {
+    flexGrow: 1,
     flexDirection: 'row',
     alignItems: 'stretch',
     justifyContent: 'center',
@@ -305,9 +351,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingTop: 4,
   },
-  enemy: { flex: 1, maxWidth: 260 },
+  enemy: { flexGrow: 1, flexBasis: 0, minWidth: 116, maxWidth: 260 },
+  inFog: { alignSelf: 'center', color: colors.muted, fontFamily: fonts.body, fontSize: 14 },
+  hidden: { color: colors.muted, fontFamily: fonts.body, fontSize: 15 },
+  away: { color: colors.muted, fontFamily: fonts.body, fontSize: 14 },
   box: { paddingHorizontal: 8, paddingBottom: 8, paddingTop: 6, gap: 4 },
-  kindBar: { paddingHorizontal: 6, paddingVertical: 1 },
+  kindBar: { flexDirection: 'row', gap: 6, paddingHorizontal: 6, paddingVertical: 1 },
   kind: { color: colors.background, fontFamily: fonts.bold, fontSize: 13 },
   move: { color: colors.text, fontFamily: fonts.bold, fontSize: 14 },
   effects: { color: colors.accent, fontFamily: fonts.bold, fontSize: 14 },

@@ -17,6 +17,9 @@ export const EFFECT_TINTS: Partial<Record<EffectId, Tint>> = {
   cleanse: 'heal',
   power: 'power',
   thorns: 'power',
+  delay: 'void',
+  rush: 'power',
+  charge: 'shock',
 };
 
 /** Words that are colored in rules and descriptions. A word also matches longer ones that start with it. */
@@ -25,7 +28,7 @@ const WORDS: Record<Tint, string[]> = {
   cold: ['cold', 'chill', 'cryo', 'freez', 'frozen', 'frost', 'ice', 'coolant'],
   poison: ['poison', 'toxi', 'corrosion', 'sludge', 'infect'],
   shock: ['shock', 'volt', 'superconduct', 'live current'],
-  void: ['weaken', 'void'],
+  void: ['weaken', 'void', 'delay'],
   block: ['block', 'shield', 'armor plating'],
   heal: ['heal', 'cleanse'],
   power: ['power', 'thorns'],

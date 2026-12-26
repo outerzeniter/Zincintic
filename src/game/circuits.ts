@@ -47,6 +47,8 @@ export type Circuit = {
   props: { always: PropId[]; sometimes: PropId[] };
   /** Each step slides on until something is in the way. */
   slick?: boolean;
+  /** Who joins the enemies in bigger rooms, in turn. */
+  joining: EnemyId[];
   /** Rooms stay off the map until you clear one next to them. */
   hidden?: boolean;
   /** Shows the study chip in the middle of the map. */
@@ -63,6 +65,7 @@ export const CIRCUITS: Circuit[] = [
     name: 'Starter Circuit',
     intro: 'One clean loop of six rooms.',
     props: { always: ['crate', 'crate', 'fuel-cell'], sometimes: ['battery', 'repair-kit', 'data-chip'] },
+    joining: ['packet-mortar', 'voltage-spike'],
     richness: 1,
     chip: true,
     rooms: [
@@ -85,7 +88,7 @@ export const CIRCUITS: Circuit[] = [
       {
         x: 200, y: 260,
         enemies: ['sentry-node', 'packet-sniffer'],
-        others: [['arc-welder', 'blown-fuse'], ['watchdog', 'laser-drone']],
+        others: [['arc-welder', 'blown-fuse'], ['watchdog', 'laser-drone'], ['packet-mortar', 'watchdog']],
       },
       { x: 80, y: 260, enemies: ['firewall'], boss: true },
     ],
@@ -100,6 +103,7 @@ export const CIRCUITS: Circuit[] = [
       'spark-pistol', 'visor-helm', 'scout-hood', 'coil-harness', 'grip-glove', 'knuckle-guard',
       'ground-boots', 'spring-boots', 'repair-drone', 'pulse-shield', 'wall-scanner', 'loot-finder',
       'snare-mine', 'shock-tile', 'buzz-flail', 'live-cable', 'spike-cuffs', 'spark-drone', 'tripwire',
+      'lag-spike', 'interrupt-switch',
     ],
   },
   {
@@ -107,6 +111,7 @@ export const CIRCUITS: Circuit[] = [
     name: 'Coolant Circuit',
     intro: 'A spiral that winds inward. The floors are slick, so every step slides.',
     props: { always: ['crate', 'crate', 'coolant-tank'], sometimes: ['battery', 'repair-kit', 'data-chip'] },
+    joining: ['frost-howitzer', 'cryo-nanite'],
     richness: 1.2,
     slick: true,
     rooms: [
@@ -135,7 +140,7 @@ export const CIRCUITS: Circuit[] = [
       {
         x: 50, y: 160,
         enemies: ['heat-sink', 'heat-sink'],
-        others: [['thermal-exhaust', 'coolant-spill'], ['live-conduit', 'heat-sink']],
+        others: [['thermal-exhaust', 'coolant-spill'], ['live-conduit', 'heat-sink'], ['frost-howitzer', 'heat-sink']],
       },
       { x: 200, y: 160, enemies: ['absolute-zero'], boss: true },
     ],
@@ -144,7 +149,7 @@ export const CIRCUITS: Circuit[] = [
       'frost-flail', 'coolant-tank', 'ice-drone', 'trident-node', 'coil-crossbow', 'piston-maul',
       'twin-shards', 'rail-rifle', 'antenna-helm', 'fiber-cloak', 'wrist-coil', 'quiet-boots',
       'decoy-drone', 'wall-panel', 'foam-canister', 'ice-trap', 'skid-boots', 'mirror-visor',
-      'mirror-shield', 'magnet-boots',
+      'mirror-shield', 'magnet-boots', 'task-scheduler',
     ],
   },
   {
@@ -152,6 +157,7 @@ export const CIRCUITS: Circuit[] = [
     name: 'Garden Circuit',
     intro: 'The path branches, and you choose which way to grow. Every branch leads to the boss.',
     props: { always: ['crate', 'crate', 'spore-pod'], sometimes: ['battery', 'repair-kit', 'data-chip'] },
+    joining: ['spam-cannon', 'malware-pod'],
     richness: 1.4,
     rooms: [
       {
@@ -173,7 +179,7 @@ export const CIRCUITS: Circuit[] = [
       {
         x: 250, y: 50,
         enemies: ['corroded-server', 'malware-pod'],
-        others: [['memory-dump', 'spam-relay']],
+        others: [['memory-dump', 'spam-relay'], ['spam-cannon', 'pin-crusher']],
       },
       {
         x: 250, y: 160,
@@ -194,6 +200,7 @@ export const CIRCUITS: Circuit[] = [
     name: 'Dark Circuit',
     intro: 'Rooms stay hidden until you clear the one next to them. Dead ends hold extra loot.',
     props: { always: ['crate', 'crate', 'void-cell'], sometimes: ['battery', 'repair-kit', 'data-chip'] },
+    joining: ['orbital-relay', 'ghost-process'],
     richness: 1.6,
     hidden: true,
     rooms: [
@@ -217,7 +224,7 @@ export const CIRCUITS: Circuit[] = [
       {
         x: 250, y: 160,
         enemies: ['stealth-turret', 'ghost-process'],
-        others: [['dead-pixel', 'dead-pixel'], ['stealth-turret', 'signal-jammer']],
+        others: [['dead-pixel', 'dead-pixel'], ['stealth-turret', 'signal-jammer'], ['orbital-relay', 'dead-pixel']],
       },
       {
         x: 250, y: 50,
@@ -268,30 +275,34 @@ export function wirePath(circuit: Circuit, wire: Wire): string {
   return `M${a.x + right * half} ${a.y}H${b.x - right * turn}L${b.x} ${a.y + down * turn}V${b.y - down * half}`;
 }
 
+export type Visit = { room: number; classId: ClassId; seed: number };
+
 /** The enemies in a room on this visit. The seed belongs to the visit, so a retry meets the same ones. */
-export function guards({ enemies, others = [] }: Room, seed: number): EnemyId[] {
+export function guards({ rooms, joining }: Circuit, { room, classId, seed }: Visit): EnemyId[] {
+  const { enemies, others = [], boss } = rooms[room];
   const groups = [enemies, ...others];
-  return groups[seed % groups.length];
+  const group = groups[seed % groups.length];
+  const { extraEnemies } = classById(classId);
+  if (extraEnemies < 0) return boss ? group : group.slice(0, Math.max(1, group.length + extraEnemies));
+  // One of each is enough before anyone comes twice.
+  const fresh = joining.filter((id) => !group.includes(id));
+  const pool = [...fresh, ...joining.filter((id) => group.includes(id))];
+  return [...group, ...Array.from({ length: extraEnemies }, (_, index) => pool[index % pool.length])];
 }
 
 const HEALTH_PER_LAP = 0.15;
 const DAMAGE_PER_LAP = 0.1;
 
-export type Visit = { room: number; classId: ClassId; laps: number; seed: number };
-
 /** The enemies behind a door, made easier or harder by the session's class and earlier laps. */
-export function enemiesFor(circuit: Circuit, { room, classId, laps, seed }: Visit): Enemy[] {
+export function enemiesFor(circuit: Circuit, laps: number, visit: Visit): Enemy[] {
+  const { room, classId, seed } = visit;
   const { health, damage, gear } = classById(classId);
-  const { boss } = circuit.rooms[room];
-  const enemies = guards(circuit.rooms[room], seed);
-  // A Spark opens a small room, with one enemy fewer.
-  const present = classId === 'spark' && !boss && enemies.length > 1 ? enemies.slice(0, -1) : enemies;
   const healthBy = health * (1 + laps * HEALTH_PER_LAP);
   const damageBy = damage * (1 + laps * DAMAGE_PER_LAP);
   // The very first room is for learning, so nobody there carries anything extra.
   const geared = circuit === CIRCUITS[0] && room === 0 && laps === 0 ? 0 : gear;
 
-  return present.map((id, index) => {
+  return guards(circuit, visit).map((id, index) => {
     const enemy = ENEMIES[id];
     return {
       ...enemy,

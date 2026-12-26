@@ -11,6 +11,7 @@ import { listMaterials, upgradeCost } from '../game/materials.ts';
 import { type Action, canMerge, canUpgrade, type Save } from '../game/save.ts';
 import { coloredText } from './coloredText';
 import { Body, Button, Heading, Name, Note, Panel, Title } from './components';
+import { EffectIcon, EffectIcons } from './EffectIcon';
 import { GameCard } from './GameCard';
 import { ItemArt } from './ItemArt';
 import { MaterialGrid } from './MaterialGrid';
@@ -57,6 +58,7 @@ export function ItemPage({ id, save, dispatch, onMerge }: Props) {
       {stats.perks.map((perk) => (
         <Panel key={perk.name} highlight>
           <Name>{perk.name}</Name>
+          <EffectIcons inRow effects={perk.effects} size={18} />
           <Body>{coloredText(describePerk(perk))}</Body>
         </Panel>
       ))}
@@ -75,9 +77,12 @@ export function ItemPage({ id, save, dispatch, onMerge }: Props) {
         <>
           <Heading>What the words mean</Heading>
           <Panel>
-            {words.map(({ name, help }) => (
+            {words.map(({ type, name, help }) => (
               <View key={name}>
-                <Name>{coloredText(name)}</Name>
+                <View style={styles.word}>
+                  <EffectIcon type={type} size={18} />
+                  <Name>{coloredText(name)}</Name>
+                </View>
                 <Note>{coloredText(help)}</Note>
               </View>
             ))}
@@ -174,6 +179,7 @@ function Evolution({ into, save, dispatch, onMerge }: EvolutionProps) {
 }
 
 const styles = StyleSheet.create({
+  word: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   art: { height: 150 },
   evolution: { height: 120 },
   cards: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },

@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-na
 import { isAttack } from '../game/fight.ts';
 import { type Card, describeCard } from '../game/items.ts';
 import { coloredText } from './coloredText';
+import { EffectIcons } from './EffectIcon';
 import { Frame } from './Frame';
 import { ItemArt } from './ItemArt';
 import { colors, fonts } from './theme';
@@ -56,6 +57,7 @@ export function GameCard({ card, count, disabled = false, boosted = false, onPre
           </Text>
         </View>
         <View style={styles.picture}>
+          <EffectIcons effects={card.effects} />
           {card.item && <ItemArt id={card.item} maxFontSize={11} style={styles.art} />}
         </View>
         <Text style={styles.text}>{coloredText(describeCard(card))}</Text>
@@ -124,10 +126,12 @@ const styles = StyleSheet.create({
   name: { flex: 1, color: colors.text, fontFamily: fonts.bold, fontSize: 15, lineHeight: 18 },
   picture: {
     flex: 1,
+    flexDirection: 'row',
     borderWidth: 1,
     borderColor: colors.line,
     backgroundColor: colors.background,
-    padding: 4,
+    padding: 5,
+    gap: 4,
   },
   art: { flex: 1 },
   text: { color: colors.text, fontFamily: fonts.body, fontSize: 14, lineHeight: 18 },
