@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react';
 import { StyleSheet, Text } from 'react-native';
 
-import { formatClock } from '../game/duration.ts';
 import { colors, fonts } from './theme';
 
-/** Counts down the break. It only reminds: a fight is never cut off. */
+/**
+ * Counts down the break in whole minutes, so nothing ticks during a fight. It only reminds: a
+ * fight is never cut off.
+ */
 export function BreakTimer({ endsAt }: { endsAt: number | null }) {
   const [now, setNow] = useState(Date.now);
 
@@ -15,10 +17,10 @@ export function BreakTimer({ endsAt }: { endsAt: number | null }) {
   }, [endsAt]);
 
   if (endsAt === null) return null;
-  const left = endsAt - now;
+  const minutes = Math.ceil((endsAt - now) / 60_000);
   return (
-    <Text style={[styles.text, left <= 0 && styles.over]}>
-      {left > 0 ? `Break ${formatClock(left)}` : 'Break over'}
+    <Text style={[styles.text, minutes <= 0 && styles.over]}>
+      {minutes > 0 ? `Break: ${minutes} min` : 'Break over'}
     </Text>
   );
 }

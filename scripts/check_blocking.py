@@ -38,6 +38,7 @@ def fail(message):
     print("On screen:", shell("dumpsys window displays | grep mCurrentFocus", check=False).strip())
     print("Labels:", [n.get("text") or n.get("content-desc") for n in elements() if
                       n.get("text") or n.get("content-desc")])
+    print("Screen reader:", shell("uiautomator dump /sdcard/ui.xml 2>&1", check=False).strip())
     print("Services:", shell(f"dumpsys activity services {GAME}", check=False)[:1500])
     print(adb("logcat", "-d", "-t", "120", "-s", "AndroidRuntime:E", "ReactNativeJS:V",
               "FocusBlocker:V", "ActivityManager:W", check=False))
