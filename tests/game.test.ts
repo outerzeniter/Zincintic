@@ -12,7 +12,10 @@ import { DAILY_CHANGES, dailyChange } from '../src/game/daily.ts';
 import { addDays, dayName, dayOf, daysBetween, weekOf } from '../src/game/dates.ts';
 import { formatMinutes, parseMinutes } from '../src/game/duration.ts';
 import { ENEMIES } from '../src/game/enemies.ts';
-import { buildDeck, describeCard, ITEMS, maxHealth, STARTING_ITEMS, STARTING_LOADOUT } from '../src/game/items.ts';
+import {
+  describeCard, equipment, EVOLVED_ITEMS, ITEMS, itemStats, levelOf, maxLevel, NOT_UPGRADED, STARTING_ITEMS, STARTING_LOADOUT,
+  stackCards, upgraded,
+} from '../src/game/items.ts';
 import { suggestOrder, type Task, whyNow } from '../src/game/navigator.ts';
 import { rollReward } from '../src/game/rewards.ts';
 import { type Action, isUnlocked, loadSave, NEW_SAVE, type Save, update } from '../src/game/save.ts';
@@ -42,7 +45,7 @@ describe('studying', () => {
 
   test('finishing opens the door and logs the session, however late the game is opened', () => {
     const done = update(studying, { type: 'checkTimer', now: NOW + 300 * MINUTE });
-    assert.deepEqual(done.door, { state: 'open', class: 'charge' });
+    assert.ok(done.door.state === 'open' && done.door.class === 'charge');
     assert.equal(done.session, null);
     assert.equal(done.log[0].minutes, 25);
     assert.equal(done.log[0].endedAt, NOW + 25 * MINUTE);
@@ -118,7 +121,8 @@ describe('rooms and gear', () => {
   test('an unbeatable room can be made easier, down to a Spark', () => {
     const hard = run(NEW_SAVE, ...study(90));
     const easiest = run(hard, ...Array<Action>(5).fill({ type: 'makeEasier' }));
-    assert.deepEqual(easiest.door, { state: 'open', class: 'spark' });
+    assert.ok(hard.door.state === 'open' && easiest.door.state === 'open');
+    assert.deepEqual(easiest.door, { ...hard.door, class: 'spark' });
   });
 
   test('found gear fills an empty slot but never replaces what is worn', () => {
@@ -132,20 +136,55 @@ describe('rooms and gear', () => {
     assert.equal(update(swapped, { type: 'equip', item: 'breaker' }), swapped, 'not owned');
   });
 
-  test('an upgrade costs parts and unlocks the second attack', () => {
-    const rich: Save = { ...NEW_SAVE, parts: 10 };
-    const upgraded = update(rich, { type: 'upgrade', item: 'arc-blade' });
-    assert.equal(upgraded.parts, 0);
-    assert.ok(buildDeck(upgraded.items, upgraded.loadout).some((c) => c.id === 'arc-sweep'));
-    assert.ok(!buildDeck(rich.items, rich.loadout).some((c) => c.id === 'arc-sweep'));
+  test('each upgrade either strengthens an item or adds something to it', () => {
+    const rich: Save = { ...NEW_SAVE, parts: 30 };
+    const deckOf = (save: Save) => equipment(save.items, save.loadout).deck.map(describeCard);
+    const stronger = update(rich, { type: 'upgrade', item: 'arc-blade', kind: 'enhance' });
+    assert.equal(stronger.parts, 20);
+    assert.ok(deckOf(stronger).includes('7 damage') && !deckOf(rich).includes('7 damage'));
+    const wider = update(stronger, { type: 'upgrade', item: 'arc-blade', kind: 'add' });
+    assert.equal(wider.parts, 0, 'the second upgrade costs more');
+    assert.equal(deckOf(wider).length, deckOf(rich).length + 1);
     const poor: Save = { ...NEW_SAVE, parts: 9 };
-    assert.equal(update(poor, { type: 'upgrade', item: 'arc-blade' }), poor);
+    assert.equal(update(poor, { type: 'upgrade', item: 'arc-blade', kind: 'add' }), poor);
+  });
+
+  test('two upgraded items merge into an evolved one that replaces them', () => {
+    const ready: Save = {
+      ...NEW_SAVE,
+      parts: 45,
+      items: { ...STARTING_ITEMS, 'arc-blade': { enhanced: 1, added: 1 }, 'fuse-saber': { enhanced: 2, added: 0 } },
+    };
+    const merge: Action = { type: 'merge', into: 'plasma-edge' };
+    const merged = update(ready, merge);
+    assert.equal(merged.parts, 5);
+    assert.equal(merged.loadout.weapon, 'plasma-edge');
+    assert.ok(!('arc-blade' in merged.items) && !('fuse-saber' in merged.items));
+    assert.deepEqual(merged.merged, ['arc-blade', 'fuse-saber']);
+    assert.equal(equipment(merged.items, merged.loadout).deck.length > 0, true);
+    const early: Save = { ...ready, items: { ...ready.items, 'fuse-saber': NOT_UPGRADED } };
+    assert.equal(update(early, merge), early);
+    const [starter] = CIRCUITS;
+    const every = { items: {}, merged: starter.loot.filter((id) => id !== 'volt-bow'), creatures: [] };
+    assert.deepEqual(rollReward(starter, 5, { class: 'overload', seed: 0 }, DAILY_CHANGES[0], every, seeded(1)).items, ['volt-bow']);
+  });
+
+  test('merging always leaves a weapon to fight with', () => {
+    for (const { id, slot, from } of EVOLVED_ITEMS) {
+      assert.ok(from!.every((part) => part in ITEMS && !ITEMS[part].from), id);
+      if (from!.some((part) => ITEMS[part].slot === 'weapon')) assert.equal(slot, 'weapon', id);
+    }
   });
 
   test('helmets add health', () => {
-    assert.equal(maxHealth(STARTING_ITEMS, STARTING_LOADOUT), 32);
-    const helmet = { ...STARTING_ITEMS, 'visor-helm': 1 };
-    assert.equal(maxHealth(helmet, { ...STARTING_LOADOUT, helmet: 'visor-helm' }), 35);
+    assert.equal(equipment(STARTING_ITEMS, STARTING_LOADOUT).maxHealth, 32);
+    const items = { ...STARTING_ITEMS, 'visor-helm': NOT_UPGRADED };
+    assert.equal(equipment(items, { ...STARTING_LOADOUT, helmet: 'visor-helm' }).maxHealth, 35);
+  });
+
+  test('the same cards are stacked, and other cards are not', () => {
+    const { deck } = equipment(STARTING_ITEMS, STARTING_LOADOUT);
+    assert.deepEqual(stackCards(deck).map(({ card, count }) => [card.name, count]), [['Slash', 5], ['Brace', 4], ['Scan', 1]]);
   });
 
   test('a creature is only in the codex once it is scanned', () => {
@@ -159,6 +198,10 @@ describe('rooms and gear', () => {
   test('a save from an older version of this format keeps its progress', () => {
     const { claimed: _missing, ...older } = { ...NEW_SAVE, parts: 42 };
     assert.deepEqual(loadSave(JSON.stringify(older)), { ...NEW_SAVE, parts: 42 });
+    const plainLevels = { ...NEW_SAVE, items: { 'arc-blade': 3, 'volt-bow': 2, 'scout-drone': 1 }, door: { state: 'open', class: 'surge' } };
+    const read = loadSave(JSON.stringify(plainLevels));
+    assert.deepEqual(Object.values(read.items).map(levelOf), [3, 2, 1]);
+    assert.deepEqual(read.door, { state: 'open', class: 'surge', seed: 0 });
   });
 });
 
@@ -171,7 +214,7 @@ describe('circuits', () => {
       }
       assert.equal(cleared.length, circuit.rooms.length);
       assert.equal(circuit.rooms.filter((room) => room.boss).length, 1);
-      assert.ok(circuit.rooms.every((room) => room.enemies.every((id) => id in ENEMIES)));
+      assert.ok(circuit.rooms.every((room) => [room.enemies, ...(room.others ?? [])].flat().every((id) => id in ENEMIES)));
       assert.ok(circuit.loot.every((id) => id in ITEMS));
     });
   }
@@ -190,19 +233,33 @@ describe('circuits', () => {
 
   test('a Spark has fewer, weaker enemies and an Overload stronger ones', () => {
     const [starter] = CIRCUITS;
-    assert.equal(enemiesFor(starter, 0, 'spark', 0).length, 1);
-    assert.equal(enemiesFor(starter, 5, 'spark', 0).length, 1, 'the boss always shows up');
-    const health = (id: 'spark' | 'charge' | 'overload', laps = 0) => enemiesFor(starter, 0, id, laps)[0].health;
+    assert.equal(enemiesFor(starter, { room: 0, classId: 'spark', laps: 0, seed: 0 }).length, 1);
+    assert.equal(enemiesFor(starter, { room: 5, classId: 'spark', laps: 0, seed: 0 }).length, 1, 'the boss always shows up');
+    const health = (id: 'spark' | 'charge' | 'overload', laps = 0) => enemiesFor(starter, { room: 0, classId: id, laps, seed: 0 })[0].health;
     assert.ok(health('spark') < health('charge') && health('charge') < health('overload'));
     assert.ok(health('charge', 1) > health('charge'));
   });
 
-  test('every item can be found somewhere, and all 42 on the planning site exist', () => {
+  test('every item can be found somewhere or merged, but not both', () => {
     const found = new Set([...Object.keys(STARTING_ITEMS), ...CIRCUITS.flatMap((c) => c.loot)]);
-    assert.deepEqual(Object.keys(ITEMS).filter((id) => !found.has(id)), []);
-    assert.equal(Object.keys(ITEMS).length, 42 + 9);
-    for (const item of Object.values(ITEMS)) {
-      for (const { cards } of item.levels) for (const { card } of cards) assert.notEqual(describeCard(card), '');
+    for (const { id, from } of Object.values(ITEMS)) assert.equal(found.has(id), !from, id);
+  });
+
+  test('every item has its own effect, and every upgrade changes what it says', () => {
+    const items = Object.values(ITEMS);
+    assert.equal(new Set(items.map(({ perk }) => perk.name)).size, items.length);
+    assert.equal(new Set(items.map(({ text }) => text)).size, items.length);
+    for (const { id } of items) {
+      let upgrades = NOT_UPGRADED;
+      for (const kind of ['enhance', 'add'] as const) {
+        for (let next = upgraded(id, upgrades, kind); next; next = upgraded(id, upgrades, kind)) {
+          assert.notDeepEqual(itemStats(id, next), itemStats(id, upgrades), id);
+          upgrades = next;
+        }
+      }
+      assert.equal(levelOf(upgrades), maxLevel(id));
+      const { cards } = itemStats(id, upgrades);
+      assert.equal(new Set(cards.map(({ card }) => card.id)).size, cards.length, `${id} has two cards with one name`);
     }
   });
 
@@ -215,14 +272,14 @@ describe('circuits', () => {
     const [starter] = CIRCUITS;
     const [plain] = DAILY_CHANGES.filter((change) => change.name === 'Rust');
     for (let seed = 1; seed <= 200; seed++) {
-      const found = { items: STARTING_ITEMS, creatures: ['chip-crab'] };
-      const reward = rollReward(starter, 5, 'overload', plain, found, seeded(seed));
+      const found = { items: STARTING_ITEMS, merged: [], creatures: ['chip-crab'] };
+      const reward = rollReward(starter, 5, { class: 'overload', seed: 0 }, plain, found, seeded(seed));
       assert.equal(new Set(reward.items).size, 2);
       assert.ok(reward.items.every((id) => !(id in STARTING_ITEMS)));
       assert.notEqual(reward.creature, 'chip-crab');
     }
-    const all = { items: Object.fromEntries(starter.loot.map((id) => [id, 1])), creatures: [] };
-    assert.deepEqual(rollReward(starter, 5, 'overload', plain, all, seeded(1)).items, []);
+    const all = { items: Object.fromEntries(starter.loot.map((id) => [id, NOT_UPGRADED])), merged: [], creatures: [] };
+    assert.deepEqual(rollReward(starter, 5, { class: 'overload', seed: 0 }, plain, all, seeded(1)).items, []);
   });
 });
 

@@ -1,0 +1,129 @@
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+
+import { isAttack } from '../game/fight.ts';
+import { type Card, describeCard } from '../game/items.ts';
+import { Frame } from './Frame';
+import { ItemArt } from './ItemArt';
+import { colors, fonts } from './theme';
+
+/** The size of every card in the game. */
+const WIDTH = 146;
+const HEIGHT = 216;
+/** How far each card in a stack sticks out behind the one before it. */
+const STACK_STEP = 4;
+const MOST_BEHIND = 2;
+
+type Props = {
+  card: Card;
+  /** How many of this card there are. */
+  count: number;
+  disabled?: boolean;
+  /** Leave out for a card that is only shown. */
+  onPress?: () => void;
+};
+
+export function GameCard({ card, count, disabled = false, onPress }: Props) {
+  const behind = Math.min(MOST_BEHIND, count - 1);
+  const face = (
+    <>
+      {Array.from({ length: behind }, (_, index) => {
+        const shift = (behind - index) * STACK_STEP;
+        return <View key={index} style={[styles.behind, { left: shift, top: -shift }]} />;
+      })}
+      <Frame
+        color={isAttack(card) ? colors.accent : colors.heading}
+        fill={colors.panel}
+        glitching={!!onPress && !disabled}
+        style={styles.face}
+      >
+        <View style={styles.top}>
+          <View style={styles.cost}>
+            <Text style={styles.costText}>{card.cost}</Text>
+          </View>
+          <Text style={styles.name} numberOfLines={2}>
+            {card.name}
+          </Text>
+        </View>
+        <View style={styles.picture}>
+          {card.item && <ItemArt id={card.item} maxFontSize={11} style={styles.art} />}
+        </View>
+        <Text style={styles.text}>{describeCard(card)}</Text>
+        <View style={styles.bottom}>
+          <Text style={styles.kind}>{isAttack(card) ? 'Attack' : 'Support'}</Text>
+          {count > 1 && <Text style={styles.count}>× {count}</Text>}
+        </View>
+      </Frame>
+    </>
+  );
+
+  const label = `${card.name}, costs ${card.cost}, ${describeCard(card)}${count > 1 ? `, ${count} of them` : ''}`;
+  if (!onPress) {
+    return (
+      <View accessible accessibilityLabel={label} style={styles.card}>
+        {face}
+      </View>
+    );
+  }
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ disabled }}
+      disabled={disabled}
+      onPress={onPress}
+      style={({ pressed }) => [styles.card, disabled && styles.faded, pressed && styles.pressed]}
+    >
+      {face}
+    </Pressable>
+  );
+}
+
+const styles = StyleSheet.create({
+  card: {
+    width: WIDTH + MOST_BEHIND * STACK_STEP,
+    height: HEIGHT + MOST_BEHIND * STACK_STEP,
+    paddingTop: MOST_BEHIND * STACK_STEP,
+  },
+  faded: { opacity: 0.4 },
+  pressed: { transform: [{ translateY: -6 }] },
+  behind: {
+    position: 'absolute',
+    marginTop: MOST_BEHIND * STACK_STEP,
+    width: WIDTH,
+    height: HEIGHT,
+    borderWidth: 1,
+    borderColor: colors.line,
+    backgroundColor: colors.background,
+  },
+  face: { width: WIDTH, height: HEIGHT, padding: 10, gap: 6 },
+  top: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 36 },
+  cost: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    borderWidth: 1.5,
+    borderColor: colors.accent,
+    backgroundColor: colors.accentFill,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  costText: { color: colors.accent, fontFamily: fonts.heading, fontSize: 16 },
+  name: { flex: 1, color: colors.text, fontFamily: fonts.bold, fontSize: 15, lineHeight: 18 },
+  picture: {
+    flex: 1,
+    borderWidth: 1,
+    borderColor: colors.line,
+    backgroundColor: colors.background,
+    padding: 4,
+  },
+  art: { flex: 1 },
+  text: { color: colors.text, fontFamily: fonts.body, fontSize: 14, lineHeight: 18 },
+  bottom: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    minHeight: 22,
+  },
+  kind: { color: colors.muted, fontFamily: fonts.body, fontSize: 13 },
+  count: { color: colors.accent, fontFamily: fonts.heading, fontSize: 18 },
+});

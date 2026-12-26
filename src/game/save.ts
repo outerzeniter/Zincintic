@@ -1,17 +1,25 @@
 import { bountiesFor } from './bounties.ts';
 import { type BreakStyle, breakMinutes } from './breaks.ts';
-import { CIRCUITS, circuitById, type CircuitId, openableRooms } from './circuits.ts';
+import { type CalendarEvent, guessMinutes } from './calendar.ts';
+import { CIRCUITS, circuitById, type CircuitId, guards, openableRooms } from './circuits.ts';
 import { type ClassId, classFor, easierClass } from './classes.ts';
-import { dayOf } from './dates.ts';
+import { addDays, dayOf, seedFrom } from './dates.ts';
 import { ENEMIES } from './enemies.ts';
 import {
   type ItemId,
   ITEMS,
+  levelOf,
   type Loadout,
-  nextLevel,
+  MERGE_COST,
+  MERGE_LEVEL,
+  NOT_UPGRADED,
   type OwnedItems,
   STARTING_ITEMS,
   STARTING_LOADOUT,
+  upgradeCost,
+  upgraded,
+  type UpgradeKind,
+  type Upgrades,
 } from './items.ts';
 import { suggestOrder, type Task } from './navigator.ts';
 import type { Reward } from './rewards.ts';
@@ -24,12 +32,13 @@ export type PulseRun = { minutes: number; total: number; done: number };
 
 /**
  * locked: the next door needs a study session.
- * open: a session was finished and the fight behind the door hasn't been won yet.
+ * open: a session was finished and the fight behind the door hasn't been won yet. The seed decides
+ *   which enemies are inside.
  * cleared: the fight is won and the player can collect what it left behind.
  */
 export type Door =
   | { state: 'locked' }
-  | { state: 'open'; class: ClassId }
+  | { state: 'open'; class: ClassId; seed: number }
   | { state: 'cleared'; reward: Reward };
 
 export type Progress = { cleared: number[]; laps: number };
@@ -51,6 +60,8 @@ export type Save = {
   parts: number;
   items: OwnedItems;
   loadout: Loadout;
+  /** Items used up by merging. They don't turn up again. */
+  merged: ItemId[];
   creatures: string[];
   /** Ids of the enemies beaten at least once. */
   beaten: string[];
@@ -61,11 +72,23 @@ export type Save = {
   /** The task being worked on. */
   taskId: string | null;
   log: LogEntry[];
+  calendar: Calendar | null;
+  /** Calendar events that were finished or removed, so they don't come back. */
+  dismissed: string[];
   /** Ids of the bounties already paid out. */
   claimed: string[];
 
   /** Ids of the apps to block while studying. */
   blockedApps: string[];
+};
+
+/** A school calendar that tasks are read from. */
+export type Calendar = {
+  /** Anyone with this link can read the calendar, so it never leaves the phone. */
+  url: string;
+  syncedAt: number;
+  /** Coming events that aren't something to hand in, which the player can add by hand. */
+  others: CalendarEvent[];
 };
 
 export type NewTask = Pick<Task, 'id' | 'title' | 'subject' | 'due' | 'minutes'>;
@@ -82,7 +105,8 @@ export type Action =
   | { type: 'scanCreature' }
   | { type: 'leaveRoom' }
   | { type: 'setBreak'; style: BreakStyle; fixed: number }
-  | { type: 'upgrade'; item: ItemId }
+  | { type: 'upgrade'; item: ItemId; kind: UpgradeKind }
+  | { type: 'merge'; into: ItemId }
   | { type: 'equip'; item: ItemId }
   | { type: 'unequip'; item: ItemId }
   | { type: 'addSubject'; name: string }
@@ -91,7 +115,11 @@ export type Action =
   | { type: 'chooseTask'; id: string | null }
   | { type: 'moveTask'; id: string; by: 1 | -1 }
   | { type: 'suggestOrder'; now: number }
+  | { type: 'setTaskMinutes'; id: string; minutes: number }
   | { type: 'finishTask'; id: string }
+  | { type: 'readCalendar'; url: string; events: CalendarEvent[]; now: number }
+  | { type: 'addEvent'; id: string; now: number }
+  | { type: 'forgetCalendar' }
   | { type: 'claimBounty'; id: string; now: number }
   | { type: 'setBlockedApps'; ids: string[] };
 
@@ -111,6 +139,7 @@ export const NEW_SAVE: Save = {
   parts: 0,
   items: STARTING_ITEMS,
   loadout: STARTING_LOADOUT,
+  merged: [],
   creatures: [],
   beaten: [],
   subjects: [],
@@ -118,17 +147,38 @@ export const NEW_SAVE: Save = {
   tasks: [],
   taskId: null,
   log: [],
+  calendar: null,
+  dismissed: [],
   claimed: [],
   blockedApps: [],
 };
 
 const MINUTE = 60_000;
 
+/** Task times are set in steps of this many minutes. */
+export const TIME_STEP = 15;
+
 /** Fills in anything added to the game since the save was written. */
 export function loadSave(stored: string): Save {
   const save = JSON.parse(stored) as Partial<Save>;
   if (save.version !== NEW_SAVE.version) return NEW_SAVE;
-  return { ...NEW_SAVE, ...save, progress: { ...NEW_SAVE.progress, ...save.progress } };
+  const items = Object.fromEntries(
+    Object.entries(save.items ?? NEW_SAVE.items).map(([id, owned]) => [id, readUpgrades(owned)]),
+  );
+  const door = save.door?.state === 'open' ? { ...save.door, seed: save.door.seed ?? 0 } : save.door;
+  return {
+    ...NEW_SAVE,
+    ...save,
+    items,
+    door: door ?? NEW_SAVE.door,
+    progress: { ...NEW_SAVE.progress, ...save.progress },
+  };
+}
+
+/** Items used to have a plain level from 1 to 3. Levels 2 and 3 both came with an extra card. */
+function readUpgrades(owned: Upgrades | number): Upgrades {
+  if (typeof owned !== 'number') return owned;
+  return { enhanced: Math.max(0, owned - 2), added: owned > 1 ? 1 : 0 };
 }
 
 /** The first circuit is always open. Beating a circuit's boss opens the one after it. */
@@ -137,10 +187,23 @@ export function isUnlocked(save: Save, id: CircuitId): boolean {
   return index === 0 || save.progress[CIRCUITS[index - 1].id].laps > 0;
 }
 
-export const canUpgrade = (save: Save, item: ItemId) => {
-  const next = item in save.items && nextLevel(item, save.items[item]);
-  return !!next && save.parts >= next.cost;
-};
+export function canUpgrade(save: Save, item: ItemId, kind: UpgradeKind): boolean {
+  const upgrades = save.items[item];
+  return !!upgrades && !!upgraded(item, upgrades, kind) && save.parts >= upgradeCost(upgrades);
+}
+
+export const canUpgradeAny = (save: Save, item: ItemId) =>
+  canUpgrade(save, item, 'enhance') || canUpgrade(save, item, 'add');
+
+/** An evolved item can be made once both of the items it needs are upgraded far enough. */
+export function canMerge(save: Save, into: ItemId): boolean {
+  const { from } = ITEMS[into];
+  return (
+    isIdle(save) &&
+    save.parts >= MERGE_COST &&
+    !!from?.every((id) => save.items[id] && levelOf(save.items[id]) >= MERGE_LEVEL)
+  );
+}
 
 /** The only way the save changes. Actions that don't fit the current state do nothing. */
 export function update(save: Save, action: Action): Save {
@@ -177,10 +240,10 @@ export function update(save: Save, action: Action): Save {
     case 'makeEasier': {
       if (save.door.state !== 'open') return save;
       const easier = easierClass(save.door.class);
-      return easier ? { ...save, door: { state: 'open', class: easier.id } } : save;
+      return easier ? { ...save, door: { ...save.door, class: easier.id } } : save;
     }
     case 'winFight':
-      return save.door.state === 'open' ? clearRoom(save, action.reward) : save;
+      return save.door.state === 'open' ? clearRoom(save, save.door.seed, action.reward) : save;
     case 'scanCreature': {
       if (save.door.state !== 'cleared' || !save.door.reward.creature) return save;
       const { reward } = save.door;
@@ -196,14 +259,16 @@ export function update(save: Save, action: Action): Save {
       return { ...save, breakStyle: action.style, fixedBreak: action.fixed };
 
     case 'upgrade': {
-      if (!canUpgrade(save, action.item)) return save;
-      const level = save.items[action.item];
+      if (!canUpgrade(save, action.item, action.kind)) return save;
+      const upgrades = save.items[action.item];
       return {
         ...save,
-        parts: save.parts - nextLevel(action.item, level)!.cost,
-        items: { ...save.items, [action.item]: level + 1 },
+        parts: save.parts - upgradeCost(upgrades),
+        items: { ...save.items, [action.item]: upgraded(action.item, upgrades, action.kind)! },
       };
     }
+    case 'merge':
+      return canMerge(save, action.into) ? merge(save, action.into) : save;
     case 'equip':
       if (!isIdle(save) || !(action.item in save.items)) return save;
       return { ...save, loadout: { ...save.loadout, [ITEMS[action.item].slot]: action.item } };
@@ -244,12 +309,30 @@ export function update(save: Save, action: Action): Save {
     }
     case 'suggestOrder':
       return { ...save, tasks: suggestOrder(save.tasks, dayOf(action.now)) };
-    case 'finishTask':
+    case 'setTaskMinutes':
       return {
         ...save,
+        tasks: save.tasks.map((task) =>
+          task.id === action.id ? { ...task, minutes: Math.max(TIME_STEP, action.minutes) } : task,
+        ),
+      };
+    case 'finishTask': {
+      const event = save.tasks.find(({ id }) => id === action.id)?.event;
+      return {
+        ...save,
+        dismissed: event ? [...save.dismissed, event] : save.dismissed,
         tasks: save.tasks.filter(({ id }) => id !== action.id),
         taskId: save.taskId === action.id ? null : save.taskId,
       };
+    }
+    case 'readCalendar':
+      return readCalendar(save, action.url, action.events, action.now);
+    case 'addEvent': {
+      const event = save.calendar?.others.find(({ id }) => id === action.id);
+      return event ? addEvents(save, [event], action.now) : save;
+    }
+    case 'forgetCalendar':
+      return { ...save, calendar: null };
 
     case 'claimBounty': {
       const today = dayOf(action.now);
@@ -260,6 +343,27 @@ export function update(save: Save, action: Action): Save {
     case 'setBlockedApps':
       return { ...save, blockedApps: action.ids };
   }
+}
+
+/** Uses up two items to make an evolved one. It is worn if either of them was. */
+function merge(save: Save, into: ItemId): Save {
+  const from = ITEMS[into].from!;
+  const items = { ...save.items, [into]: NOT_UPGRADED };
+  const loadout = { ...save.loadout };
+  for (const id of from) {
+    delete items[id];
+    const { slot } = ITEMS[id];
+    if (loadout[slot] !== id) continue;
+    delete loadout[slot];
+    loadout[ITEMS[into].slot] = into;
+  }
+  return {
+    ...save,
+    parts: save.parts - MERGE_COST,
+    items,
+    loadout,
+    merged: [...save.merged, ...from],
+  };
 }
 
 /** Not studying and not inside a room. */
@@ -280,7 +384,7 @@ function finishSession(save: Save, session: Session, now: number): Save {
   return {
     ...save,
     session: null,
-    door: { state: 'open', class: classFor(minutes).id },
+    door: { state: 'open', class: classFor(minutes).id, seed: seedFrom(`room ${session.endsAt}`) },
     pulse: save.pulse && { ...save.pulse, done: save.pulse.done + 1 },
     // The break starts when the player is back, not when the timer ran out.
     breakEndsAt: rest === null ? null : now + rest * MINUTE,
@@ -291,13 +395,13 @@ function finishSession(save: Save, session: Session, now: number): Save {
   };
 }
 
-function clearRoom(save: Save, reward: Reward): Save {
-  const { enemies } = circuitById(save.circuit).rooms[save.room];
+function clearRoom(save: Save, seed: number, reward: Reward): Save {
+  const enemies = guards(circuitById(save.circuit).rooms[save.room], seed);
   const progress = save.progress[save.circuit];
   const items = { ...save.items };
   const loadout = { ...save.loadout };
   for (const id of reward.items) {
-    items[id] = 1;
+    items[id] = NOT_UPGRADED;
     // New gear goes straight into an empty slot.
     loadout[ITEMS[id].slot] ??= id;
   }
@@ -335,6 +439,48 @@ function leaveRoom(save: Save): Save {
     room: onward ?? openable[0],
     progress: { ...save.progress, [save.circuit]: progress },
     pulse: runOver ? null : save.pulse,
+  };
+}
+
+/** How far ahead calendar work is added, so the route isn't a whole semester long. */
+const DAYS_AHEAD = 30;
+/** Classes repeat a lot, so only the next few other events are kept. */
+const MOST_OTHERS = 10;
+
+/** Adds new work from the calendar, and moves tasks whose date or name changed at school. */
+function readCalendar(save: Save, url: string, events: CalendarEvent[], now: number): Save {
+  const today = dayOf(now);
+  const byId = new Map(events.map((event) => [event.id, event]));
+  const tasks = save.tasks.map((task) => {
+    const event = task.event && byId.get(task.event);
+    return event ? { ...task, title: event.title, due: event.due } : task;
+  });
+  const known = new Set([...save.dismissed, ...tasks.map(({ event }) => event)]);
+  const coming = events
+    .filter(({ id, due }) => !known.has(id) && due >= today && due <= addDays(today, DAYS_AHEAD))
+    .sort((a, b) => a.due.localeCompare(b.due));
+  const others = coming.filter(({ isDue }) => !isDue).slice(0, MOST_OTHERS);
+  const calendar = { url, syncedAt: now, others };
+  return addEvents({ ...save, tasks, calendar }, coming.filter(({ isDue }) => isDue), now);
+}
+
+function addEvents(save: Save, events: CalendarEvent[], now: number): Save {
+  let { tasks } = save;
+  for (const { id, title, course, due } of events) {
+    const minutes = guessMinutes(title);
+    const task: Task = { id: `event ${id}`, title, subject: course, due, minutes, studied: 0, done: false, event: id };
+    tasks = placeTask(tasks, task, now);
+  }
+  const added = events.map(({ id }) => id);
+  const courses = events.flatMap(({ course }) => course ?? []);
+  return {
+    ...save,
+    tasks,
+    subjects: [...new Set([...save.subjects, ...courses])],
+    calendar: save.calendar && {
+      ...save.calendar,
+      others: save.calendar.others.filter(({ id }) => !added.includes(id)),
+    },
   };
 }
 

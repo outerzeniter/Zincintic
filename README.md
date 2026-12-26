@@ -13,10 +13,16 @@ This is a test version. The enemies, creatures and rooms are ASCII art, there is
 
 | Path | What it holds |
 | --- | --- |
-| `src/art/` | The ASCII art for enemies, creatures and rooms. Each file starts with how to edit it. |
-| `src/game/items.ts` | Every item and the cards it gives you. Add new items here. |
-| `src/game/enemies.ts` | Every enemy and its moves. |
+| `src/art/` | The ASCII art for enemies, items, creatures and rooms. Each file starts with how to edit it. |
+| `src/game/itemList.ts` | Every item, its cards, its own effect and what upgrades add. Add new items here. |
+| `src/game/effects.ts` | What cards and items can do, and the moments that set off an item's own effect. |
+| `src/game/statuses.ts` | Effects that last, such as burn, poison, shock and chill. |
+| `src/game/synthesis.ts` | What happens when two statuses meet on the same body. |
+| `src/game/enemies.ts` | Every enemy, its type and its moves. |
+| `src/game/types.ts` | Enemy types, such as Thermal and Volt. |
+| `src/game/enemyGear.ts` | Extra gear that enemies can carry. |
 | `src/game/circuits.ts` | The four Circuits, their rooms and which enemies wait in them. |
+| `src/game/calendar.ts` | Reads due dates from a Brightspace calendar link. |
 | `src/game/creatures.ts` | The creatures to scan for the codex. |
 | `src/game/fight.ts` | Fight rules. |
 | `src/game/save.ts` | Everything the game remembers, and every action that changes it. |

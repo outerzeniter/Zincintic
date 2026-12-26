@@ -10,6 +10,8 @@ export type Task = {
   minutes: number;
   studied: number;
   done: boolean;
+  /** The id of the calendar event it came from. */
+  event?: string;
 };
 
 export const remainingMinutes = (task: Task) => Math.max(0, task.minutes - task.studied);

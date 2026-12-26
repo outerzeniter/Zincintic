@@ -9,7 +9,8 @@ import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { focusBlocker } from './modules/focus-blocker';
 import { bountiesFor } from './src/game/bounties.ts';
 import { dayOf } from './src/game/dates.ts';
-import { canUpgrade, type Save } from './src/game/save.ts';
+import { EVOLVED_ITEMS } from './src/game/items.ts';
+import { canMerge, canUpgradeAny, type Save } from './src/game/save.ts';
 import { BlockingScreen } from './src/screens/BlockingScreen';
 import { CodexScreen } from './src/screens/CodexScreen';
 import { FightScreen } from './src/screens/FightScreen';
@@ -21,6 +22,7 @@ import { TimerScreen } from './src/screens/TimerScreen';
 import { CodeRain } from './src/ui/CodeRain';
 import { type TabId, Tabs } from './src/ui/Tabs';
 import { colors } from './src/ui/theme';
+import { useCalendar } from './src/useCalendar';
 import { useSave } from './src/useSave';
 
 export default function App() {
@@ -48,6 +50,7 @@ function Game() {
   const [tab, setTab] = useState<TabId>('circuit');
   const [choosingApps, setChoosingApps] = useState(false);
   const loaded = save !== null;
+  const calendar = useCalendar(save, dispatch);
 
   const checkTimer = useCallback(() => {
     if (!dispatch({ type: 'checkTimer', now: Date.now() }).session) focusBlocker?.stopSession();
@@ -127,7 +130,12 @@ function Game() {
           />
         )}
         {tab === 'missions' && (
-          <MissionsScreen save={save} dispatch={dispatch} onStudy={() => setTab('circuit')} />
+          <MissionsScreen
+            save={save}
+            dispatch={dispatch}
+            calendar={calendar}
+            onStudy={() => setTab('circuit')}
+          />
         )}
         {tab === 'gear' && <GearScreen save={save} dispatch={dispatch} />}
         {tab === 'codex' && <CodexScreen save={save} />}
@@ -137,13 +145,14 @@ function Game() {
   );
 }
 
-/** Tabs with something to collect: a finished bounty, or an upgrade for equipped gear. */
+/** Tabs with something to collect: a finished bounty, or gear to upgrade or merge. */
 function tabsToCheck(save: Save): TabId[] {
   const bounty = bountiesFor(save.log, dayOf(Date.now())).some(
     ({ id, progress, goal }) => progress === goal && !save.claimed.includes(id),
   );
-  const upgrade = Object.values(save.loadout).some((id) => canUpgrade(save, id));
-  return [...(bounty ? ['missions' as const] : []), ...(upgrade ? ['gear' as const] : [])];
+  const upgrade = Object.values(save.loadout).some((id) => canUpgradeAny(save, id));
+  const merge = EVOLVED_ITEMS.some(({ id }) => canMerge(save, id));
+  return [...(bounty ? ['missions' as const] : []), ...(upgrade || merge ? ['gear' as const] : [])];
 }
 
 const styles = StyleSheet.create({

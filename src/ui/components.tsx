@@ -88,15 +88,6 @@ export function Panel({ children, highlight }: { children: ReactNode; highlight?
   );
 }
 
-/** A labelled box that stands in for artwork that hasn't been made yet. */
-export function Placeholder({ label, height = 120 }: { label: string; height?: number }) {
-  return (
-    <Frame dashed fill="none" glitching={false} style={[styles.placeholder, { height }]}>
-      <Text style={styles.note}>{label}</Text>
-    </Frame>
-  );
-}
-
 type ChoiceRowProps<T extends string> = {
   label: string;
   options: { id: T; name: string }[];
@@ -238,7 +229,6 @@ const styles = StyleSheet.create({
   body: { color: colors.text, fontFamily: fonts.body, fontSize: 16, lineHeight: 23 },
   note: { color: colors.muted, fontFamily: fonts.body, fontSize: 14, lineHeight: 20 },
   panel: { padding: 18, gap: 8 },
-  placeholder: { alignItems: 'center', justifyContent: 'center' },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   choice: { flexGrow: 1 },
   choiceFrame: {

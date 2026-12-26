@@ -11,6 +11,7 @@ import type { Move } from '../game/enemies.ts';
 import {
   canPlay,
   canStep,
+  chooseTarget,
   CHARGE_PER_TURN,
   endTurn,
   type Fight,
@@ -20,16 +21,20 @@ import {
   type Side,
   step,
   STEP_COST,
-  validTarget,
 } from '../game/fight.ts';
-import { type Card, describeCard } from '../game/items.ts';
+import { gearById } from '../game/enemyGear.ts';
+import { stackCards } from '../game/items.ts';
 import type { Action, Save } from '../game/save.ts';
+import { statusLabels, type Statuses, STATUSES, type StatusId } from '../game/statuses.ts';
+import { typeById } from '../game/types.ts';
 import { AsciiArt } from '../ui/AsciiArt';
 import { Backpack } from '../ui/Backpack';
 import { BreakTimer } from '../ui/BreakTimer';
 import { Body, Button, Title } from '../ui/components';
+import { EnemyInfo } from '../ui/EnemyInfo';
 import { FadeToBlack } from '../ui/FadeToBlack';
 import { Frame } from '../ui/Frame';
+import { GameCard } from '../ui/GameCard';
 import { HealthBar } from '../ui/HealthBar';
 import { colors, fonts } from '../ui/theme';
 
@@ -39,8 +44,11 @@ export function FightScreen({ save, classId, dispatch }: Props) {
   const today = dayOf(Date.now());
   const newFight = () => openRoom(save, today, Math.random)!;
   const [fight, setFight] = useState<Fight>(newFight);
-  const [chosen, setChosen] = useState(0);
-  const target = validTarget(fight, chosen);
+  // Picked once, so a retry happens in the same room.
+  const [background] = useState(() => {
+    const pictures = ROOM_ART[save.circuit];
+    return pictures[Math.floor(Math.random() * pictures.length)];
+  });
   const circuit = circuitById(save.circuit);
   const room = `Room ${save.room + 1}`;
 
@@ -65,10 +73,7 @@ export function FightScreen({ save, classId, dispatch }: Props) {
         <Body>Tip: save your block cards for the turn when an enemy is about to hit hard.</Body>
         <Button
           label="Try again"
-          onPress={() => {
-            setFight(newFight());
-            setChosen(0);
-          }}
+          onPress={() => setFight(newFight())}
         />
         {easier && (
           <>
@@ -87,7 +92,7 @@ export function FightScreen({ save, classId, dispatch }: Props) {
   return (
     <View style={styles.screen}>
       <View style={styles.room}>
-        <AsciiArt art={ROOM_ART[save.circuit]} color={colors.line} style={styles.background} />
+        <AsciiArt art={background} color={colors.line} style={styles.background} />
         <FadeToBlack from={0.75} />
         <View style={styles.top}>
           <View>
@@ -96,6 +101,7 @@ export function FightScreen({ save, classId, dispatch }: Props) {
           </View>
           <View style={styles.topRight}>
             <BreakTimer endsAt={save.breakEndsAt} />
+            <EnemyInfo opponents={fight.opponents} />
             <Backpack items={save.items} loadout={save.loadout} />
           </View>
         </View>
@@ -106,8 +112,8 @@ export function FightScreen({ save, classId, dispatch }: Props) {
               opponent={opponent}
               move={nextMove(fight, opponent)}
               playerSide={fight.side}
-              targeted={index === target}
-              onPress={() => setChosen(index)}
+              targeted={index === fight.target}
+              onPress={() => setFight(chooseTarget(fight, index))}
             />
           ))}
         </View>
@@ -119,14 +125,21 @@ export function FightScreen({ save, classId, dispatch }: Props) {
           <Text style={styles.charge}>
             Charge {fight.charge} / {CHARGE_PER_TURN}
           </Text>
+          <StatusLine statuses={fight.statuses} reactions={fight.reactions} />
         </View>
-        <ScrollView contentContainerStyle={styles.hand}>
-          {fight.hand.map((card, index) => (
-            <CardButton
-              key={index}
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          style={styles.handRow}
+          contentContainerStyle={styles.hand}
+        >
+          {stackCards(fight.hand).map(({ card, count, index }) => (
+            <GameCard
+              key={`${card.item} ${card.id}`}
               card={card}
+              count={count}
               disabled={!canPlay(fight, card)}
-              onPress={() => setFight(playCard(fight, index, target, Math.random))}
+              onPress={() => setFight(playCard(fight, index, Math.random))}
             />
           ))}
         </ScrollView>
@@ -166,9 +179,9 @@ type EnemyProps = {
 };
 
 function EnemyView({ opponent, move, playerSide, targeted, onPress }: EnemyProps) {
-  const { enemy, health, block, burn, weaken, aim } = opponent;
+  const { enemy, health, block, statuses, reactions, aim } = opponent;
   const beaten = health === 0;
-  const effects = [burn > 0 && `Burn ${burn}`, weaken > 0 && `Weak ${weaken}`].filter(Boolean);
+  const kind = [typeById(enemy.type).name, gearById(enemy.gear)?.name].filter(Boolean).join(', ');
   const aimed =
     playerSide && move.damage !== undefined
       ? `Aims ${aim}${aim === playerSide ? '' : ', half damage'}`
@@ -179,10 +192,11 @@ function EnemyView({ opponent, move, playerSide, targeted, onPress }: EnemyProps
       accessibilityRole="button"
       accessibilityLabel={[
         enemy.name,
+        kind,
         `${health} of ${enemy.health} health`,
         beaten ? 'beaten' : `next ${describeMove(move)}`,
         aimed,
-        ...effects,
+        ...statusLabels(statuses),
       ]
         .filter(Boolean)
         .join(', ')}
@@ -192,11 +206,12 @@ function EnemyView({ opponent, move, playerSide, targeted, onPress }: EnemyProps
       style={[styles.enemy, beaten && styles.faded]}
     >
       <HealthBar name={enemy.name} health={health} max={enemy.health} block={block} />
+      <Text style={styles.kind}>{kind}</Text>
       <Text style={styles.move}>
         {beaten ? 'Beaten' : describeMove(move)}
         {!beaten && aimed && `\n${aimed}`}
       </Text>
-      {effects.length > 0 && !beaten && <Text style={styles.effects}>{effects.join(', ')}</Text>}
+      {!beaten && <StatusLine statuses={statuses} reactions={reactions} />}
       <Frame
         color={targeted ? colors.accent : 'transparent'}
         fill={BEHIND_ENEMY}
@@ -213,36 +228,33 @@ function EnemyView({ opponent, move, playerSide, targeted, onPress }: EnemyProps
   );
 }
 
-type CardButtonProps = { card: Card; disabled: boolean; onPress: () => void };
-
-function CardButton({ card, disabled, onPress }: CardButtonProps) {
+/** What someone is under right now, and what just reacted. */
+function StatusLine({ statuses, reactions }: { statuses: Statuses; reactions: string[] }) {
+  const labels = statusLabels(statuses);
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={`${card.name}, costs ${card.cost}, ${describeCard(card)}`}
-      accessibilityState={{ disabled }}
-      disabled={disabled}
-      onPress={onPress}
-      style={({ pressed }) => [styles.card, (pressed || disabled) && styles.faded]}
-    >
-      <Frame color={colors.accent} glitching={!disabled} style={styles.cardFrame}>
-        <Text style={styles.cardName}>{card.name}</Text>
-        <Text style={styles.cardText}>{sentence(describeCard(card))}</Text>
-        <Text style={styles.cardCost}>Cost {card.cost}</Text>
-      </Frame>
-    </Pressable>
+    <>
+      {labels.length > 0 && <Text style={styles.effects}>{labels.join(', ')}</Text>}
+      {reactions.length > 0 && (
+        <Text style={styles.reaction} accessibilityLiveRegion="polite">
+          {reactions.join('! ')}!
+        </Text>
+      )}
+    </>
   );
 }
 
-const sentence = (text: string) => text[0].toUpperCase() + text.slice(1);
+const describeStatuses = (statuses: Statuses = {}) =>
+  (Object.entries(statuses) as [StatusId, number][]).map(([id, amount]) => STATUSES[id].text(amount));
 
 function describeMove(move: Move) {
   const effects = [
     move.damage !== undefined && `${move.damage} damage`,
     move.block && `${move.block} block`,
     move.heal && `heals ${move.heal}`,
-  ];
-  return `${move.name}: ${effects.filter(Boolean).join(', ')}`;
+    ...describeStatuses(move.gains),
+    ...describeStatuses(move.inflicts).map((text) => `${text} on you`),
+  ].filter(Boolean);
+  return effects.length > 0 ? `${move.name}: ${effects.join(', ')}` : move.name;
 }
 
 const styles = StyleSheet.create({
@@ -272,10 +284,11 @@ const styles = StyleSheet.create({
   enemy: { flex: 1, maxWidth: 260, gap: 4 },
   enemyFrame: { flex: 1, padding: 10 },
   enemyArt: { flex: 1 },
+  kind: { color: colors.muted, fontFamily: fonts.body, fontSize: 13 },
   move: { color: colors.danger, fontFamily: fonts.bold, fontSize: 14 },
   effects: { color: colors.accent, fontFamily: fonts.bold, fontSize: 14 },
+  reaction: { color: colors.text, fontFamily: fonts.bold, fontSize: 14 },
   controls: {
-    flex: 1,
     backgroundColor: colors.background,
     paddingHorizontal: 20,
     paddingBottom: 12,
@@ -283,13 +296,9 @@ const styles = StyleSheet.create({
   },
   player: { gap: 6 },
   charge: { color: colors.accent, fontFamily: fonts.bold, fontSize: 15 },
-  hand: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  card: { width: '31%' },
-  cardFrame: { minHeight: 100, padding: 12, gap: 2 },
+  handRow: { flexGrow: 0, marginHorizontal: -20 },
+  hand: { gap: 10, paddingHorizontal: 20 },
   faded: { opacity: 0.4 },
-  cardName: { color: colors.text, fontFamily: fonts.bold, fontSize: 15 },
-  cardText: { color: colors.text, fontFamily: fonts.body, fontSize: 14 },
-  cardCost: { color: colors.accent, fontFamily: fonts.body, fontSize: 13, marginTop: 'auto' },
   actions: { flexDirection: 'row', gap: 8 },
   grow: { flex: 1 },
 });

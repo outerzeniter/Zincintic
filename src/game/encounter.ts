@@ -3,7 +3,7 @@ import { dailyChange } from './daily.ts';
 import type { Day } from './dates.ts';
 import type { Fight, Random } from './fight.ts';
 import { startFight } from './fight.ts';
-import { buildDeck, maxHealth } from './items.ts';
+import { equipment } from './items.ts';
 import { type Reward, rollReward } from './rewards.ts';
 import type { Save } from './save.ts';
 
@@ -13,15 +13,18 @@ export function openRoom(save: Save, today: Day, random: Random): Fight | null {
   const circuit = circuitById(save.circuit);
   const change = dailyChange(today);
   const { laps } = save.progress[save.circuit];
-  const enemies = enemiesFor(circuit, save.room, save.door.class, laps).map((enemy) => ({
+  const { class: classId, seed } = save.door;
+  const enemies = enemiesFor(circuit, { room: save.room, classId, laps, seed }).map((enemy) => ({
     ...enemy,
     health: Math.round(enemy.health * (change.enemyHealth ?? 1)),
   }));
+  const { deck, perks, maxHealth } = equipment(save.items, save.loadout);
   return startFight(
     {
-      deck: buildDeck(save.items, save.loadout),
+      deck,
+      perks,
       enemies,
-      maxHealth: maxHealth(save.items, save.loadout) + (change.extraHealth ?? 0),
+      maxHealth: maxHealth + (change.extraHealth ?? 0),
       slick: circuit.slick,
     },
     random,
@@ -31,5 +34,5 @@ export function openRoom(save: Save, today: Day, random: Random): Fight | null {
 export function rewardFor(save: Save, today: Day, random: Random): Reward | null {
   if (save.door.state !== 'open') return null;
   const circuit = circuitById(save.circuit);
-  return rollReward(circuit, save.room, save.door.class, dailyChange(today), save, random);
+  return rollReward(circuit, save.room, save.door, dailyChange(today), save, random);
 }

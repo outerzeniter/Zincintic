@@ -6,9 +6,11 @@ import { circuitById } from '../game/circuits.ts';
 import { addDays, type Day, dayName, dayOf, weekdayName } from '../game/dates.ts';
 import { formatMinutes } from '../game/duration.ts';
 import { whyNow } from '../game/navigator.ts';
-import type { Action, Save } from '../game/save.ts';
+import { type Action, type Save, TIME_STEP } from '../game/save.ts';
 import { dueForReview, subjectMinutes, totalMinutes, weekMinutes } from '../game/studyLog.ts';
 import { Body, Button, ChoiceRow, Field, Heading, Meter, Name, Note, Panel, Stepper, Title } from '../ui/components';
+import { SchoolCalendar } from '../ui/SchoolCalendar';
+import type { CalendarSync } from '../useCalendar';
 
 const PAGES = [
   { id: 'route', name: 'Navigator' },
@@ -17,9 +19,14 @@ const PAGES = [
 ] as const;
 
 type Page = (typeof PAGES)[number]['id'];
-type Props = { save: Save; dispatch: (action: Action) => void; onStudy: () => void };
+type Props = {
+  save: Save;
+  dispatch: (action: Action) => void;
+  calendar: CalendarSync;
+  onStudy: () => void;
+};
 
-export function MissionsScreen({ save, dispatch, onStudy }: Props) {
+export function MissionsScreen({ save, dispatch, calendar, onStudy }: Props) {
   const [page, setPage] = useState<Page>('route');
   const today = dayOf(Date.now());
 
@@ -27,14 +34,16 @@ export function MissionsScreen({ save, dispatch, onStudy }: Props) {
     <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
       <Title>Mission Board</Title>
       <ChoiceRow label="Mission Board page" options={[...PAGES]} selected={page} onSelect={setPage} />
-      {page === 'route' && <Route save={save} dispatch={dispatch} onStudy={onStudy} today={today} />}
+      {page === 'route' && (
+        <Route save={save} dispatch={dispatch} calendar={calendar} onStudy={onStudy} today={today} />
+      )}
       {page === 'bounties' && <Bounties save={save} dispatch={dispatch} today={today} />}
       {page === 'log' && <RunLog save={save} today={today} />}
     </ScrollView>
   );
 }
 
-function Route({ save, dispatch, onStudy, today }: Props & { today: Day }) {
+function Route({ save, dispatch, calendar, onStudy, today }: Props & { today: Day }) {
   const [adding, setAdding] = useState(false);
   const review = dueForReview(save.log, today);
 
@@ -57,6 +66,14 @@ function Route({ save, dispatch, onStudy, today }: Props & { today: Day }) {
           </Note>
           <Meter value={Math.min(task.studied, task.minutes)} max={task.minutes} />
           <Note>{whyNow(task, today)}</Note>
+          <Stepper
+            label="Needs about"
+            value={formatMinutes(task.minutes)}
+            canGoDown={task.minutes > TIME_STEP}
+            onStep={(by) =>
+              dispatch({ type: 'setTaskMinutes', id: task.id, minutes: task.minutes + by * TIME_STEP })
+            }
+          />
           <View style={styles.actions}>
             <Button
               small
@@ -103,6 +120,8 @@ function Route({ save, dispatch, onStudy, today }: Props & { today: Day }) {
         <Button label="Add a task" onPress={() => setAdding(true)} />
       )}
 
+      <SchoolCalendar save={save} dispatch={dispatch} calendar={calendar} today={today} />
+
       {review.length > 0 && (
         <>
           <Heading>Time to come back to</Heading>
@@ -126,9 +145,7 @@ function Route({ save, dispatch, onStudy, today }: Props & { today: Day }) {
   );
 }
 
-const TIME_STEP = 15;
-
-type TaskFormProps = Omit<Props, 'onStudy'> & { today: Day; onClose: () => void };
+type TaskFormProps = Pick<Props, 'save' | 'dispatch'> & { today: Day; onClose: () => void };
 
 function TaskForm({ save, dispatch, today, onClose }: TaskFormProps) {
   const [title, setTitle] = useState('');
@@ -173,7 +190,7 @@ function TaskForm({ save, dispatch, today, onClose }: TaskFormProps) {
   );
 }
 
-function Bounties({ save, dispatch, today }: Omit<Props, 'onStudy'> & { today: Day }) {
+function Bounties({ save, dispatch, today }: Pick<Props, 'save' | 'dispatch'> & { today: Day }) {
   const bounties = bountiesFor(save.log, today);
   return (
     <>

@@ -3,13 +3,13 @@ import { ScrollView, StyleSheet } from 'react-native';
 import { CREATURE_ART } from '../art/creatures.ts';
 import { circuitById } from '../game/circuits.ts';
 import { CREATURES } from '../game/creatures.ts';
-import { ITEMS } from '../game/items.ts';
+import { ITEMS, NOT_UPGRADED } from '../game/items.ts';
 import type { Reward } from '../game/rewards.ts';
 import type { Action, Save } from '../game/save.ts';
 import { AsciiArt } from '../ui/AsciiArt';
 import { BreakTimer } from '../ui/BreakTimer';
 import { Body, Button, Name, Note, Panel, Title } from '../ui/components';
-import { ItemDetails } from '../ui/ItemDetails';
+import { ItemSummary } from '../ui/ItemSummary';
 
 type Props = { save: Save; reward: Reward; dispatch: (action: Action) => void };
 
@@ -29,7 +29,8 @@ export function RewardScreen({ save, reward, dispatch }: Props) {
       {reward.items.map((id) => (
         <Panel key={id} highlight>
           <Note>New item: {ITEMS[id].itemClass}</Note>
-          <ItemDetails id={id} level={1} />
+          <ItemSummary id={id} upgrades={NOT_UPGRADED} />
+          <Body>{ITEMS[id].text}</Body>
           {save.loadout[ITEMS[id].slot] === id && <Note>It went straight into an empty slot.</Note>}
         </Panel>
       ))}
