@@ -1,4 +1,4 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
 import { isAttack } from '../game/fight.ts';
 import { type Card, describeCard } from '../game/items.ts';
@@ -6,12 +6,14 @@ import { Frame } from './Frame';
 import { ItemArt } from './ItemArt';
 import { colors, fonts } from './theme';
 
-/** The size of every card in the game. */
-const WIDTH = 146;
-const HEIGHT = 216;
+/** The size of every card in the game. Short phones get smaller ones, so the enemies still fit. */
+const SIZE = { width: 146, height: 216 };
+const SMALL_SIZE = { width: 132, height: 166 };
+const SHORT_SCREEN = 740;
 /** How far each card in a stack sticks out behind the one before it. */
 const STACK_STEP = 4;
 const MOST_BEHIND = 2;
+const SPARE = MOST_BEHIND * STACK_STEP;
 
 type Props = {
   card: Card;
@@ -23,18 +25,23 @@ type Props = {
 };
 
 export function GameCard({ card, count, disabled = false, onPress }: Props) {
+  const size = useWindowDimensions().height < SHORT_SCREEN ? SMALL_SIZE : SIZE;
+  const cardSize = [
+    styles.card,
+    { width: size.width + SPARE, height: size.height + SPARE },
+  ];
   const behind = Math.min(MOST_BEHIND, count - 1);
   const face = (
     <>
       {Array.from({ length: behind }, (_, index) => {
         const shift = (behind - index) * STACK_STEP;
-        return <View key={index} style={[styles.behind, { left: shift, top: -shift }]} />;
+        return <View key={index} style={[styles.behind, size, { left: shift, top: -shift }]} />;
       })}
       <Frame
         color={isAttack(card) ? colors.accent : colors.heading}
         fill={colors.panel}
         glitching={!!onPress && !disabled}
-        style={styles.face}
+        style={[styles.face, size]}
       >
         <View style={styles.top}>
           <View style={styles.cost}>
@@ -59,7 +66,7 @@ export function GameCard({ card, count, disabled = false, onPress }: Props) {
   const label = `${card.name}, costs ${card.cost}, ${describeCard(card)}${count > 1 ? `, ${count} of them` : ''}`;
   if (!onPress) {
     return (
-      <View accessible accessibilityLabel={label} style={styles.card}>
+      <View accessible accessibilityLabel={label} style={cardSize}>
         {face}
       </View>
     );
@@ -71,7 +78,7 @@ export function GameCard({ card, count, disabled = false, onPress }: Props) {
       accessibilityState={{ disabled }}
       disabled={disabled}
       onPress={onPress}
-      style={({ pressed }) => [styles.card, disabled && styles.faded, pressed && styles.pressed]}
+      style={({ pressed }) => [cardSize, disabled && styles.faded, pressed && styles.pressed]}
     >
       {face}
     </Pressable>
@@ -79,23 +86,17 @@ export function GameCard({ card, count, disabled = false, onPress }: Props) {
 }
 
 const styles = StyleSheet.create({
-  card: {
-    width: WIDTH + MOST_BEHIND * STACK_STEP,
-    height: HEIGHT + MOST_BEHIND * STACK_STEP,
-    paddingTop: MOST_BEHIND * STACK_STEP,
-  },
+  card: { paddingTop: SPARE },
   faded: { opacity: 0.4 },
   pressed: { transform: [{ translateY: -6 }] },
   behind: {
     position: 'absolute',
-    marginTop: MOST_BEHIND * STACK_STEP,
-    width: WIDTH,
-    height: HEIGHT,
+    marginTop: SPARE,
     borderWidth: 1,
     borderColor: colors.line,
     backgroundColor: colors.background,
   },
-  face: { width: WIDTH, height: HEIGHT, padding: 10, gap: 6 },
+  face: { padding: 10, gap: 6 },
   top: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 36 },
   cost: {
     width: 28,

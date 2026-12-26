@@ -191,7 +191,7 @@ def main():
     print("PASS: the blocker stopped and sent its alert")
 
     return_to_game()
-    wait_for("End turn", 30)
+    wait_for("Scan the enemies", 30)
     screenshot("5-fight")
     print("PASS: the door is open")
 
@@ -199,9 +199,12 @@ def main():
     wait_for("Enemies here")
     screenshot("6-enemies")
     tap("Back to the fight")
+    # The emulator's screen is short, so the fight has to be scrolled to reach the buttons.
+    scroll_to(", costs ")
     tap(", costs ")
+    scroll_to("End turn")
     tap("End turn")
-    wait_for("End turn")
+    scroll_to("End turn")
     screenshot("7-next-turn")
     if GAME in crashes():
         fail("The game crashed")

@@ -90,7 +90,8 @@ export function FightScreen({ save, classId, dispatch }: Props) {
   }
 
   return (
-    <View style={styles.screen}>
+    // Scrolls only when the phone is too small for the room and the cards together.
+    <ScrollView contentContainerStyle={styles.screen}>
       <View style={styles.room}>
         <AsciiArt art={background} color={BACKGROUND} style={styles.background} />
         <FadeToBlack from={0.92} />
@@ -98,9 +99,9 @@ export function FightScreen({ save, classId, dispatch }: Props) {
           <View>
             <Title>{room}</Title>
             <Text style={styles.class}>{classById(classId).name}</Text>
+            <BreakTimer endsAt={save.breakEndsAt} />
           </View>
           <View style={styles.topRight}>
-            <BreakTimer endsAt={save.breakEndsAt} />
             <EnemyInfo opponents={fight.opponents} />
             <Backpack items={save.items} loadout={save.loadout} />
           </View>
@@ -160,7 +161,7 @@ export function FightScreen({ save, classId, dispatch }: Props) {
           </View>
         </View>
       </View>
-    </View>
+    </ScrollView>
   );
 }
 
@@ -261,9 +262,9 @@ function describeMove(move: Move) {
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1 },
+  screen: { flexGrow: 1 },
   result: { flex: 1, padding: 20, gap: 20, justifyContent: 'center' },
-  room: { flex: 1 },
+  room: { flexGrow: 1 },
   background: { ...StyleSheet.absoluteFill, justifyContent: 'flex-end' },
   top: {
     flexDirection: 'row',
@@ -275,7 +276,7 @@ const styles = StyleSheet.create({
   topRight: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   class: { color: colors.muted, fontFamily: fonts.body, fontSize: 14 },
   enemies: {
-    flex: 1,
+    flexGrow: 1,
     flexDirection: 'row',
     alignItems: 'stretch',
     justifyContent: 'center',
@@ -285,8 +286,8 @@ const styles = StyleSheet.create({
     paddingBottom: 10,
   },
   enemy: { flex: 1, maxWidth: 260, gap: 4 },
-  enemyFrame: { flex: 1, padding: 10 },
-  enemyArt: { flex: 1 },
+  enemyFrame: { flexGrow: 1, padding: 10 },
+  enemyArt: { flexGrow: 1, minHeight: 90 },
   kind: { color: colors.muted, fontFamily: fonts.body, fontSize: 13 },
   move: { color: colors.danger, fontFamily: fonts.bold, fontSize: 14 },
   effects: { color: colors.accent, fontFamily: fonts.bold, fontSize: 14 },

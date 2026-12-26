@@ -6,6 +6,8 @@ import { colors } from './theme';
 /** Width of one character compared to the font size, in the fonts below. */
 const CHARACTER_WIDTH = 0.602;
 const LINE_HEIGHT = 1.18;
+/** Art with less room than this isn't drawn. Android crashes on text with a size of 0. */
+const SMALLEST = 1;
 
 type Props = {
   art: string;
@@ -36,7 +38,7 @@ export function AsciiArt({ art, color = colors.heading, maxFontSize = 14, style 
         setBox({ width: layout.width, height: layout.height })
       }
     >
-      {box.width > 0 && (
+      {fontSize >= SMALLEST && (
         <Text
           allowFontScaling={false}
           style={[
