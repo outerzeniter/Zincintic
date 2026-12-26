@@ -41,8 +41,14 @@ def fail(message):
     print("Screen reader:", shell("uiautomator dump /sdcard/ui.xml 2>&1", check=False).strip())
     print("Services:", shell(f"dumpsys activity services {GAME}", check=False)[:1500])
     print(adb("logcat", "-d", "-t", "120", "-s", "AndroidRuntime:E", "ReactNativeJS:V",
-              "FocusBlocker:V", "ActivityManager:W", check=False))
+              "FocusBlocker:V", "ActivityManager:I", "ActivityTaskManager:I", check=False))
+    print("Crashes:", crashes())
     raise AssertionError(message)
+
+
+def crashes():
+    """Every crash since the emulator started, in Java, JavaScript or native code."""
+    return adb("logcat", "-b", "crash", "-d", check=False).strip()
 
 
 def elements():
@@ -117,6 +123,22 @@ def open_app(package):
     shell(f"monkey -p {package} -c android.intent.category.LAUNCHER 1")
 
 
+def return_to_game():
+    """Opens the game again. Android can drop a launch while another app is still starting, so this
+    tries more than once, but a crash is never retried."""
+    for attempt in range(1, 4):
+        open_app(GAME)
+        deadline = time.time() + 15
+        while time.time() < deadline:
+            if GAME in crashes():
+                fail("The game crashed")
+            if GAME in shell("dumpsys window displays | grep mCurrentFocus", check=False):
+                return
+            time.sleep(1)
+        print(f"The game did not come to the front on try {attempt}")
+    fail("The game could not be opened again")
+
+
 def main():
     adb("install", "-r", sys.argv[1])
     shell(f"appops set {GAME} SYSTEM_ALERT_WINDOW allow")
@@ -168,10 +190,22 @@ def main():
     assert "The door is charged" in shell("dumpsys notification --noredact"), "no alert was sent"
     print("PASS: the blocker stopped and sent its alert")
 
-    open_app(GAME)
+    return_to_game()
     wait_for("End turn", 30)
     screenshot("5-fight")
     print("PASS: the door is open")
+
+    tap("Scan the enemies")
+    wait_for("Enemies here")
+    screenshot("6-enemies")
+    tap("Back to the fight")
+    tap(", costs ")
+    tap("End turn")
+    wait_for("End turn")
+    screenshot("7-next-turn")
+    if GAME in crashes():
+        fail("The game crashed")
+    print("PASS: a card and a turn can be played")
 
 
 if __name__ == "__main__":
