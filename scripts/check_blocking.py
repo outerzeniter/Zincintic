@@ -199,8 +199,6 @@ def main():
     open_app(package)
     wait_for_overlay(True, 10)
     screenshot("4-blocked")
-    # Printed so the page can be looked at from the log alone.
-    print("IMAGE", base64.b64encode((SHOTS / "4-blocked.png").read_bytes()).decode())
     print("PASS: the blocked app is covered during the session")
 
     shell("input keyevent KEYCODE_HOME")
@@ -229,6 +227,7 @@ def main():
     tap("Step to row")
     wait_for("for 1 charge")
     screenshot("7-stepped")
+    # Printed so the room can be looked at from the log alone.
     print("IMAGE", base64.b64encode((SHOTS / "7-stepped.png").read_bytes()).decode())
     print("PASS: you can step across the room")
     scroll_to(", costs ")

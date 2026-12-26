@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { CIRCUITS, circuitById, type CircuitId, guards } from '../game/circuits.ts';
 import { CLASSES, type ClassId } from '../game/classes.ts';
@@ -18,6 +19,7 @@ type Props = { save: Save; replace: (save: Save) => void };
 
 /** A button on every screen that opens the debug tools. Only built into Zincintic Dev. */
 export function DevMenu({ save, replace }: Props) {
+  const { top } = useSafeAreaInsets();
   const [open, setOpen] = useState(false);
   const [resetting, setResetting] = useState(false);
   const { door, session } = save;
@@ -39,7 +41,8 @@ export function DevMenu({ save, replace }: Props) {
         accessibilityLabel="Dev menu"
         hitSlop={8}
         onPress={() => setOpen(true)}
-        style={styles.button}
+        // Taps on the phone's status bar don't reach the app.
+        style={[styles.button, { top: top + 2 }]}
       >
         <Text style={styles.buttonText}>DEV</Text>
       </Pressable>
@@ -158,7 +161,6 @@ function RoomPicker({ save, onOpen }: { save: Save; onOpen: (save: Save) => void
 const styles = StyleSheet.create({
   button: {
     position: 'absolute',
-    top: 2,
     left: '50%',
     marginLeft: -26,
     width: 52,
