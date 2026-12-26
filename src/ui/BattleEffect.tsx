@@ -40,8 +40,8 @@ export function Fighter({ body, playing, children, style }: Props) {
   }, [id, attacks, hurt, moved]);
 
   const transform = attacks
-    ? // The player is below the enemies, so they lunge the other way.
-      [{ translateY: moved.interpolate({ inputRange: [0, 0.4, 1], outputRange: [0, body === 'you' ? -LUNGE / 3 : LUNGE, 0] }) }]
+    ? // The player stands in front of the enemies, so they lunge the other way.
+      [{ translateY: moved.interpolate({ inputRange: [0, 0.4, 1], outputRange: [0, body === 'you' ? -LUNGE : LUNGE, 0] }) }]
     : hurt
       ? [{ translateX: moved.interpolate({ inputRange: [0, 0.2, 0.4, 0.6, 0.8, 1], outputRange: [0, -SHAKE, SHAKE, -SHAKE, SHAKE, 0] }) }]
       : [];

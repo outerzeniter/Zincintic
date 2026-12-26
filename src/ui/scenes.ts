@@ -3,9 +3,10 @@
 
 import type { EffectName } from '../art/effects.ts';
 import type { EffectId } from '../game/effects.ts';
-import type { Move } from '../game/enemies.ts';
+import { isAimed, type Move } from '../game/enemies.ts';
 import type { EnemyStep, Fight } from '../game/fight.ts';
 import { type Card, ITEMS } from '../game/items.ts';
+import { type PlacedProp, propById } from '../game/props.ts';
 import type { EnemyType } from '../game/types.ts';
 
 /** The player, or the index of an enemy. */
@@ -84,12 +85,28 @@ export function sceneOfMove({ enemy, move, fight }: EnemyStep, before: Fight): S
   const lost = fight.health - before.health;
   const own = fight.opponents[enemy].health - before.opponents[enemy].health;
   const hits: Hit[] = [];
-  if (move.damage !== undefined || move.inflicts) {
+  if ((isAimed(move) && !move.misses) || lost !== 0) {
     hits.push({ on: 'you', effect: attackEffect(move, type), change: lost });
   }
   const effect = ownEffect(move);
   if (effect || own !== 0) hits.push({ on: enemy, effect: effect ?? (own < 0 ? 'slash' : 'heal'), change: own });
-  return { actor: enemy, hits };
+  // A move can also blow up a prop next to other enemies.
+  const others = blastHits(before, fight, 'fire').filter(({ on }) => on !== 'you' && on !== enemy);
+  return { actor: enemy, hits: [...hits, ...others] };
+}
+
+export function sceneOfShot({ id }: PlacedProp, before: Fight, after: Fight): Scene {
+  const [status] = Object.keys(propById(id).blast?.statuses ?? {}) as EffectId[];
+  return { actor: 'you', hits: blastHits(before, after, BY_EFFECT[status] ?? 'fire') };
+}
+
+/** Everyone whose health changed. */
+function blastHits(before: Fight, after: Fight, effect: EffectName): Hit[] {
+  const changes: [Body, number][] = [
+    ['you', after.health - before.health],
+    ...before.opponents.map(({ health }, index): [Body, number] => [index, after.opponents[index].health - health]),
+  ];
+  return changes.filter(([, change]) => change !== 0).map(([on, change]) => ({ on, effect, change }));
 }
 
 function attackEffect({ inflicts = {} }: Move, type: EnemyType): EffectName {

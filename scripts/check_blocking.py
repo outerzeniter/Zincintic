@@ -225,16 +225,21 @@ def main():
     screenshot("6-enemies")
     tap("Back to the fight")
     # The emulator's screen is short, so the fight has to be scrolled to reach the buttons.
+    scroll_to("Step to row")
+    tap("Step to row")
+    wait_for("for 1 charge")
+    screenshot("7-stepped")
+    print("IMAGE", base64.b64encode((SHOTS / "7-stepped.png").read_bytes()).decode())
+    print("PASS: you can step across the room")
     scroll_to(", costs ")
     tap(", costs ")
     scroll_to("End turn")
     tap("End turn")
     scroll_to("End turn")
-    screenshot("7-next-turn")
+    screenshot("8-next-turn")
     if GAME in crashes():
         fail("The game crashed")
     print("PASS: a card and a turn can be played")
-
 
     check_animations()
     if len(sys.argv) > 2:
@@ -252,7 +257,7 @@ def check_animations():
         if spot:
             shell(f"input tap {spot[0]} {spot[1]}")
         time.sleep(0.3)
-        screenshot(f"8-animated-{'card' if spot is card else 'turn'}")
+        screenshot(f"9-animated-{'card' if spot is card else 'turn'}")
         time.sleep(4)
     for scale in ("transition_animation_scale", "animator_duration_scale", "window_animation_scale"):
         shell(f"settings put global {scale} 0")
@@ -268,7 +273,7 @@ def check_dev_mode(apk):
     tap("Dev menu")
     tap("Unlock everything")
     wait_for("99999 parts")
-    screenshot("9-dev-mode")
+    screenshot("10-dev-mode")
     scroll_to("Fight here")
     tap("Fight here")
     wait_for("Scan the enemies")

@@ -21,16 +21,19 @@ type Props = {
   /** How many of this card there are. */
   count: number;
   disabled?: boolean;
+  /** You stand at the distance it is made for. */
+  boosted?: boolean;
   /** Leave out for a card that is only shown. */
   onPress?: () => void;
 };
 
-export function GameCard({ card, count, disabled = false, onPress }: Props) {
+export function GameCard({ card, count, disabled = false, boosted = false, onPress }: Props) {
   const size = useWindowDimensions().height < SHORT_SCREEN ? SMALL_SIZE : SIZE;
   const cardSize = [
     styles.card,
     { width: size.width + SPARE, height: size.height + SPARE },
   ];
+  const isBoosted = boosted && isAttack(card);
   const behind = Math.min(MOST_BEHIND, count - 1);
   const face = (
     <>
@@ -57,7 +60,10 @@ export function GameCard({ card, count, disabled = false, onPress }: Props) {
         </View>
         <Text style={styles.text}>{coloredText(describeCard(card))}</Text>
         <View style={styles.bottom}>
-          <Text style={styles.kind}>{isAttack(card) ? 'Attack' : 'Support'}</Text>
+          <Text style={[styles.kind, isBoosted && styles.boosted]}>
+            {kindOf(card)}
+            {isBoosted && ' +25%'}
+          </Text>
           {count > 1 && <Text style={styles.count}>× {count}</Text>}
         </View>
       </Frame>
@@ -84,6 +90,11 @@ export function GameCard({ card, count, disabled = false, onPress }: Props) {
       {face}
     </Pressable>
   );
+}
+
+function kindOf(card: Card) {
+  if (!isAttack(card)) return 'Support';
+  return card.reach === 'close' ? 'Close' : card.reach === 'far' ? 'Ranged' : 'Attack';
 }
 
 const styles = StyleSheet.create({
@@ -127,5 +138,6 @@ const styles = StyleSheet.create({
     minHeight: 22,
   },
   kind: { color: colors.muted, fontFamily: fonts.body, fontSize: 13 },
+  boosted: { color: colors.accent, fontFamily: fonts.bold },
   count: { color: colors.accent, fontFamily: fonts.heading, fontSize: 18 },
 });

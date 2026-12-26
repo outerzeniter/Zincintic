@@ -1,20 +1,25 @@
 import { afflict, drawCards, shuffle, takeHit } from './actions.ts';
+import { isSame, placeEnemies, START, type Tile } from './board.ts';
 import { type Effect, effectRules, type Perk, type Trigger } from './effects.ts';
-import type { Enemy, Move } from './enemies.ts';
+import { type Enemy, isAimed, type Move } from './enemies.ts';
 import { gearById } from './enemyGear.ts';
 import type { Card } from './items.ts';
+import {
+  blowUp, coverOf, isInDanger, moveEnemy, propsHitBy, stepTiles, walkTo, wearCover,
+} from './positions.ts';
+import { type PlacedProp, placeProps, propById, type PropId } from './props.ts';
 import { addStatuses, afterTurn, damageBack, hitDamage, isFrozen, type Statuses } from './statuses.ts';
 import { typeById } from './types.ts';
 
 export const CHARGE_PER_TURN = 3;
 export const HAND_SIZE = 5;
+/** The first step of each turn is free. */
 export const STEP_COST = 1;
+export const SHOT_COST = 1;
 const FROZEN_CHARGE = 1;
 
 /** Returns a number from 0 up to 1, like Math.random. Tests pass their own. */
 export type Random = () => number;
-
-export type Side = 'left' | 'right';
 
 export type Opponent = {
   enemy: Enemy;
@@ -23,8 +28,7 @@ export type Opponent = {
   statuses: Statuses;
   /** Statuses that reacted with each other since your last card or turn, by name. */
   reactions: string[];
-  /** The side its next move is aimed at. Only matters on slick floors. */
-  aim: Side;
+  tile: Tile;
 };
 
 export type Fight = {
@@ -43,22 +47,40 @@ export type Fight = {
   discard: Card[];
   /** The effects of equipped items, and how often the moment for each has come up. */
   perks: { perk: Perk; count: number }[];
-  /** Where the player stands on slick floors, or null on normal ones. */
-  side: Side | null;
+  /** Where the player stands. */
+  tile: Tile;
+  /** Where the player stood when this turn started. The enemies' next moves are aimed there. */
+  aimedAt: Tile;
+  /** Whether the free step of this turn is gone. */
+  stepped: boolean;
+  /** Each step slides on until something is in the way. */
+  slick: boolean;
+  props: PlacedProp[];
   result: 'fighting' | 'won' | 'lost';
 };
 
-type Setup = { deck: Card[]; perks?: Perk[]; enemies: Enemy[]; maxHealth: number; slick?: boolean };
+type Setup = {
+  deck: Card[];
+  perks?: Perk[];
+  enemies: Enemy[];
+  maxHealth: number;
+  props?: PropId[];
+  slick?: boolean;
+};
 
-export function startFight({ deck, perks = [], enemies, maxHealth, slick }: Setup, random: Random): Fight {
+export function startFight(
+  { deck, perks = [], enemies, maxHealth, props = [], slick = false }: Setup,
+  random: Random,
+): Fight {
+  const tiles = placeEnemies(enemies.length, random);
   const fight: Fight = {
-    opponents: enemies.map((enemy) => ({
+    opponents: enemies.map((enemy, index) => ({
       enemy,
       health: enemy.health,
       block: typeById(enemy.type).startBlock ?? 0,
       statuses: gearById(enemy.gear)?.startsWith ?? {},
       reactions: [],
-      aim: randomSide(random),
+      tile: tiles[index],
     })),
     target: 0,
     health: maxHealth,
@@ -72,21 +94,26 @@ export function startFight({ deck, perks = [], enemies, maxHealth, slick }: Setu
     hand: [],
     discard: [],
     perks: perks.map((perk) => ({ perk, count: 0 })),
-    side: slick ? 'left' : null,
+    tile: START,
+    aimedAt: START,
+    stepped: false,
+    slick,
+    props: placeProps(props, [START, ...tiles], random),
     result: 'fighting',
   };
   const ready = drawCards(fight, HAND_SIZE, random);
   return fire(fire(ready, 'fightStart', random), 'turnStart', random);
 }
 
-/** The enemy's next move, with the damage it will really do after statuses and dodging. */
-export function nextMove(fight: Fight, { enemy, statuses, aim }: Opponent): Move {
+/** The enemy's next move, with what it will really do to you after statuses, cover and your steps. */
+export function nextMove(fight: Fight, { enemy, statuses }: Opponent): Move {
   if (isFrozen(statuses)) return { name: 'Frozen' };
   const move = enemy.moves[(fight.turn - 1) % enemy.moves.length];
+  if (!isAimed(move)) return move;
+  if (!isInDanger(fight, move, fight.tile)) return { ...move, misses: true };
   if (!move.damage) return move;
-  const dodged = fight.side !== null && fight.side !== aim;
   const damage = hitDamage(move.damage, statuses, fight.statuses);
-  return { ...move, damage: dodged ? Math.floor(damage / 2) : damage };
+  return { ...move, damage: coverOf(fight) ? Math.floor(damage / 2) : damage };
 }
 
 export function chooseTarget(fight: Fight, target: number): Fight {
@@ -103,6 +130,7 @@ export function playCard(fight: Fight, handIndex: number, random: Random): Fight
   const card = fight.hand[handIndex];
   if (!card || !canPlay(fight, card)) return fight;
 
+  const effects = card.effects.map((effect) => ({ ...effect, reach: card.reach }));
   const echoes = fight.statuses.echo ?? 0;
   let played: Fight = {
     ...forgetReactions(fight),
@@ -110,14 +138,14 @@ export function playCard(fight: Fight, handIndex: number, random: Random): Fight
     hand: fight.hand.filter((_, index) => index !== handIndex),
     statuses: { ...fight.statuses, echo: Math.max(0, echoes - 1) },
   };
-  for (let i = 0; i < (echoes > 0 ? 2 : 1); i++) played = apply(played, card.effects, random);
+  for (let i = 0; i < (echoes > 0 ? 2 : 1); i++) played = apply(played, effects, random);
   played = fire(played, isAttack(card) ? 'attack' : 'support', random);
   // The played card is discarded after drawing, so a draw card can't draw itself again.
   return { ...played, discard: [...played.discard, card] };
 }
 
 function apply(fight: Fight, effects: Effect[], random: Random): Fight {
-  const standing = fight.opponents.filter(({ health }) => health > 0).length;
+  const standing = standingIn(fight);
   let next = fight;
   for (const effect of effects) {
     if (next.result !== 'fighting') return next;
@@ -125,6 +153,8 @@ function apply(fight: Fight, effects: Effect[], random: Random): Fight {
   }
   return celebrate(next, standing, random);
 }
+
+const standingIn = (fight: Fight) => fight.opponents.filter(({ health }) => health > 0).length;
 
 /** Sets off the item effects that were waiting for this moment. */
 function fire(fight: Fight, when: Trigger, random: Random): Fight {
@@ -140,7 +170,7 @@ function fire(fight: Fight, when: Trigger, random: Random): Fight {
 
 /** Sets off effects for each enemy beaten since this many were standing. */
 function celebrate(fight: Fight, standing: number, random: Random): Fight {
-  const beaten = standing - fight.opponents.filter(({ health }) => health > 0).length;
+  const beaten = standing - standingIn(fight);
   let next = fight;
   for (let i = 0; i < beaten; i++) next = fire(next, 'beaten', random);
   return next;
@@ -154,18 +184,27 @@ function settle(fight: Fight): Fight {
   return { ...fight, target: fight.opponents.findIndex(({ health }) => health > 0) };
 }
 
-/** Moves to the other side of a slick floor. */
-export function step(fight: Fight): Fight {
-  if (!canStep(fight)) return fight;
-  return {
-    ...fight,
-    side: fight.side === 'left' ? 'right' : 'left',
-    charge: fight.charge - STEP_COST,
-  };
+/** What the next step costs. */
+export const stepCost = ({ stepped }: Fight) => (stepped ? STEP_COST : 0);
+
+/** The tiles you can step to right now. */
+export const reachableTiles = (fight: Fight): Tile[] =>
+  fight.result === 'fighting' && fight.charge >= stepCost(fight) ? stepTiles(fight) : [];
+
+export function step(fight: Fight, tile: Tile, random: Random): Fight {
+  if (!reachableTiles(fight).some((reachable) => isSame(reachable, tile))) return fight;
+  const paid = { ...forgetReactions(fight), charge: fight.charge - stepCost(fight), stepped: true };
+  return walkTo(paid, tile, random);
 }
 
-export function canStep(fight: Fight): boolean {
-  return fight.result === 'fighting' && fight.side !== null && fight.charge >= STEP_COST;
+export const canShoot = (fight: Fight, prop: PlacedProp) =>
+  fight.result === 'fighting' && fight.charge >= SHOT_COST && propById(prop.id).blast !== undefined;
+
+/** Blows up a prop from wherever you stand. */
+export function shoot(fight: Fight, prop: PlacedProp, random: Random): Fight {
+  if (!canShoot(fight, prop)) return fight;
+  const paid = { ...forgetReactions(fight), charge: fight.charge - SHOT_COST };
+  return celebrate(settle(blowUp(paid, prop)), standingIn(fight), random);
 }
 
 /** One enemy's move, and the fight right after it. */
@@ -191,11 +230,11 @@ export function playTurn(fight: Fight, random: Random): { steps: EnemyStep[]; fi
   });
 
   const { health } = next;
-  const standing = next.opponents.filter((opponent) => opponent.health > 0).length;
+  const standing = standingIn(next);
   for (let index = 0; index < next.opponents.length && next.result === 'fighting'; index++) {
     if (next.opponents[index].health === 0) continue;
     const move = nextMove(next, next.opponents[index]);
-    next = settle(enemyTurn(next, index, move, random));
+    next = settle(enemyTurn(next, index, move));
     steps.push({ enemy: index, move, fight: next });
   }
   const hurt = next.health < health;
@@ -208,20 +247,25 @@ export function playTurn(fight: Fight, random: Random): { steps: EnemyStep[]; fi
       block: Math.min(next.block, next.statuses.keep ?? 0),
       charge: isFrozen(next.statuses) ? FROZEN_CHARGE : CHARGE_PER_TURN,
       turn: next.turn + 1,
+      aimedAt: next.tile,
+      stepped: false,
       hand: [],
       discard: [...next.discard, ...next.hand],
     },
     HAND_SIZE,
     random,
   );
+  next.opponents.forEach((opponent, index) => {
+    next = moveEnemy(next, index, nextMove(next, opponent), random);
+  });
   if (hurt) next = fire(next, 'hurt', random);
   return { steps, fight: fire(next, 'turnStart', random) };
 }
 
-function enemyTurn(fight: Fight, index: number, move: Move, random: Random): Fight {
+function enemyTurn(fight: Fight, index: number, move: Move): Fight {
   let opponent = fight.opponents[index];
   let you = fight;
-  if (move.damage !== undefined) {
+  if (move.damage !== undefined && !move.misses) {
     you = takeHit(fight, move.damage);
     opponent = takeHit(opponent, damageBack(fight.statuses));
   }
@@ -233,13 +277,15 @@ function enemyTurn(fight: Fight, index: number, move: Move, random: Random): Fig
       health: Math.max(0, healed - worn.damage),
       block: move.block ?? 0,
       statuses: addStatuses(worn.statuses, move.gains ?? {}),
-      aim: randomSide(random),
     };
   }
-  return {
-    ...afflict(you, inflicted(fight, you, opponent, move)),
+  let after: Fight = {
+    ...(move.misses ? you : afflict(you, inflicted(fight, you, opponent, move))),
     opponents: fight.opponents.map((other, i) => (i === index ? opponent : other)),
   };
+  if (move.damage === undefined) return after;
+  if (!move.misses) after = wearCover(after);
+  return propsHitBy(fight, move).reduce(blowUp, after);
 }
 
 /** What a move puts on you. The enemy's type and gear only add to hits that get past your block. */
@@ -255,5 +301,3 @@ const forgetReactions = (fight: Fight): Fight => ({
   reactions: [],
   opponents: fight.opponents.map((opponent) => ({ ...opponent, reactions: [] })),
 });
-
-const randomSide = (random: Random): Side => (random() < 0.5 ? 'left' : 'right');

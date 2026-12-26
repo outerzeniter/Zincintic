@@ -1,16 +1,19 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 
+import type { Area, Tile } from '../src/game/board.ts';
 import {
   block, burn, charge, chill, cleanse, damage, describePerk, draw, echo, type Effect, enhance, heal, keep, type Perk,
   poison, power, shock, thorns, weaken,
 } from '../src/game/effects.ts';
 import { CIRCUITS, enemiesFor } from '../src/game/circuits.ts';
-import { ENEMIES, type Enemy } from '../src/game/enemies.ts';
+import { describeMove, ENEMIES, type Enemy, type Move } from '../src/game/enemies.ts';
 import {
-  canPlay, chooseTarget, endTurn, type Fight, isAttack, nextMove, playCard, playTurn, startFight, step,
+  canPlay, chooseTarget, endTurn, type Fight, isAttack, nextMove, playCard, playTurn, reachableTiles, shoot,
+  startFight, step,
 } from '../src/game/fight.ts';
 import { type Card, equipment, STARTING_ITEMS, STARTING_LOADOUT } from '../src/game/items.ts';
+import type { PlacedProp } from '../src/game/props.ts';
 import type { Statuses } from '../src/game/statuses.ts';
 import { mixStatuses, REACTIONS } from '../src/game/synthesis.ts';
 import { ENEMY_TYPES } from '../src/game/types.ts';
@@ -26,10 +29,10 @@ const enemy = (changes: Partial<Enemy> = {}): Enemy => ({
 const card = (...effects: Effect[]): Card => ({ id: 'test', name: 'Test', cost: 1, effects });
 const perk = (when: Perk['when'], effects: Effect[], every?: number): Perk => ({ name: 'Perk', when, effects, every });
 
-type Options = Partial<Fight> & { enemies?: Enemy[]; withPerks?: Perk[]; slick?: boolean };
+type Options = Partial<Fight> & { enemies?: Enemy[]; withPerks?: Perk[] };
 
-function handOf(hand: Card[], { enemies = [enemy(), enemy()], withPerks, slick, ...changes }: Options = {}): Fight {
-  const fight = startFight({ deck: [], perks: withPerks, enemies, maxHealth: 32, slick }, random);
+function handOf(hand: Card[], { enemies = [enemy(), enemy()], withPerks, ...changes }: Options = {}): Fight {
+  const fight = startFight({ deck: [], perks: withPerks, enemies, maxHealth: 32 }, random);
   return { ...fight, hand, ...changes };
 }
 
@@ -268,17 +271,6 @@ describe('turns', () => {
     assert.equal(endTurn(fight, random).health, 32 - 8);
   });
 
-  test('on slick floors, stepping out of an aim halves the hit', () => {
-    const fight = handOf([], { slick: true });
-    const aimed = { ...fight, opponents: fight.opponents.map((o) => ({ ...o, aim: 'left' as const })) };
-    assert.equal(nextMove(aimed, aimed.opponents[0]).damage, 8);
-    const moved = step(aimed);
-    assert.equal(moved.charge, 2);
-    assert.equal(nextMove(moved, moved.opponents[0]).damage, 4);
-    const normal = handOf([]);
-    assert.equal(step(normal), normal, 'there is no stepping on normal floors');
-  });
-
   test('health at zero ends the fight', () => {
     assert.equal(endTurn(handOf([], { health: 16 }), random).result, 'lost');
     assert.equal(endTurn(handOf([], { health: 3, statuses: { poison: 3 } }), random).result, 'lost');
@@ -295,6 +287,119 @@ describe('turns', () => {
       fight = endTurn(fight, random);
     }
     assert.equal(fight.drawPile.length + fight.hand.length + fight.discard.length, deck.length);
+  });
+});
+
+describe('the battlefield', () => {
+  const at = (column: number, row: number): Tile => ({ column, row });
+  const crate = (column: number, row: number): PlacedProp => ({ id: 'crate', tile: at(column, row), hitsLeft: 2 });
+  const cell = (column: number, row: number): PlacedProp => ({ id: 'fuel-cell', tile: at(column, row), hitsLeft: 1 });
+  const hitting = (area: Area) => [enemy({ moves: [{ name: 'Hit', damage: 8, area }] })];
+
+  test('the first step of a turn is free, the next ones cost charge', () => {
+    const fight = handOf([]);
+    const once = step(fight, at(1, 3), random);
+    assert.deepEqual([once.tile, once.charge], [at(1, 3), 3]);
+    const twice = step(once, at(1, 2), random);
+    assert.deepEqual([twice.tile, twice.charge], [at(1, 2), 2]);
+    assert.equal(step(fight, at(0, 0), random), fight, 'too far');
+    assert.equal(step({ ...once, charge: 0 }, at(1, 2), random).tile.row, 3, 'no charge left');
+    assert.equal(endTurn(twice, random).stepped, false);
+  });
+
+  test('solid props and enemies are in the way', () => {
+    const fight = handOf([], { props: [crate(2, 2)] });
+    assert.deepEqual(reachableTiles(fight), [at(3, 3), at(1, 3)]);
+    const near = withFirst(fight, { tile: at(1, 3) });
+    assert.deepEqual(reachableTiles(near), [at(3, 3)]);
+    assert.deepEqual(reachableTiles(withFirst(near, { health: 0 })), [at(3, 3), at(1, 3)]);
+  });
+
+  test('a step on slick floors slides until something is in the way', () => {
+    const fight = handOf([], { slick: true, props: [crate(2, 0), { id: 'repair-kit', tile: at(3, 3), hitsLeft: 1 }], health: 10 });
+    assert.deepEqual(reachableTiles(fight), [at(2, 1), at(4, 3), at(0, 3)]);
+    const slid = step(fight, at(4, 3), random);
+    assert.deepEqual([slid.tile, slid.health, slid.props.length], [at(4, 3), 15, 1]);
+  });
+
+  test('stepping out of the red tiles makes a move miss', () => {
+    const ends = (area: Area, ...tiles: Tile[]) => {
+      const fight = handOf([], { enemies: hitting(area) });
+      return endTurn(tiles.reduce((moved, tile) => step(moved, tile, random), fight), random).health;
+    };
+    assert.equal(ends('line'), 24);
+    assert.equal(ends('line', at(1, 3)), 32);
+    assert.equal(ends('row', at(1, 3)), 24);
+    assert.equal(ends('row', at(2, 2)), 32);
+    assert.equal(ends('cross', at(1, 3)), 24);
+    assert.equal(ends('cross', at(1, 3), at(1, 2)), 32);
+    assert.equal(ends('square', at(1, 3), at(1, 2)), 24);
+    assert.equal(ends('square', at(1, 3), at(0, 3)), 32);
+    assert.equal(ends('room', at(1, 3), at(0, 3)), 24);
+  });
+
+  test('a move that misses leaves no statuses and gets no thorns', () => {
+    const moves = [{ name: 'Fire', damage: 5, block: 3, inflicts: { burn: 4 }, area: 'line' as const }];
+    const fight = handOf([], { enemies: [enemy({ moves })], statuses: { thorns: 5 } });
+    const missed = endTurn(step(fight, at(1, 3), random), random);
+    assert.deepEqual([missed.statuses.burn, missed.opponents[0].health, missed.opponents[0].block], [undefined, 40, 3]);
+    assert.equal(describeMove(nextMove(step(fight, at(1, 3), random), fight.opponents[0])), 'Fire: misses you, 3 block');
+  });
+
+  test('cover halves hits, then breaks', () => {
+    const fight = handOf([], { enemies: hitting('room'), props: [crate(2, 2)] });
+    assert.equal(nextMove(fight, fight.opponents[0]).damage, 4);
+    const once = endTurn(fight, random);
+    assert.deepEqual([once.health, once.props[0].hitsLeft], [28, 1]);
+    const twice = endTurn(once, random);
+    assert.deepEqual([twice.health, twice.props.length], [24, 0]);
+    assert.equal(endTurn(twice, random).health, 16);
+  });
+
+  test('shooting a prop hurts everyone next to it', () => {
+    const base = handOf([], { props: [cell(1, 1), crate(0, 0)] });
+    const fight = { ...base, opponents: base.opponents.map((o, i) => ({ ...o, tile: at(i * 4, 0) })) };
+    const shot = shoot(fight, fight.props[0], random);
+    assert.deepEqual([healths(shot), shot.health, shot.charge, shot.props.length], [[30, 40], 32, 2, 1]);
+    assert.equal(shot.opponents[0].statuses.burn, 2);
+    assert.equal(shoot({ ...fight, tile: at(2, 2) }, fight.props[0], random).health, 22);
+    assert.equal(shoot(fight, fight.props[1], random), fight, 'a crate does not blow up');
+    assert.equal(shoot({ ...fight, charge: 0 }, fight.props[0], random).charge, 0);
+  });
+
+  test('enemies can set off a prop with their own attack', () => {
+    const base = handOf([], { enemies: hitting('line'), props: [cell(2, 1)] });
+    const after = endTurn(withFirst(base, { tile: at(1, 0) }), random);
+    assert.deepEqual([after.health, after.opponents[0].health, after.props.length], [24, 30, 0]);
+  });
+
+  test('weapons hit a quarter harder from the distance they are made for', () => {
+    const hit = (reach: Card['reach'], row: number) =>
+      40 - healths(play(withFirst(handOf([{ ...card(damage(6)), reach }]), { tile: at(2, row) })))[0];
+    assert.deepEqual([hit('close', 2), hit('close', 1), hit('far', 0), hit('far', 1), hit(undefined, 2)], [8, 6, 8, 6, 6]);
+  });
+
+  test('enemies come closer to attack, back off to defend, and leave the front row to you', () => {
+    const moved = (row: number, move: Move) => {
+      const fight = withFirst(handOf([], { enemies: [enemy({ moves: [move] })] }), { tile: at(2, row) });
+      return endTurn(fight, random).opponents[0].tile;
+    };
+    assert.deepEqual(moved(0, { name: 'Hit', damage: 1 }), at(2, 1));
+    assert.deepEqual(moved(2, { name: 'Hit', damage: 1 }), at(2, 2));
+    assert.notDeepEqual(moved(1, { name: 'Guard', block: 1 }), at(2, 1));
+  });
+
+  test('every room fits its props, and you can always step out of your corner', () => {
+    for (const { id, props } of CIRCUITS) {
+      for (let seed = 1; seed <= 100; seed++) {
+        const ids = [...props.always, ...props.sometimes];
+        const fight = startFight({ deck: [], enemies: [enemy(), enemy(), enemy()], maxHealth: 1, props: ids }, seeded(seed));
+        assert.equal(fight.props.length, ids.length, id);
+        const taken = [fight.tile, ...fight.opponents.map(({ tile }) => tile), ...fight.props.map(({ tile }) => tile)];
+        assert.equal(new Set(taken.map(({ column, row }) => `${column} ${row}`)).size, taken.length);
+        assert.ok(reachableTiles(fight).length >= 2);
+      }
+    }
   });
 });
 

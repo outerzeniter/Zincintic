@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import type { Move } from '../game/enemies.ts';
-import { type Fight, playCard, playTurn } from '../game/fight.ts';
-import { type Scene, sceneOfCard, sceneOfMove } from './scenes';
+import { type Fight, playCard, playTurn, shoot } from '../game/fight.ts';
+import type { PlacedProp } from '../game/props.ts';
+import { type Scene, sceneOfCard, sceneOfMove, sceneOfShot } from './scenes';
 import { useReducedMotion } from './useReducedMotion';
 
 /** How long one effect plays, and how many frames it has. */
@@ -52,6 +53,10 @@ export function useBattle(newFight: () => Fight) {
     playCard(index: number) {
       const after = playCard(fight, index, Math.random);
       if (after !== fight) play([{ fight: after, scene: sceneOfCard(fight.hand[index], fight, after) }], after);
+    },
+    shoot(prop: PlacedProp) {
+      const after = shoot(fight, prop, Math.random);
+      if (after !== fight) play([{ fight: after, scene: sceneOfShot(prop, fight, after) }], after);
     },
     endTurn() {
       const turn = playTurn(fight, Math.random);

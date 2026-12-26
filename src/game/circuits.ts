@@ -3,6 +3,7 @@ import { classById } from './classes.ts';
 import { ENEMY_GEAR } from './enemyGear.ts';
 import { ENEMIES, type Enemy, type EnemyId } from './enemies.ts';
 import type { ItemId } from './items.ts';
+import type { PropId } from './props.ts';
 
 /** Every map is drawn on a sheet this size, whatever its layout. */
 export const MAP_WIDTH = 400;
@@ -42,7 +43,9 @@ export type Circuit = {
   loot: ItemId[];
   /** How rich its rooms are. The parts and materials they hold are multiplied by this. */
   richness: number;
-  /** You can slip out of an enemy's aim by stepping to the other side. */
+  /** What stands in its rooms. Each room gets every one of `always` and one of `sometimes`. */
+  props: { always: PropId[]; sometimes: PropId[] };
+  /** Each step slides on until something is in the way. */
   slick?: boolean;
   /** Rooms stay off the map until you clear one next to them. */
   hidden?: boolean;
@@ -59,6 +62,7 @@ export const CIRCUITS: Circuit[] = [
     id: 'starter',
     name: 'Starter Circuit',
     intro: 'One clean loop of six rooms.',
+    props: { always: ['crate', 'crate', 'fuel-cell'], sometimes: ['battery', 'repair-kit', 'data-chip'] },
     richness: 1,
     chip: true,
     rooms: [
@@ -101,7 +105,8 @@ export const CIRCUITS: Circuit[] = [
   {
     id: 'coolant',
     name: 'Coolant Circuit',
-    intro: 'A spiral that winds inward. The floors are slick, so where you stand matters.',
+    intro: 'A spiral that winds inward. The floors are slick, so every step slides.',
+    props: { always: ['crate', 'crate', 'coolant-tank'], sometimes: ['battery', 'repair-kit', 'data-chip'] },
     richness: 1.2,
     slick: true,
     rooms: [
@@ -146,6 +151,7 @@ export const CIRCUITS: Circuit[] = [
     id: 'garden',
     name: 'Garden Circuit',
     intro: 'The path branches, and you choose which way to grow. Every branch leads to the boss.',
+    props: { always: ['crate', 'crate', 'spore-pod'], sometimes: ['battery', 'repair-kit', 'data-chip'] },
     richness: 1.4,
     rooms: [
       {
@@ -187,6 +193,7 @@ export const CIRCUITS: Circuit[] = [
     id: 'dark',
     name: 'Dark Circuit',
     intro: 'Rooms stay hidden until you clear the one next to them. Dead ends hold extra loot.',
+    props: { always: ['crate', 'crate', 'void-cell'], sometimes: ['battery', 'repair-kit', 'data-chip'] },
     richness: 1.6,
     hidden: true,
     rooms: [

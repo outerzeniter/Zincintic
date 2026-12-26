@@ -14,7 +14,7 @@ This is a test version. The enemies, creatures and rooms are ASCII art, there is
 
 | Path | What it holds |
 | --- | --- |
-| `src/art/` | The ASCII art for enemies, items, special parts, creatures, rooms and attack effects. Each file starts with how to edit it. Colors are in `art.ts`. |
+| `src/art/` | The ASCII art for enemies, items, special parts, creatures, rooms, props, you and attack effects. Each file starts with how to edit it. Colors are in `art.ts`. |
 | `src/game/itemList.ts` | Every item, its cards, its own effect and what upgrades add. Add new items here. |
 | `src/game/effects.ts` | What cards and items can do, and the moments that set off an item's own effect. |
 | `src/game/rewards.ts` | What a session is worth, and what a cleared room holds. |
@@ -24,6 +24,8 @@ This is a test version. The enemies, creatures and rooms are ASCII art, there is
 | `src/game/synthesis.ts` | What happens when two statuses meet on the same body. |
 | `src/game/enemies.ts` | Every enemy, its type and its moves. |
 | `src/game/types.ts` | Enemy types, such as Thermal and Volt. |
+| `src/game/props.ts` | Crates, batteries, tanks and other things that stand in a room, and what they do. |
+| `src/game/board.ts`, `src/game/positions.ts` | The grid you fight on: its size, the shapes of attacks, stepping and cover. |
 | `src/game/enemyGear.ts` | Extra gear that enemies can carry. |
 | `src/game/circuits.ts` | The four Circuits, their rooms and which enemies wait in them. |
 | `src/game/calendar.ts` | Reads due dates from a Brightspace calendar link. |

@@ -1,6 +1,8 @@
 import { StyleSheet, View } from 'react-native';
 
-import { describePerk, keywords } from '../game/effects.ts';
+import { FAR } from '../game/actions.ts';
+import { describePerk, keywords, type Reach } from '../game/effects.ts';
+import { isAttack } from '../game/fight.ts';
 import {
   effectsOf, EVOLVED_ITEMS, type ItemId, ITEMS, itemStats, levelOf, maxLevel, MERGE_COST, MERGE_LEVEL,
   NOT_UPGRADED, upgradeChanges, type UpgradeKind, type Upgrades,
@@ -18,6 +20,11 @@ const UPGRADES: { kind: UpgradeKind; name: string; text: string }[] = [
   { kind: 'add', name: 'Add', text: 'Gives it something new.' },
 ];
 
+const REACH_TEXT: Record<Reach, string> = {
+  close: 'Close attacks do a quarter more damage to enemies on the tiles around you.',
+  far: `Ranged attacks do a quarter more damage to enemies at least ${FAR} tiles away.`,
+};
+
 type Props = {
   id: ItemId;
   save: Save;
@@ -33,6 +40,7 @@ export function ItemPage({ id, save, dispatch, onMerge }: Props) {
   const upgrades = save.items[id] ?? NOT_UPGRADED;
   const stats = itemStats(id, upgrades);
   const words = keywords(effectsOf(stats));
+  const attack = stats.cards.map(({ card }) => card).find((card) => card.reach && isAttack(card));
   const evolutions = EVOLVED_ITEMS.filter(({ from }) => from!.includes(id));
 
   return (
@@ -60,6 +68,8 @@ export function ItemPage({ id, save, dispatch, onMerge }: Props) {
           <GameCard key={card.id} card={card} count={count} />
         ))}
       </View>
+
+      {attack && <Body>{REACH_TEXT[attack.reach!]}</Body>}
 
       {words.length > 0 && (
         <>

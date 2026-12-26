@@ -17,7 +17,12 @@ export type Effect = {
   times?: number;
   /** Damage that ignores block. */
   pierce?: boolean;
+  /** The distance it hits harder from. Cards get this from their item's class. */
+  reach?: Reach;
 };
+
+/** Close is right next to an enemy. Far is at least FAR tiles away. */
+export type Reach = 'close' | 'far';
 
 type EffectRules = {
   name: string;

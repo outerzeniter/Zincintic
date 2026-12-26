@@ -18,6 +18,8 @@ export function openRoom(save: Save, today: Day, random: Random): Fight | null {
     ...enemy,
     health: Math.round(enemy.health * (change.enemyHealth ?? 1)),
   }));
+  const { always, sometimes } = circuit.props;
+  const props = [...always, sometimes[Math.floor(random() * sometimes.length)]];
   const { deck, perks, maxHealth } = equipment(save.items, save.loadout);
   return startFight(
     {
@@ -25,6 +27,7 @@ export function openRoom(save: Save, today: Day, random: Random): Fight | null {
       perks,
       enemies,
       maxHealth: maxHealth + (change.extraHealth ?? 0),
+      props,
       slick: circuit.slick,
     },
     random,

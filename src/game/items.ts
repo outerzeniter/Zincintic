@@ -1,4 +1,4 @@
-import { describeEffects, describePerk, type Effect, enhance, type Perk } from './effects.ts';
+import { describeEffects, describePerk, type Effect, enhance, type Perk, type Reach } from './effects.ts';
 import { ITEM_LIST } from './itemList.ts';
 
 export type Card = {
@@ -9,6 +9,8 @@ export type Card = {
   effects: Effect[];
   /** The item it came from, for its picture. */
   item?: ItemId;
+  /** The distance its damage is made for. */
+  reach?: Reach;
 };
 
 export type CardStack = { card: Card; count: number };
@@ -50,6 +52,21 @@ export type Item = {
 export type ItemId = string;
 
 export const ITEMS: Record<ItemId, Item> = Object.fromEntries(ITEM_LIST.map((item) => [item.id, item]));
+
+/** The distance each class hits harder from. Classes that aren't here hit the same from anywhere. */
+const REACH: Record<string, Reach> = {
+  Swords: 'close',
+  Spears: 'close',
+  Hammers: 'close',
+  Daggers: 'close',
+  Flails: 'close',
+  Whips: 'close',
+  Gauntlets: 'close',
+  Bows: 'far',
+  Blasters: 'far',
+  Staffs: 'far',
+  Drones: 'far',
+};
 
 /** How often an item was enhanced, and how many of its extras were added. */
 export type Upgrades = { enhanced: number; added: number };
@@ -98,7 +115,7 @@ export function itemStats(id: ItemId, { enhanced, added }: Upgrades): ItemStats 
   const stronger = (effects: Effect[]) => effects.map((effect) => enhance(effect, enhanced));
   return {
     cards: [...item.cards, ...extras.filter((extra) => 'card' in extra)].map(({ card, count }) => ({
-      card: { ...card, item: id, effects: stronger(card.effects) },
+      card: { ...card, item: id, reach: REACH[item.itemClass], effects: stronger(card.effects) },
       count,
     })),
     perks: [item.perk, ...extras.filter((extra) => 'when' in extra)].map((perk) => ({
