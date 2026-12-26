@@ -1,13 +1,21 @@
 import { useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
+import { placeOnCircuit } from '../game/circuit.ts';
 import type { Session } from '../game/save.ts';
-import { Body, Button, Placeholder, Title } from '../ui/components';
-import { colors } from '../ui/theme';
+import { CircuitScreen } from '../ui/CircuitScreen';
+import { Body, Button, Title } from '../ui/components';
+import { colors, fonts } from '../ui/theme';
 
-type Props = { session: Session; onTimeUp: () => void; onStopEarly: () => void };
+type Props = {
+  room: number;
+  session: Session;
+  onTimeUp: () => void;
+  onStopEarly: () => void;
+};
 
-export function TimerScreen({ session, onTimeUp, onStopEarly }: Props) {
+export function TimerScreen({ room, session, onTimeUp, onStopEarly }: Props) {
+  const { index } = placeOnCircuit(room);
   const [now, setNow] = useState(Date.now);
   const [confirming, setConfirming] = useState(false);
 
@@ -20,9 +28,8 @@ export function TimerScreen({ session, onTimeUp, onStopEarly }: Props) {
   }, [session, onTimeUp]);
 
   return (
-    <View style={styles.content}>
+    <CircuitScreen current={index} focused={index} charging>
       <Title>Charging the door</Title>
-      <Placeholder label="Charging door art" height={180} />
       <Text style={styles.time}>{formatTime(session.endsAt - now)}</Text>
       <Body>Put your phone face down. The door opens when the timer ends.</Body>
       <View style={styles.actions}>
@@ -36,7 +43,7 @@ export function TimerScreen({ session, onTimeUp, onStopEarly }: Props) {
           <Button label="Stop early" kind="secondary" onPress={() => setConfirming(true)} />
         )}
       </View>
-    </View>
+    </CircuitScreen>
   );
 }
 
@@ -46,11 +53,11 @@ function formatTime(ms: number) {
 }
 
 const styles = StyleSheet.create({
-  content: { flex: 1, padding: 20, gap: 20 },
   time: {
     color: colors.accent,
+    fontFamily: fonts.heading,
     fontSize: 72,
-    fontWeight: '700',
+    lineHeight: 80,
     textAlign: 'center',
     fontVariant: ['tabular-nums'],
   },

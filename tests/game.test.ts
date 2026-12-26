@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 
+import { placeOnCircuit } from '../src/game/circuit.ts';
 import { canPlay, endTurn, nextMove, playCard, SENTRY, startFight, type Fight } from '../src/game/fight.ts';
 import { buildDeck, STARTING_ITEMS, type Card } from '../src/game/items.ts';
 import { NEW_SAVE, update, type Save } from '../src/game/save.ts';
+import { jaggedOutline } from '../src/ui/jagged.ts';
 
 const MINUTE = 60_000;
 const NOW = 1_800_000_000_000;
@@ -78,6 +80,21 @@ describe('progress', () => {
     const next = update({ ...NEW_SAVE, door: 'cleared' }, { type: 'nextRoom' });
     assert.equal(next.room, 2);
     assert.equal(next.door, 'locked');
+  });
+});
+
+describe('the circuit', () => {
+  test('six rooms make a lap, then the loop starts again', () => {
+    assert.deepEqual(placeOnCircuit(1), { index: 0, lap: 1 });
+    assert.deepEqual(placeOnCircuit(6), { index: 5, lap: 1 });
+    assert.deepEqual(placeOnCircuit(7), { index: 0, lap: 2 });
+  });
+
+  test('jagged outlines never leave their box', () => {
+    for (let seed = 1; seed <= 200; seed++) {
+      const numbers = jaggedOutline(160, 56, 5, seeded(seed)).match(/[\d.-]+/g)!.map(Number);
+      assert.ok(numbers.every((n, i) => n >= 0 && n <= (i % 2 === 0 ? 160 : 56)));
+    }
   });
 });
 

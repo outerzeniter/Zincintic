@@ -32,13 +32,30 @@ def screenshot(name):
     (SHOTS / f"{name}.png").write_bytes(png.stdout)
 
 
-def find(text):
-    """The centre of the first element on screen whose label contains the text, or None."""
+def fail(message):
+    """Prints what is needed to understand a failure from the log alone, then stops."""
+    screenshot("failure")
+    print("On screen:", shell("dumpsys window displays | grep mCurrentFocus", check=False).strip())
+    print("Labels:", [n.get("text") or n.get("content-desc") for n in elements() if
+                      n.get("text") or n.get("content-desc")])
+    print("Services:", shell(f"dumpsys activity services {GAME}", check=False)[:1500])
+    print(adb("logcat", "-d", "-t", "120", "-s", "AndroidRuntime:E", "ReactNativeJS:V",
+              "FocusBlocker:V", "ActivityManager:W", check=False))
+    raise AssertionError(message)
+
+
+def elements():
+    """Every element on screen. Empty when the screen keeps changing and can't be read."""
     shell("rm -f /sdcard/ui.xml; uiautomator dump /sdcard/ui.xml", check=False)
     xml = shell("cat /sdcard/ui.xml", check=False)
     if "<hierarchy" not in xml:
-        return None
-    for node in ET.fromstring(xml[xml.index("<?xml"):]).iter("node"):
+        return []
+    return list(ET.fromstring(xml[xml.index("<?xml"):]).iter("node"))
+
+
+def find(text):
+    """The centre of the first element on screen whose label contains the text, or None."""
+    for node in elements():
         if text in node.get("text", "") or text in node.get("content-desc", ""):
             left, top, right, bottom = map(int, re.findall(r"\d+", node.get("bounds")))
             return (left + right) // 2, (top + bottom) // 2
@@ -52,8 +69,7 @@ def wait_for(text, seconds=30):
         if spot:
             return spot
         time.sleep(1)
-    screenshot("failure")
-    raise AssertionError(f'"{text}" did not appear within {seconds} seconds')
+    fail(f'"{text}" did not appear within {seconds} seconds')
 
 
 def tap(text, seconds=30):
@@ -66,8 +82,7 @@ def scroll_to(text):
         if find(text):
             return
         shell("input swipe 160 450 160 250 400")
-    screenshot("failure")
-    raise AssertionError(f'Could not scroll to "{text}"')
+    fail(f'Could not scroll to "{text}"')
 
 
 def overlay_visible():
@@ -85,8 +100,16 @@ def wait_for_overlay(expected, seconds):
         if overlay_visible() == expected:
             return
         time.sleep(0.5)
-    screenshot("failure")
-    raise AssertionError(f"Overlay visible should be {expected} within {seconds} seconds")
+    fail(f"Overlay visible should be {expected} within {seconds} seconds")
+
+
+def wait_for_service(expected, seconds):
+    deadline = time.time() + seconds
+    while time.time() < deadline:
+        if ("FocusService" in shell(f"dumpsys activity services {GAME}")) == expected:
+            return
+        time.sleep(0.5)
+    fail(f"Blocker running should be {expected} within {seconds} seconds")
 
 
 def open_app(package):
@@ -116,8 +139,10 @@ def main():
     wait_for("Room 1 is locked")
     tap("1 min")
     tap("Study for 1 min")
-    wait_for("Charging the door", 15)
+    # The countdown keeps changing the screen, so look for the running service instead of text.
+    wait_for_service(True, 15)
     started = time.time()
+    screenshot("3-charging")
 
     calendar = shell("pm list packages calendar")
     package = next(
@@ -125,7 +150,7 @@ def main():
     )
     open_app(package)
     wait_for_overlay(True, 10)
-    screenshot("3-blocked")
+    screenshot("4-blocked")
     print("PASS: the blocked app is covered during the session")
 
     shell("input keyevent KEYCODE_HOME")
@@ -136,13 +161,13 @@ def main():
     wait_for_overlay(True, 10)
     wait_for_overlay(False, 75 - (time.time() - started))
     print("PASS: the app is free again when the timer ends")
-    assert "FocusService" not in shell(f"dumpsys activity services {GAME}"), "service still running"
+    wait_for_service(False, 5)
     assert "The door is charged" in shell("dumpsys notification --noredact"), "no alert was sent"
     print("PASS: the blocker stopped and sent its alert")
 
     open_app(GAME)
     wait_for("Room 1: Sentry", 30)
-    screenshot("4-fight")
+    screenshot("5-fight")
     print("PASS: the door is open")
 
 

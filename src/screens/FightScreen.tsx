@@ -14,7 +14,8 @@ import {
 } from '../game/fight.ts';
 import { buildDeck, type Card, type OwnedItems } from '../game/items.ts';
 import { Body, Button, HealthBar, Panel, Placeholder, Title } from '../ui/components';
-import { colors } from '../ui/theme';
+import { Frame } from '../ui/Frame';
+import { colors, fonts } from '../ui/theme';
 
 type Props = { room: number; items: OwnedItems; onWin: (parts: number) => void };
 
@@ -92,9 +93,11 @@ function CardButton({ card, disabled, onPress }: CardButtonProps) {
       onPress={onPress}
       style={({ pressed }) => [styles.card, (pressed || disabled) && styles.faded]}
     >
-      <Text style={styles.cardName}>{card.name}</Text>
-      <Text style={styles.cardText}>{describeCard(card)}</Text>
-      <Text style={styles.cardCost}>Cost {card.cost}</Text>
+      <Frame color={colors.accent} glitching={!disabled} style={styles.cardFrame}>
+        <Text style={styles.cardName}>{card.name}</Text>
+        <Text style={styles.cardText}>{describeCard(card)}</Text>
+        <Text style={styles.cardCost}>Cost {card.cost}</Text>
+      </Frame>
     </Pressable>
   );
 }
@@ -118,22 +121,14 @@ const styles = StyleSheet.create({
   screen: { flex: 1 },
   content: { padding: 20, gap: 16 },
   result: { flex: 1, padding: 20, gap: 20, justifyContent: 'center' },
-  warning: { color: colors.danger, fontSize: 16, fontWeight: '600' },
-  stat: { color: colors.text, fontSize: 15 },
+  warning: { color: colors.danger, fontFamily: fonts.bold, fontSize: 16 },
+  stat: { color: colors.text, fontFamily: fonts.body, fontSize: 15 },
   hand: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  card: {
-    width: '31%',
-    minHeight: 104,
-    padding: 10,
-    gap: 4,
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: colors.accent,
-    backgroundColor: colors.panel,
-  },
+  card: { width: '31%' },
+  cardFrame: { minHeight: 112, padding: 14, gap: 4 },
   faded: { opacity: 0.4 },
-  cardName: { color: colors.text, fontSize: 15, fontWeight: '700' },
-  cardText: { color: colors.muted, fontSize: 14 },
-  cardCost: { color: colors.accent, fontSize: 13, marginTop: 'auto' },
+  cardName: { color: colors.text, fontFamily: fonts.bold, fontSize: 15 },
+  cardText: { color: colors.text, fontFamily: fonts.body, fontSize: 14 },
+  cardCost: { color: colors.accent, fontFamily: fonts.body, fontSize: 13, marginTop: 'auto' },
   footer: { paddingHorizontal: 20, paddingVertical: 12 },
 });

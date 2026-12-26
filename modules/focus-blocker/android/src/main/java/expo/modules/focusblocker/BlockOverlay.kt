@@ -51,10 +51,10 @@ class BlockOverlay(private val context: Context) {
     return LinearLayout(context).apply {
       orientation = LinearLayout.VERTICAL
       gravity = Gravity.CENTER
-      setBackgroundColor(Color.parseColor("#071014"))
+      setBackgroundColor(Color.parseColor("#050A06"))
       setPadding(padding, padding, padding, padding)
-      addView(text("The door is still charging", 24f, "#E6F7F5"))
-      addView(text("$appName is blocked until $until.", 16f, "#9DB8B8").apply {
+      addView(text("The door is still charging", 24f, "#2FE044"))
+      addView(text("$appName is blocked until $until.", 16f, "#DCEBDD").apply {
         setPadding(0, padding / 2, 0, padding)
       })
       addView(Button(context).apply {

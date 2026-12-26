@@ -23,6 +23,9 @@
       "favicon": "./assets/favicon.png"
     },
     "scheme": "zincintic",
-    "backgroundColor": "#071014"
+    "backgroundColor": "#050a06",
+    "plugins": [
+      "expo-font"
+    ]
   }
 }

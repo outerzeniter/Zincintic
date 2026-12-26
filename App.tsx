@@ -1,3 +1,6 @@
+import { ChakraPetch_400Regular, ChakraPetch_600SemiBold } from '@expo-google-fonts/chakra-petch';
+import { Oxanium_700Bold } from '@expo-google-fonts/oxanium';
+import { useFonts } from 'expo-font';
 import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useState } from 'react';
 import { AppState, PermissionsAndroid, Platform, StyleSheet } from 'react-native';
@@ -9,15 +12,25 @@ import { FightScreen } from './src/screens/FightScreen';
 import { StudyScreen } from './src/screens/StudyScreen';
 import { TimerScreen } from './src/screens/TimerScreen';
 import { UpgradeScreen } from './src/screens/UpgradeScreen';
+import { CodeRain } from './src/ui/CodeRain';
 import { colors } from './src/ui/theme';
 import { useSave } from './src/useSave';
 
 export default function App() {
+  const [fontsLoaded, fontError] = useFonts({
+    ChakraPetch_400Regular,
+    ChakraPetch_600SemiBold,
+    Oxanium_700Bold,
+  });
+  // If the fonts can't load, the phone's own font is used instead.
+  const ready = fontsLoaded || fontError !== null;
+
   return (
     <SafeAreaProvider>
       <StatusBar style="light" />
       <SafeAreaView style={styles.root}>
-        <Game />
+        <CodeRain />
+        {ready && <Game />}
       </SafeAreaView>
     </SafeAreaProvider>
   );
@@ -63,7 +76,14 @@ function Game() {
   };
 
   if (save.session) {
-    return <TimerScreen session={save.session} onTimeUp={checkTimer} onStopEarly={stopEarly} />;
+    return (
+      <TimerScreen
+        room={save.room}
+        session={save.session}
+        onTimeUp={checkTimer}
+        onStopEarly={stopEarly}
+      />
+    );
   }
   if (save.door === 'open') {
     return (

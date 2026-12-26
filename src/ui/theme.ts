@@ -1,10 +1,18 @@
+// Colours and fonts match the planning site.
 export const colors = {
-  background: '#071014',
-  panel: '#0f1d23',
-  line: '#24414a',
-  text: '#e6f7f5',
-  muted: '#9db8b8',
-  accent: '#2fe0c4',
-  onAccent: '#04211c',
+  background: '#050a06',
+  panel: '#0a1a0d',
+  line: '#14702a',
+  heading: '#2fe044',
+  text: '#dcebdd',
+  muted: '#7fc98a',
+  accent: '#c5e02d',
+  accentFill: '#20260b',
   danger: '#ff7a6b',
+};
+
+export const fonts = {
+  heading: 'Oxanium_700Bold',
+  body: 'ChakraPetch_400Regular',
+  bold: 'ChakraPetch_600SemiBold',
 };

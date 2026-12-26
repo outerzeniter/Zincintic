@@ -2,7 +2,7 @@ import { ScrollView, StyleSheet, Text } from 'react-native';
 
 import { type ItemId, itemLevel, ITEMS, nextLevel, type OwnedItems } from '../game/items.ts';
 import { Body, Button, Panel, Placeholder, Title } from '../ui/components';
-import { colors } from '../ui/theme';
+import { colors, fonts } from '../ui/theme';
 
 type Props = {
   room: number;
@@ -60,5 +60,5 @@ function describeLevel(level: ReturnType<typeof itemLevel>) {
 
 const styles = StyleSheet.create({
   content: { padding: 20, gap: 16 },
-  name: { color: colors.text, fontSize: 18, fontWeight: '700' },
+  name: { color: colors.text, fontFamily: fonts.bold, fontSize: 18 },
 });

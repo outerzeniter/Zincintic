@@ -3,7 +3,8 @@ import { BackHandler, FlatList, Pressable, StyleSheet, Text, View } from 'react-
 
 import { type BlockableApp, focusBlocker } from '../../modules/focus-blocker';
 import { Body, Button, Panel, Title } from '../ui/components';
-import { colors } from '../ui/theme';
+import { Frame } from '../ui/Frame';
+import { colors, fonts } from '../ui/theme';
 import { useBlockerPermissions } from '../useBlockerPermissions';
 
 type Props = {
@@ -69,10 +70,16 @@ export function BlockingScreen({ blockedApps, onChange, onDone }: Props) {
               accessibilityRole="checkbox"
               accessibilityState={{ checked: blocked }}
               onPress={() => toggle(item.id)}
-              style={[styles.row, blocked && styles.blocked]}
             >
-              <Text style={styles.name}>{item.name}</Text>
-              <Text style={styles.state}>{blocked ? 'Blocked' : 'Allowed'}</Text>
+              <Frame
+                color={blocked ? colors.accent : colors.line}
+                fill={blocked ? colors.accentFill : colors.panel}
+                glitching={blocked}
+                style={styles.row}
+              >
+                <Text style={styles.name}>{item.name}</Text>
+                <Text style={styles.state}>{blocked ? 'Blocked' : 'Allowed'}</Text>
+              </Frame>
             </Pressable>
           );
         }}
@@ -93,14 +100,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 12,
-    minHeight: 52,
-    paddingHorizontal: 16,
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: colors.line,
+    minHeight: 56,
+    paddingHorizontal: 20,
   },
-  blocked: { borderColor: colors.accent, backgroundColor: colors.panel },
-  name: { color: colors.text, fontSize: 16, flexShrink: 1 },
-  state: { color: colors.muted, fontSize: 14 },
+  name: { color: colors.text, fontFamily: fonts.body, fontSize: 16, flexShrink: 1 },
+  state: { color: colors.muted, fontFamily: fonts.body, fontSize: 14 },
   footer: { paddingHorizontal: 20, paddingVertical: 12 },
 });
