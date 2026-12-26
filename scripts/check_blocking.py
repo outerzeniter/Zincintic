@@ -1,6 +1,6 @@
 """Checks app blocking on a running Android emulator: python3 scripts/check_blocking.py <apk>
 
-Blocks one app, starts the 1-minute session, and checks that the app is covered during the
+Blocks one app, starts a 1-minute session, and checks that the app is covered during the
 session and usable again after it, even with the game in the background.
 """
 
@@ -137,7 +137,9 @@ def main():
     tap("Done")
 
     wait_for("Room 1 is locked")
-    tap("1 min")
+    tap("Study time in minutes")
+    shell("input text 1")
+    shell("input keyevent KEYCODE_ENTER")
     tap("Study for 1 min")
     # The countdown keeps changing the screen, so look for the running service instead of text.
     wait_for_service(True, 15)
@@ -166,7 +168,7 @@ def main():
     print("PASS: the blocker stopped and sent its alert")
 
     open_app(GAME)
-    wait_for("Room 1: Sentry", 30)
+    wait_for("End turn", 30)
     screenshot("5-fight")
     print("PASS: the door is open")
 

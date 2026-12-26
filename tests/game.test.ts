@@ -2,7 +2,9 @@ import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 
 import { placeOnCircuit } from '../src/game/circuit.ts';
-import { canPlay, endTurn, nextMove, playCard, SENTRY, startFight, type Fight } from '../src/game/fight.ts';
+import { formatMinutes, parseMinutes } from '../src/game/duration.ts';
+import { ROOM_ENEMIES, SENTRY, SPARK_BUG } from '../src/game/enemies.ts';
+import { canPlay, endTurn, nextMove, partsDropped, playCard, startFight, validTarget, type Fight } from '../src/game/fight.ts';
 import { buildDeck, STARTING_ITEMS, type Card } from '../src/game/items.ts';
 import { NEW_SAVE, update, type Save } from '../src/game/save.ts';
 import { jaggedOutline } from '../src/ui/jagged.ts';
@@ -20,7 +22,7 @@ function seeded(seed: number) {
 }
 
 function handOf(cards: Card[], changes: Partial<Fight> = {}): Fight {
-  return { ...startFight([], SENTRY, seeded(1)), hand: cards, ...changes };
+  return { ...startFight([], [SENTRY], seeded(1)), hand: cards, ...changes };
 }
 
 const hit: Card = { id: 'hit', name: 'Hit', cost: 1, damage: 6 };
@@ -50,6 +52,14 @@ describe('studying', () => {
     const open: Save = { ...NEW_SAVE, door: 'open' };
     assert.equal(update(open, { type: 'startSession', now: NOW, minutes: 1 }), open);
   });
+});
+
+test('any whole number of minutes from 1 to 720 can be typed', () => {
+  assert.equal(parseMinutes('37'), 37);
+  assert.equal(parseMinutes('720'), 720);
+  for (const bad of ['', '0', '721', '2.5', '-5', 'ten']) assert.equal(parseMinutes(bad), null);
+  assert.equal(formatMinutes(90), '1 h 30 min');
+  assert.equal(formatMinutes(120), '2 h');
 });
 
 describe('progress', () => {
@@ -100,44 +110,62 @@ describe('the circuit', () => {
 
 describe('fighting', () => {
   test('damage goes through block first', () => {
-    const fight = playCard(handOf([hit], { enemyBlock: 4 }), 0, seeded(1));
-    assert.equal(fight.enemyBlock, 0);
-    assert.equal(fight.enemyHealth, SENTRY.health - 2);
+    const fight = playCard(handOf([hit], { opponents: [{ enemy: SENTRY, health: 20, block: 4 }] }), 0, 0, seeded(1));
+    assert.equal(fight.opponents[0].block, 0);
+    assert.equal(fight.opponents[0].health, 18);
     assert.equal(fight.charge, 2);
   });
 
   test('a card that costs too much cannot be played', () => {
     const fight = handOf([hit], { charge: 0 });
     assert.equal(canPlay(fight, hit), false);
-    assert.equal(playCard(fight, 0, seeded(1)), fight);
+    assert.equal(playCard(fight, 0, 0, seeded(1)), fight);
   });
 
   test('block softens the enemy move, then runs out', () => {
-    const blocked = playCard(handOf([guard]), 0, seeded(1));
+    const blocked = playCard(handOf([guard]), 0, 0, seeded(1));
     const after = endTurn(blocked, seeded(1));
-    assert.equal(after.health, blocked.health - 4);
+    assert.equal(after.health, blocked.health - 3);
     assert.equal(after.block, 0);
     assert.equal(after.charge, 3);
-    assert.equal(nextMove(after).name, 'Shield up');
+    assert.equal(nextMove(after, after.opponents[0]).name, 'Shield up');
   });
 
   test('drawing reshuffles the discard pile without the card being played', () => {
-    const fight = playCard(handOf([scan], { discard: [hit] }), 0, seeded(1));
+    const fight = playCard(handOf([scan], { discard: [hit] }), 0, 0, seeded(1));
     assert.deepEqual(fight.hand, [hit]);
     assert.deepEqual(fight.discard, [scan]);
   });
 
   test('health at zero ends the fight', () => {
-    assert.equal(playCard(handOf([hit], { enemyHealth: 6 }), 0, seeded(1)).result, 'won');
-    assert.equal(endTurn(handOf([], { health: 9 }), seeded(1)).result, 'lost');
+    assert.equal(playCard(handOf([hit], { opponents: [{ enemy: SENTRY, health: 6, block: 0 }] }), 0, 0, seeded(1)).result, 'won');
+    assert.equal(endTurn(handOf([], { health: 8 }), seeded(1)).result, 'lost');
+  });
+
+  test('a card hits the chosen enemy, unless that one is already beaten', () => {
+    const pair = startFight([], [SENTRY, SPARK_BUG], seeded(1));
+    const aimed = playCard({ ...pair, hand: [hit] }, 0, 1, seeded(1));
+    assert.deepEqual(aimed.opponents.map((o) => o.health), [SENTRY.health, SPARK_BUG.health - 6]);
+    const beaten = { ...pair, opponents: [pair.opponents[0], { ...pair.opponents[1], health: 0 }] };
+    assert.equal(validTarget(beaten, 1), 0);
+  });
+
+  test('a sweep hits everyone, and the fight lasts until all are beaten', () => {
+    const sweep: Card = { id: 'sweep', name: 'Sweep', cost: 1, damage: 16, hitsAll: true };
+    const pair = startFight([], [SENTRY, SPARK_BUG], seeded(1));
+    const after = playCard({ ...pair, hand: [sweep] }, 0, 0, seeded(1));
+    assert.deepEqual(after.opponents.map((o) => o.health), [SENTRY.health - 16, 0]);
+    assert.equal(after.result, 'fighting');
+    assert.equal(endTurn(after, seeded(1)).health, after.health - 8, 'a beaten enemy cannot attack');
+    assert.equal(partsDropped(after), 10);
   });
 
   test('no cards are lost or copied over a long fight', () => {
     const random = seeded(7);
-    let fight = startFight(buildDeck(STARTING_ITEMS), { ...SENTRY, health: 9999 }, random);
+    let fight = startFight(buildDeck(STARTING_ITEMS), [{ ...SENTRY, health: 9999 }], random);
     for (let turn = 0; turn < 3; turn++) {
       while (fight.hand.some((card) => canPlay(fight, card))) {
-        fight = playCard(fight, fight.hand.findIndex((card) => canPlay(fight, card)), random);
+        fight = playCard(fight, fight.hand.findIndex((card) => canPlay(fight, card)), 0, random);
       }
       fight = endTurn(fight, random);
     }
@@ -164,9 +192,11 @@ function winRate(blocks: boolean) {
 
 /** Draws first, then attacks. With `blocks` it blocks before a hard hit; without, never. */
 function autoPlay(random: () => number, blocks: boolean): Fight {
-  let fight = startFight(buildDeck(STARTING_ITEMS), SENTRY, random);
+  let fight = startFight(buildDeck(STARTING_ITEMS), ROOM_ENEMIES, random);
   while (fight.result === 'fighting') {
-    const incoming = nextMove(fight).damage ?? 0;
+    const incoming = fight.opponents
+      .filter((opponent) => opponent.health > 0)
+      .reduce((total, opponent) => total + (nextMove(fight, opponent).damage ?? 0), 0);
     const value = (card: Card) => {
       if (!canPlay(fight, card)) return -1;
       if (card.draw) return 100;
@@ -176,7 +206,7 @@ function autoPlay(random: () => number, blocks: boolean): Fight {
     const best = fight.hand.reduce((a, b, i) => (value(b) > value(fight.hand[a]) ? i : a), 0);
     fight =
       fight.hand.length > 0 && value(fight.hand[best]) >= 0
-        ? playCard(fight, best, random)
+        ? playCard(fight, best, 1, random)
         : endTurn(fight, random);
   }
   return fight;

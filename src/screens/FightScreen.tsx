@@ -1,36 +1,48 @@
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
+import { type Move, ROOM_ENEMIES } from '../game/enemies.ts';
 import {
   canPlay,
   CHARGE_PER_TURN,
   endTurn,
-  type Move,
   nextMove,
+  type Opponent,
+  partsDropped,
   playCard,
   PLAYER_HEALTH,
-  SENTRY,
   startFight,
+  validTarget,
 } from '../game/fight.ts';
-import { buildDeck, type Card, type OwnedItems } from '../game/items.ts';
-import { Body, Button, HealthBar, Panel, Placeholder, Title } from '../ui/components';
+import { buildDeck, type Card, describeCard, type OwnedItems } from '../game/items.ts';
+import { Backpack } from '../ui/Backpack';
+import { Body, Button, Placeholder, Title } from '../ui/components';
+import { FadeToBlack } from '../ui/FadeToBlack';
 import { Frame } from '../ui/Frame';
+import { HealthBar } from '../ui/HealthBar';
 import { colors, fonts } from '../ui/theme';
 
-type Props = { room: number; items: OwnedItems; onWin: (parts: number) => void };
+type Props = {
+  /** The room's number on the circuit map. */
+  room: number;
+  items: OwnedItems;
+  onWin: (parts: number) => void;
+};
 
 export function FightScreen({ room, items, onWin }: Props) {
-  const newFight = () => startFight(buildDeck(items), SENTRY, Math.random);
+  const newFight = () => startFight(buildDeck(items), ROOM_ENEMIES, Math.random);
   const [fight, setFight] = useState(newFight);
-  const { enemy } = fight;
+  const [chosen, setChosen] = useState(0);
+  const target = validTarget(fight, chosen);
 
   if (fight.result === 'won') {
+    const parts = partsDropped(fight);
     return (
       <View style={styles.result}>
-        <Title>{enemy.name} beaten</Title>
+        <Title>Room {room} won</Title>
         <Placeholder label="Loot art" height={180} />
-        <Body>It dropped {enemy.parts} parts. Use them to upgrade your gear.</Body>
-        <Button label="Collect parts" onPress={() => onWin(enemy.parts)} />
+        <Body>You found {parts} parts. Use them to upgrade your gear.</Body>
+        <Button label="Collect parts" onPress={() => onWin(parts)} />
       </View>
     );
   }
@@ -39,45 +51,94 @@ export function FightScreen({ room, items, onWin }: Props) {
       <View style={styles.result}>
         <Title>You had to retreat</Title>
         <Body>The door stays open, so you can try again without another study session.</Body>
-        <Body>Tip: save Brace cards for the turn when {enemy.name} uses Overload.</Body>
-        <Button label="Try again" onPress={() => setFight(newFight())} />
+        <Body>Tip: save Brace cards for the turn when an enemy is about to hit hard.</Body>
+        <Button
+          label="Try again"
+          onPress={() => {
+            setFight(newFight());
+            setChosen(0);
+          }}
+        />
       </View>
     );
   }
 
   return (
     <View style={styles.screen}>
-      <ScrollView contentContainerStyle={styles.content}>
-        <Title>
-          Room {room}: {enemy.name}
-        </Title>
-        <Placeholder label={`${enemy.name} art`} />
-        <Panel>
-          <HealthBar label={enemy.name} value={fight.enemyHealth} max={enemy.health} />
-          {fight.enemyBlock > 0 && <Body>Blocks the next {fight.enemyBlock} damage.</Body>}
-          <Text style={styles.warning}>Next: {describeMove(nextMove(fight))}</Text>
-        </Panel>
-        <Panel>
-          <HealthBar label="You" value={fight.health} max={PLAYER_HEALTH} />
-          <Text style={styles.stat}>
-            Block {fight.block} · Charge {fight.charge} / {CHARGE_PER_TURN}
+      <View style={styles.room}>
+        <View style={styles.background}>
+          <Frame dashed fill="none" glitching={false} style={styles.backgroundFrame}>
+            <Text style={styles.backgroundLabel}>Room background art</Text>
+          </Frame>
+        </View>
+        <FadeToBlack from={0.75} />
+        <View style={styles.top}>
+          <Title>Room {room}</Title>
+          <Backpack items={items} />
+        </View>
+        <View style={styles.enemies}>
+          {fight.opponents.map((opponent, index) => (
+            <EnemyView
+              key={index}
+              opponent={opponent}
+              move={nextMove(fight, opponent)}
+              targeted={index === target}
+              onPress={() => setChosen(index)}
+            />
+          ))}
+        </View>
+      </View>
+
+      <View style={styles.controls}>
+        <View style={styles.player}>
+          <HealthBar name="You" health={fight.health} max={PLAYER_HEALTH} block={fight.block} />
+          <Text style={styles.charge}>
+            Charge {fight.charge} / {CHARGE_PER_TURN}
           </Text>
-        </Panel>
-        <View style={styles.hand}>
+        </View>
+        <ScrollView contentContainerStyle={styles.hand}>
           {fight.hand.map((card, index) => (
             <CardButton
               key={index}
               card={card}
               disabled={!canPlay(fight, card)}
-              onPress={() => setFight(playCard(fight, index, Math.random))}
+              onPress={() => setFight(playCard(fight, index, target, Math.random))}
             />
           ))}
-        </View>
-      </ScrollView>
-      <View style={styles.footer}>
+        </ScrollView>
         <Button label="End turn" onPress={() => setFight(endTurn(fight, Math.random))} />
       </View>
     </View>
+  );
+}
+
+type EnemyProps = { opponent: Opponent; move: Move; targeted: boolean; onPress: () => void };
+
+function EnemyView({ opponent: { enemy, health, block }, move, targeted, onPress }: EnemyProps) {
+  const beaten = health === 0;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`${enemy.name}, ${health} of ${enemy.health} health, ${
+        beaten ? 'beaten' : `next ${describeMove(move)}`
+      }`}
+      accessibilityState={{ selected: targeted, disabled: beaten }}
+      disabled={beaten}
+      onPress={onPress}
+      style={[styles.enemy, beaten && styles.faded]}
+    >
+      <HealthBar name={enemy.name} health={health} max={enemy.health} block={block} />
+      <Text style={styles.move}>{beaten ? 'Beaten' : describeMove(move)}</Text>
+      <Frame
+        dashed
+        color={targeted ? colors.accent : colors.line}
+        glitching={targeted}
+        style={styles.enemyArt}
+      >
+        <Text style={styles.artLabel}>{enemy.name} art</Text>
+        {targeted && <Text style={styles.target}>Target</Text>}
+      </Frame>
+    </Pressable>
   );
 }
 
@@ -102,33 +163,53 @@ function CardButton({ card, disabled, onPress }: CardButtonProps) {
   );
 }
 
-function describeCard(card: Card) {
-  return [
-    card.damage && `${card.damage} damage`,
-    card.block && `${card.block} block`,
-    card.draw && `Draw ${card.draw} cards`,
-  ]
-    .filter(Boolean)
-    .join(', ');
-}
-
 function describeMove(move: Move) {
-  const effects = [move.damage && `${move.damage} damage`, move.block && `gains ${move.block} block`];
-  return `${move.name}, ${effects.filter(Boolean).join(', ')}`;
+  const effects = [move.damage && `${move.damage} damage`, move.block && `${move.block} block`];
+  return `${move.name}: ${effects.filter(Boolean).join(', ')}`;
 }
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  content: { padding: 20, gap: 16 },
   result: { flex: 1, padding: 20, gap: 20, justifyContent: 'center' },
-  warning: { color: colors.danger, fontFamily: fonts.bold, fontSize: 16 },
-  stat: { color: colors.text, fontFamily: fonts.body, fontSize: 15 },
+  room: { flex: 1 },
+  background: { ...StyleSheet.absoluteFill, padding: 6 },
+  backgroundFrame: { flex: 1, alignItems: 'center', paddingTop: 72 },
+  backgroundLabel: { color: colors.muted, fontFamily: fonts.body, fontSize: 14 },
+  top: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 20,
+    paddingTop: 14,
+  },
+  enemies: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    justifyContent: 'center',
+    gap: 20,
+    paddingHorizontal: 24,
+    paddingBottom: 16,
+  },
+  enemy: { flex: 1, maxWidth: 220, gap: 6 },
+  enemyArt: { height: 130, alignItems: 'center', justifyContent: 'center', gap: 4 },
+  artLabel: { color: colors.muted, fontFamily: fonts.body, fontSize: 14 },
+  target: { color: colors.accent, fontFamily: fonts.bold, fontSize: 14 },
+  move: { color: colors.danger, fontFamily: fonts.bold, fontSize: 14, minHeight: 36 },
+  controls: {
+    flex: 1,
+    backgroundColor: colors.background,
+    paddingHorizontal: 20,
+    paddingBottom: 12,
+    gap: 10,
+  },
+  player: { gap: 6 },
+  charge: { color: colors.accent, fontFamily: fonts.bold, fontSize: 15 },
   hand: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   card: { width: '31%' },
-  cardFrame: { minHeight: 112, padding: 14, gap: 4 },
+  cardFrame: { minHeight: 100, padding: 14, gap: 2 },
   faded: { opacity: 0.4 },
   cardName: { color: colors.text, fontFamily: fonts.bold, fontSize: 15 },
   cardText: { color: colors.text, fontFamily: fonts.body, fontSize: 14 },
   cardCost: { color: colors.accent, fontFamily: fonts.body, fontSize: 13, marginTop: 'auto' },
-  footer: { paddingHorizontal: 20, paddingVertical: 12 },
 });

@@ -1,6 +1,6 @@
 import { ScrollView, StyleSheet, Text } from 'react-native';
 
-import { type ItemId, itemLevel, ITEMS, nextLevel, type OwnedItems } from '../game/items.ts';
+import { describeCard, type ItemId, itemLevel, ITEMS, nextLevel, type OwnedItems } from '../game/items.ts';
 import { Body, Button, Panel, Placeholder, Title } from '../ui/components';
 import { colors, fonts } from '../ui/theme';
 
@@ -47,14 +47,7 @@ export function UpgradeScreen({ room, parts, items, onUpgrade, onNextRoom }: Pro
 
 function describeLevel(level: ReturnType<typeof itemLevel>) {
   return level.cards
-    .map(({ card, count }) => {
-      const effect = card.damage
-        ? `${card.damage} damage`
-        : card.block
-          ? `${card.block} block`
-          : `draw ${card.draw}`;
-      return `${count} × ${card.name} (${effect})`;
-    })
+    .map(({ card, count }) => `${count} × ${card.name} (${describeCard(card)})`)
     .join(', ');
 }
 

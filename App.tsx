@@ -7,6 +7,7 @@ import { AppState, PermissionsAndroid, Platform, StyleSheet } from 'react-native
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 
 import { focusBlocker } from './modules/focus-blocker';
+import { placeOnCircuit } from './src/game/circuit.ts';
 import { BlockingScreen } from './src/screens/BlockingScreen';
 import { FightScreen } from './src/screens/FightScreen';
 import { StudyScreen } from './src/screens/StudyScreen';
@@ -88,7 +89,7 @@ function Game() {
   if (save.door === 'open') {
     return (
       <FightScreen
-        room={save.room}
+        room={placeOnCircuit(save.room).index + 1}
         items={save.items}
         onWin={(parts) => dispatch({ type: 'winFight', parts })}
       />
@@ -97,7 +98,7 @@ function Game() {
   if (save.door === 'cleared') {
     return (
       <UpgradeScreen
-        room={save.room}
+        room={placeOnCircuit(save.room).index + 1}
         parts={save.parts}
         items={save.items}
         onUpgrade={(item) => dispatch({ type: 'upgrade', item })}

@@ -14,9 +14,11 @@ This is the first test version. All art is placeholder boxes, and app blocking o
 | Path | What it holds |
 | --- | --- |
 | `src/game/items.ts` | Every item and the cards it gives you. Add new items here. |
-| `src/game/fight.ts` | Fight rules and the first enemy. |
+| `src/game/enemies.ts` | Every enemy and its moves. |
+| `src/game/fight.ts` | Fight rules. |
 | `src/game/save.ts` | Doors, study sessions, parts and upgrades. |
 | `src/screens/` | One file for each screen. |
+| `src/ui/HealthBar.tsx` | The look of every health bar. |
 | `modules/focus-blocker/` | The Android app blocker. |
 
 ## Checks

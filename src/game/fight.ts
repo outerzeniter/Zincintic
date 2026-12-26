@@ -1,28 +1,5 @@
+import type { Enemy, Move } from './enemies.ts';
 import type { Card } from './items.ts';
-
-export type Move = { name: string; damage?: number; block?: number };
-
-export type Enemy = {
-  id: string;
-  name: string;
-  health: number;
-  /** Moves are used in order, then repeat, and the next one is always shown to the player. */
-  moves: Move[];
-  /** Parts dropped when it is beaten. */
-  parts: number;
-};
-
-export const SENTRY: Enemy = {
-  id: 'sentry',
-  name: 'Sentry',
-  health: 50,
-  moves: [
-    { name: 'Shock', damage: 9 },
-    { name: 'Shield up', damage: 6, block: 5 },
-    { name: 'Overload', damage: 17 },
-  ],
-  parts: 10,
-};
 
 export const PLAYER_HEALTH = 32;
 export const CHARGE_PER_TURN = 3;
@@ -31,10 +8,10 @@ export const HAND_SIZE = 5;
 /** Returns a number from 0 up to 1, like Math.random. Tests pass their own. */
 export type Random = () => number;
 
+export type Opponent = { enemy: Enemy; health: number; block: number };
+
 export type Fight = {
-  enemy: Enemy;
-  enemyHealth: number;
-  enemyBlock: number;
+  opponents: Opponent[];
   health: number;
   block: number;
   charge: number;
@@ -45,12 +22,10 @@ export type Fight = {
   result: 'fighting' | 'won' | 'lost';
 };
 
-export function startFight(deck: Card[], enemy: Enemy, random: Random): Fight {
+export function startFight(deck: Card[], enemies: Enemy[], random: Random): Fight {
   return draw(
     {
-      enemy,
-      enemyHealth: enemy.health,
-      enemyBlock: 0,
+      opponents: enemies.map((enemy) => ({ enemy, health: enemy.health, block: 0 })),
       health: PLAYER_HEALTH,
       block: 0,
       charge: CHARGE_PER_TURN,
@@ -65,47 +40,66 @@ export function startFight(deck: Card[], enemy: Enemy, random: Random): Fight {
   );
 }
 
-export function nextMove(fight: Fight): Move {
-  return fight.enemy.moves[(fight.turn - 1) % fight.enemy.moves.length];
+export function nextMove(fight: Fight, { enemy }: Opponent): Move {
+  return enemy.moves[(fight.turn - 1) % enemy.moves.length];
+}
+
+/** The chosen target, or the first enemy still standing if that one is already beaten. */
+export function validTarget(fight: Fight, chosen: number): number {
+  if (fight.opponents[chosen]?.health > 0) return chosen;
+  return fight.opponents.findIndex((opponent) => opponent.health > 0);
+}
+
+export function partsDropped(fight: Fight): number {
+  return fight.opponents.reduce((total, { enemy }) => total + enemy.parts, 0);
 }
 
 export function canPlay(fight: Fight, card: Card): boolean {
   return fight.result === 'fighting' && card.cost <= fight.charge;
 }
 
-export function playCard(fight: Fight, handIndex: number, random: Random): Fight {
+export function playCard(fight: Fight, handIndex: number, chosen: number, random: Random): Fight {
   const card = fight.hand[handIndex];
   if (!card || !canPlay(fight, card)) return fight;
 
-  const hit = takeHit(fight.enemyHealth, fight.enemyBlock, card.damage ?? 0);
+  const target = validTarget(fight, chosen);
+  const opponents = fight.opponents.map((opponent, index) =>
+    card.hitsAll || index === target
+      ? { ...opponent, ...takeHit(opponent.health, opponent.block, card.damage ?? 0) }
+      : opponent,
+  );
   const played: Fight = {
     ...fight,
-    enemyHealth: hit.health,
-    enemyBlock: hit.block,
+    opponents,
     block: fight.block + (card.block ?? 0),
     charge: fight.charge - card.cost,
     hand: fight.hand.filter((_, index) => index !== handIndex),
-    result: hit.health === 0 ? 'won' : 'fighting',
+    result: opponents.every((opponent) => opponent.health === 0) ? 'won' : 'fighting',
   };
   // The played card is discarded after drawing, so a draw card can't draw itself again.
   const drawn = draw(played, card.draw ?? 0, random);
   return { ...drawn, discard: [...drawn.discard, card] };
 }
 
-/** The enemy makes its move, then the player starts a new turn with a fresh hand. */
+/** Every enemy still standing makes its move, then the player gets a fresh hand. */
 export function endTurn(fight: Fight, random: Random): Fight {
   if (fight.result !== 'fighting') return fight;
 
-  const move = nextMove(fight);
-  const hit = takeHit(fight.health, fight.block, move.damage ?? 0);
-  if (hit.health === 0) return { ...fight, health: 0, block: 0, result: 'lost' };
+  let you = { health: fight.health, block: fight.block };
+  const opponents = fight.opponents.map((opponent) => {
+    if (opponent.health === 0) return opponent;
+    const move = nextMove(fight, opponent);
+    you = takeHit(you.health, you.block, move.damage ?? 0);
+    return { ...opponent, block: move.block ?? 0 };
+  });
+  if (you.health === 0) return { ...fight, health: 0, block: 0, result: 'lost' };
 
   return draw(
     {
       ...fight,
-      health: hit.health,
+      opponents,
+      health: you.health,
       block: 0,
-      enemyBlock: move.block ?? 0,
       charge: CHARGE_PER_TURN,
       turn: fight.turn + 1,
       hand: [],

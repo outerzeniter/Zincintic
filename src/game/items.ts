@@ -8,6 +8,8 @@ export type Card = {
   damage?: number;
   block?: number;
   draw?: number;
+  /** Damages every enemy instead of only the target. */
+  hitsAll?: boolean;
 };
 
 export type ItemLevel = {
@@ -26,7 +28,13 @@ export type Item = {
 };
 
 const slash = (damage: number): Card => ({ id: 'slash', name: 'Slash', cost: 1, damage });
-const arcSweep = (damage: number): Card => ({ id: 'arc-sweep', name: 'Arc Sweep', cost: 2, damage });
+const arcSweep = (damage: number): Card => ({
+  id: 'arc-sweep',
+  name: 'Arc Sweep',
+  cost: 2,
+  damage,
+  hitsAll: true,
+});
 const brace: Card = { id: 'brace', name: 'Brace', cost: 1, block: 5 };
 const scan: Card = { id: 'scan', name: 'Scan', cost: 0, draw: 2 };
 
@@ -76,6 +84,16 @@ export function itemLevel(id: ItemId, level: number): ItemLevel {
 /** The next level of an item, or undefined when it is fully upgraded. */
 export function nextLevel(id: ItemId, level: number): ItemLevel | undefined {
   return (ITEMS[id].levels as ItemLevel[])[level];
+}
+
+export function describeCard(card: Card): string {
+  return [
+    card.damage && `${card.damage} damage${card.hitsAll ? ' to all' : ''}`,
+    card.block && `${card.block} block`,
+    card.draw && `Draw ${card.draw} cards`,
+  ]
+    .filter(Boolean)
+    .join(', ');
 }
 
 export function buildDeck(items: OwnedItems): Card[] {

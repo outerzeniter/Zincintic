@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text } from 'react-native';
 
 import { Frame } from './Frame';
 import { colors, fonts } from './theme';
@@ -57,19 +57,6 @@ export function Placeholder({ label, height = 120 }: { label: string; height?: n
   );
 }
 
-export function HealthBar({ label, value, max }: { label: string; value: number; max: number }) {
-  return (
-    <View style={styles.health}>
-      <Text style={styles.healthLabel}>
-        {label}: {value} / {max}
-      </Text>
-      <View style={styles.track}>
-        <View style={[styles.fill, { width: `${(value / max) * 100}%` }]} />
-      </View>
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
   button: {
     minHeight: 56,
@@ -93,8 +80,4 @@ const styles = StyleSheet.create({
   panel: { padding: 18, gap: 12 },
   placeholder: { alignItems: 'center', justifyContent: 'center' },
   placeholderText: { color: colors.muted, fontFamily: fonts.body, fontSize: 14 },
-  health: { gap: 6 },
-  healthLabel: { color: colors.text, fontFamily: fonts.bold, fontSize: 15 },
-  track: { height: 8, backgroundColor: colors.line, overflow: 'hidden' },
-  fill: { height: 8, backgroundColor: colors.heading },
 });

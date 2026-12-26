@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
-import Svg, { Defs, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
+import Svg, { Path } from 'react-native-svg';
 
 import { MAP_HEIGHT, MAP_WIDTH, ROOM_SIZE, ROOMS, WIRES } from '../game/circuit.ts';
+import { FadeToBlack } from './FadeToBlack';
 import { Frame } from './Frame';
 import { colors, fonts } from './theme';
 import { useReducedMotion } from './useReducedMotion';
@@ -88,17 +89,7 @@ export function CircuitMap({ current, focused, charging = false, onPressRoom }: 
           ))}
         </Animated.View>
       )}
-      <View style={[StyleSheet.absoluteFill, styles.fade]}>
-        <Svg width="100%" height="100%">
-          <Defs>
-            <LinearGradient id="fade" x1="0" y1="0" x2="0" y2="1">
-              <Stop offset="0.55" stopColor={colors.background} stopOpacity={0} />
-              <Stop offset="0.96" stopColor={colors.background} stopOpacity={1} />
-            </LinearGradient>
-          </Defs>
-          <Rect width="100%" height="100%" fill="url(#fade)" />
-        </Svg>
-      </View>
+      <FadeToBlack from={0.55} />
     </View>
   );
 }
@@ -202,7 +193,6 @@ function usePulse(active: boolean) {
 const styles = StyleSheet.create({
   view: { flex: 1, overflow: 'hidden' },
   map: { position: 'absolute', width: MAP_WIDTH * ZOOM, height: MAP_HEIGHT * ZOOM },
-  fade: { pointerEvents: 'none' },
   room: { position: 'absolute', width: ROOM_SIZE * ZOOM, height: ROOM_SIZE * ZOOM },
   fill: { flex: 1 },
   roomFrame: { flex: 1, alignItems: 'center', justifyContent: 'center' },

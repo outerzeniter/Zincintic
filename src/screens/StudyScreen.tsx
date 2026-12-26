@@ -1,16 +1,14 @@
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, TextInput } from 'react-native';
 
 import { placeOnCircuit, ROOMS } from '../game/circuit.ts';
+import { formatMinutes, MAX_MINUTES, parseMinutes } from '../game/duration.ts';
 import type { Save } from '../game/save.ts';
 import { CircuitScreen } from '../ui/CircuitScreen';
 import { Body, Button, Title } from '../ui/components';
 import { Frame } from '../ui/Frame';
 import { colors, fonts } from '../ui/theme';
 import { useBlockerPermissions } from '../useBlockerPermissions';
-
-// The 1-minute session is only here so the loop can be tested quickly.
-const LENGTHS = [1, 15, 25, 50];
 
 type Props = {
   save: Save;
@@ -54,38 +52,34 @@ function describeOtherRoom(room: number, current: number) {
 type ControlsProps = Props & { title: string; lap: number };
 
 function StudyControls({ save, title, lap, onStart, onChooseApps }: ControlsProps) {
-  const [minutes, setMinutes] = useState(25);
+  const [typed, setTyped] = useState('25');
+  const minutes = parseMinutes(typed);
   const permissions = useBlockerPermissions();
 
   return (
     <>
       <Title>{title}</Title>
-      <Body>Pick one task, start the timer and put your phone down.</Body>
-      <View style={styles.lengths} accessibilityRole="radiogroup">
-        {LENGTHS.map((length) => {
-          const selected = length === minutes;
-          return (
-            <Pressable
-              key={length}
-              accessibilityRole="radio"
-              accessibilityState={{ checked: selected }}
-              onPress={() => setMinutes(length)}
-              style={styles.length}
-            >
-              <Frame
-                color={selected ? colors.accent : colors.line}
-                fill={selected ? colors.accentFill : colors.background}
-                style={styles.lengthFrame}
-              >
-                <Text style={[styles.lengthText, selected && styles.selectedText]}>
-                  {length} min
-                </Text>
-              </Frame>
-            </Pressable>
-          );
-        })}
-      </View>
-      <Button label={`Study for ${minutes} min`} onPress={() => onStart(minutes)} />
+      <Body>Pick one task and type how long you want to study.</Body>
+      <Frame color={colors.accent} style={styles.time}>
+        <TextInput
+          accessibilityLabel="Study time in minutes"
+          value={typed}
+          onChangeText={setTyped}
+          keyboardType="number-pad"
+          returnKeyType="done"
+          selectTextOnFocus
+          maxLength={3}
+          selectionColor={colors.accent}
+          style={styles.input}
+        />
+        <Text style={styles.unit}>minutes</Text>
+      </Frame>
+      <Button
+        label={minutes ? `Study for ${formatMinutes(minutes)}` : 'Type your study time'}
+        disabled={!minutes}
+        onPress={() => minutes && onStart(minutes)}
+      />
+      {!minutes && typed !== '' && <Body>Use a whole number from 1 to {MAX_MINUTES}.</Body>}
       <Button label="Choose apps to block" kind="secondary" onPress={onChooseApps} />
       <Body>{blockingSummary(save.blockedApps.length, permissions)}</Body>
       <Body>
@@ -106,9 +100,23 @@ function blockingSummary(count: number, permissions: { overlay: boolean; usage: 
 }
 
 const styles = StyleSheet.create({
-  lengths: { flexDirection: 'row', gap: 6 },
-  length: { flex: 1 },
-  lengthFrame: { minHeight: 52, alignItems: 'center', justifyContent: 'center' },
-  lengthText: { color: colors.text, fontFamily: fonts.body, fontSize: 15 },
-  selectedText: { color: colors.accent, fontFamily: fonts.bold },
+  time: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 10,
+    paddingHorizontal: 20,
+    paddingVertical: 8,
+  },
+  input: {
+    position: 'relative',
+    width: 96,
+    minHeight: 56,
+    padding: 0,
+    color: colors.accent,
+    fontFamily: fonts.heading,
+    fontSize: 40,
+    textAlign: 'center',
+  },
+  unit: { color: colors.text, fontFamily: fonts.body, fontSize: 18 },
 });

@@ -1,5 +1,5 @@
 import type { ComponentProps, ReactNode } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { KeyboardAvoidingView, ScrollView, StyleSheet, View } from 'react-native';
 
 import { CircuitMap } from './CircuitMap';
 import { colors } from './theme';
@@ -9,12 +9,14 @@ type Props = ComponentProps<typeof CircuitMap> & { children: ReactNode };
 /** The map on the top half of the screen, fading into black controls on the bottom half. */
 export function CircuitScreen({ children, ...map }: Props) {
   return (
-    <View style={styles.screen}>
+    <KeyboardAvoidingView behavior="padding" style={styles.screen}>
       <CircuitMap {...map} />
       <View style={styles.controls}>
-        <ScrollView contentContainerStyle={styles.content}>{children}</ScrollView>
+        <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+          {children}
+        </ScrollView>
       </View>
-    </View>
+    </KeyboardAvoidingView>
   );
 }
 
