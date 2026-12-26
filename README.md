@@ -2,7 +2,7 @@
 
 A sci-fi study game. Study to charge a locked door, win a short card fight behind it, upgrade your gear, and do it again. The full design is on the [planning site](https://outerzeniter.github.io/Zinc/).
 
-This is the first test version. All art is placeholder boxes, and app blocking only works on Android.
+This is a test version. The enemies, creatures and rooms are ASCII art, there is no sound yet, and app blocking only works on Android.
 
 ## Try it
 
@@ -13,10 +13,13 @@ This is the first test version. All art is placeholder boxes, and app blocking o
 
 | Path | What it holds |
 | --- | --- |
+| `src/art/` | The ASCII art for enemies, creatures and rooms. Each file starts with how to edit it. |
 | `src/game/items.ts` | Every item and the cards it gives you. Add new items here. |
 | `src/game/enemies.ts` | Every enemy and its moves. |
+| `src/game/circuits.ts` | The four Circuits, their rooms and which enemies wait in them. |
+| `src/game/creatures.ts` | The creatures to scan for the codex. |
 | `src/game/fight.ts` | Fight rules. |
-| `src/game/save.ts` | Doors, study sessions, parts and upgrades. |
+| `src/game/save.ts` | Everything the game remembers, and every action that changes it. |
 | `src/screens/` | One file for each screen. |
 | `src/ui/HealthBar.tsx` | The look of every health bar. |
 | `modules/focus-blocker/` | The Android app blocker. |

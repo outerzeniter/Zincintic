@@ -1,18 +1,18 @@
 import { useState } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 
-import { describeCard, type ItemId, itemLevel, ITEMS, type OwnedItems } from '../game/items.ts';
-import { Body, Button, Placeholder, Title } from './components';
+import { type Loadout, type OwnedItems, SLOTS } from '../game/items.ts';
+import { Button, Note, Placeholder, Title } from './components';
 import { Frame } from './Frame';
-import { colors, fonts } from './theme';
+import { ItemDetails } from './ItemDetails';
+import { colors } from './theme';
 
 const ICON = 'M9 8V6a3 3 0 016 0v2M6 12a4 4 0 014-4h4a4 4 0 014 4v9H6zM9 21v-6h6v6M9 12h6';
-const SLOT_NAMES = { weapon: 'Weapon', armor: 'Armor', tool: 'Tool' };
 
 /** The backpack icon, and the equipment list it opens. */
-export function Backpack({ items }: { items: OwnedItems }) {
+export function Backpack({ items, loadout }: { items: OwnedItems; loadout: Loadout }) {
   const [open, setOpen] = useState(false);
 
   return (
@@ -43,24 +43,20 @@ export function Backpack({ items }: { items: OwnedItems }) {
           <SafeAreaView style={styles.sheet}>
             <ScrollView contentContainerStyle={styles.content}>
               <Title>Equipment</Title>
-              {(Object.keys(items) as ItemId[]).map((id) => (
-                <Frame key={id} style={styles.item}>
-                  <View style={styles.art}>
-                    <Placeholder label="Icon" height={72} />
-                  </View>
-                  <View style={styles.details}>
-                    <Text style={styles.slot}>{SLOT_NAMES[ITEMS[id].slot]}</Text>
-                    <Text style={styles.name}>
-                      {ITEMS[id].name}, level {items[id]}
-                    </Text>
-                    {itemLevel(id, items[id]).cards.map(({ card, count }) => (
-                      <Body key={card.id}>
-                        {count} × {card.name}: {describeCard(card)}
-                      </Body>
-                    ))}
-                  </View>
-                </Frame>
-              ))}
+              {SLOTS.map(({ id: slot, name }) => {
+                const id = loadout[slot];
+                return (
+                  <Frame key={slot} glitching={false} style={styles.item}>
+                    <View style={styles.art}>
+                      <Placeholder label={id ? 'Icon' : 'Empty'} height={72} />
+                    </View>
+                    <View style={styles.details}>
+                      <Note>{name}</Note>
+                      {id ? <ItemDetails id={id} level={items[id]} /> : <Note>Nothing equipped</Note>}
+                    </View>
+                  </Frame>
+                );
+              })}
             </ScrollView>
             <View style={styles.footer}>
               <Button label="Close backpack" onPress={() => setOpen(false)} />
@@ -80,7 +76,5 @@ const styles = StyleSheet.create({
   item: { flexDirection: 'row', gap: 14, padding: 16 },
   art: { width: 72 },
   details: { flex: 1, gap: 2 },
-  slot: { color: colors.muted, fontFamily: fonts.body, fontSize: 14 },
-  name: { color: colors.text, fontFamily: fonts.bold, fontSize: 18 },
   footer: { paddingHorizontal: 20, paddingVertical: 12 },
 });

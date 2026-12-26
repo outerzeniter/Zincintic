@@ -1,213 +1,332 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 
-import { placeOnCircuit } from '../src/game/circuit.ts';
+import { CREATURE_ART } from '../src/art/creatures.ts';
+import { ENEMY_ART } from '../src/art/enemies.ts';
+import { bountiesFor } from '../src/game/bounties.ts';
+import { breakMinutes } from '../src/game/breaks.ts';
+import { CIRCUITS, circuitById, enemiesFor, openableRooms, visibleRooms } from '../src/game/circuits.ts';
+import { classFor } from '../src/game/classes.ts';
+import { CREATURES } from '../src/game/creatures.ts';
+import { DAILY_CHANGES, dailyChange } from '../src/game/daily.ts';
+import { addDays, dayName, dayOf, daysBetween, weekOf } from '../src/game/dates.ts';
 import { formatMinutes, parseMinutes } from '../src/game/duration.ts';
-import { ROOM_ENEMIES, SENTRY, SPARK_BUG } from '../src/game/enemies.ts';
-import { canPlay, endTurn, nextMove, partsDropped, playCard, startFight, validTarget, type Fight } from '../src/game/fight.ts';
-import { buildDeck, STARTING_ITEMS, type Card } from '../src/game/items.ts';
-import { NEW_SAVE, update, type Save } from '../src/game/save.ts';
+import { ENEMIES } from '../src/game/enemies.ts';
+import { buildDeck, describeCard, ITEMS, maxHealth, STARTING_ITEMS, STARTING_LOADOUT } from '../src/game/items.ts';
+import { suggestOrder, type Task, whyNow } from '../src/game/navigator.ts';
+import { rollReward } from '../src/game/rewards.ts';
+import { type Action, isUnlocked, loadSave, NEW_SAVE, type Save, update } from '../src/game/save.ts';
+import { dueForReview, type LogEntry, subjectMinutes, weekMinutes } from '../src/game/studyLog.ts';
 import { jaggedOutline } from '../src/ui/jagged.ts';
+import { seeded } from './seeded.ts';
 
 const MINUTE = 60_000;
-const NOW = 1_800_000_000_000;
+const NOW = new Date(2026, 11, 26, 10).getTime();
+const TODAY = '2026-12-26';
 
-/** A repeatable stand-in for Math.random. */
-function seeded(seed: number) {
-  let state = seed;
-  return () => {
-    state = (state * 1664525 + 1013904223) % 4294967296;
-    return state / 4294967296;
-  };
-}
-
-function handOf(cards: Card[], changes: Partial<Fight> = {}): Fight {
-  return { ...startFight([], [SENTRY], seeded(1)), hand: cards, ...changes };
-}
-
-const hit: Card = { id: 'hit', name: 'Hit', cost: 1, damage: 6 };
-const guard: Card = { id: 'guard', name: 'Guard', cost: 1, block: 5 };
-const scan: Card = { id: 'scan', name: 'Scan', cost: 0, draw: 2 };
+const run = (save: Save, ...actions: Action[]) => actions.reduce(update, save);
+const study = (minutes: number, now = NOW, pulses = 1): Action[] => [
+  { type: 'startSession', now, minutes, pulses },
+  { type: 'checkTimer', now: now + minutes * MINUTE },
+];
+const REWARD = { parts: 10, items: [], creature: null };
+const win: Action = { type: 'winFight', reward: REWARD };
+const leave: Action = { type: 'leaveRoom' };
 
 describe('studying', () => {
-  const studying = update(NEW_SAVE, { type: 'startSession', now: NOW, minutes: 25 });
+  const studying = run(NEW_SAVE, { type: 'startSession', now: NOW, minutes: 25, pulses: 1 });
 
   test('the door stays locked until the timer ends', () => {
     assert.equal(update(studying, { type: 'checkTimer', now: NOW + 25 * MINUTE - 1 }), studying);
   });
 
-  test('finishing opens the door and counts the minutes, however late the game is opened', () => {
+  test('finishing opens the door and logs the session, however late the game is opened', () => {
     const done = update(studying, { type: 'checkTimer', now: NOW + 300 * MINUTE });
-    assert.equal(done.door, 'open');
+    assert.deepEqual(done.door, { state: 'open', class: 'charge' });
     assert.equal(done.session, null);
-    assert.equal(done.studiedMinutes, 25);
+    assert.equal(done.log[0].minutes, 25);
+    assert.equal(done.log[0].endedAt, NOW + 25 * MINUTE);
+    assert.equal(done.breakEndsAt, NOW + 310 * MINUTE, 'the break starts on return');
   });
 
-  test('stopping early leaves the door locked and counts nothing', () => {
+  test('stopping early leaves the door locked and logs nothing', () => {
     assert.deepEqual(update(studying, { type: 'stopEarly' }), NEW_SAVE);
   });
 
-  test('a second session cannot start while one is running or a door is open', () => {
-    assert.equal(update(studying, { type: 'startSession', now: NOW + 1, minutes: 1 }), studying);
-    const open: Save = { ...NEW_SAVE, door: 'open' };
-    assert.equal(update(open, { type: 'startSession', now: NOW, minutes: 1 }), open);
+  test('a session cannot start while one is running or a door is open', () => {
+    const start: Action = { type: 'startSession', now: NOW, minutes: 1, pulses: 1 };
+    assert.equal(update(studying, start), studying);
+    const open = run(NEW_SAVE, ...study(25));
+    assert.equal(update(open, start), open);
+  });
+
+  test('session classes start at 25, 50 and 90 minutes', () => {
+    const names = [1, 24, 25, 49, 50, 89, 90, 720].map((minutes) => classFor(minutes).id);
+    assert.deepEqual(names, ['spark', 'spark', 'charge', 'charge', 'surge', 'surge', 'overload', 'overload']);
+  });
+
+  test('a Pulse run counts each session and ends after the last room', () => {
+    const first = run(NEW_SAVE, ...study(25, NOW, 2));
+    assert.deepEqual(first.pulse, { minutes: 25, total: 2, done: 1 });
+    const between = run(first, win, leave);
+    assert.equal(between.pulse?.done, 1);
+    assert.equal(run(between, { type: 'endPulseRun' }).pulse, null);
+    assert.equal(run(between, ...study(25), win, leave).pulse, null);
+  });
+
+  test('breaks follow the chosen style', () => {
+    assert.equal(breakMinutes('fixed', 7, 90), 7);
+    assert.equal(breakMinutes('flexible', 7, 50), 10);
+    assert.equal(breakMinutes('flexible', 7, 5), 3);
+    assert.equal(breakMinutes('own', 7, 50), null);
+  });
+
+  test('any whole number of minutes from 1 to 720 can be typed', () => {
+    assert.equal(parseMinutes('37'), 37);
+    assert.equal(parseMinutes('720'), 720);
+    for (const bad of ['', '0', '721', '2.5', '-5', 'ten']) assert.equal(parseMinutes(bad), null);
+    assert.equal(formatMinutes(90), '1 h 30 min');
+    assert.equal(formatMinutes(120), '2 h');
   });
 });
 
-test('any whole number of minutes from 1 to 720 can be typed', () => {
-  assert.equal(parseMinutes('37'), 37);
-  assert.equal(parseMinutes('720'), 720);
-  for (const bad of ['', '0', '721', '2.5', '-5', 'ten']) assert.equal(parseMinutes(bad), null);
-  assert.equal(formatMinutes(90), '1 h 30 min');
-  assert.equal(formatMinutes(120), '2 h');
-});
+describe('rooms and gear', () => {
+  const open = run(NEW_SAVE, ...study(25));
 
-describe('progress', () => {
-  test('a fight only pays out once, behind an open door', () => {
-    assert.equal(update(NEW_SAVE, { type: 'winFight', parts: 10 }), NEW_SAVE);
-    const won = update({ ...NEW_SAVE, door: 'open' }, { type: 'winFight', parts: 10 });
+  test('a fight pays out once, clears the room and leads to the next one', () => {
+    assert.equal(update(NEW_SAVE, win), NEW_SAVE);
+    const won = update(open, win);
     assert.equal(won.parts, 10);
-    assert.equal(update(won, { type: 'winFight', parts: 10 }), won);
+    assert.equal(update(won, win), won);
+    assert.deepEqual(won.log[0].beaten, ['Sentry', 'Spark Bug']);
+    const next = update(won, leave);
+    assert.equal(next.room, 1);
+    assert.deepEqual(next.door, { state: 'locked' });
   });
 
-  test('an upgrade costs parts and changes the deck', () => {
-    const cleared: Save = { ...NEW_SAVE, door: 'cleared', parts: 10 };
-    const upgraded = update(cleared, { type: 'upgrade', item: 'arc-blade' });
+  test('beating the boss starts a new lap and unlocks the next circuit', () => {
+    let save = NEW_SAVE;
+    for (let room = 0; room < 6; room++) save = run(save, ...study(25), win, leave);
+    assert.deepEqual(save.progress.starter, { cleared: [], laps: 1 });
+    assert.equal(save.room, 0);
+    assert.ok(isUnlocked(save, 'coolant'));
+    assert.ok(!isUnlocked(save, 'garden'));
+    assert.equal(run(save, { type: 'chooseCircuit', circuit: 'garden' }), save);
+    assert.equal(run(save, { type: 'chooseCircuit', circuit: 'coolant' }).circuit, 'coolant');
+  });
+
+  test('an unbeatable room can be made easier, down to a Spark', () => {
+    const hard = run(NEW_SAVE, ...study(90));
+    const easiest = run(hard, ...Array<Action>(5).fill({ type: 'makeEasier' }));
+    assert.deepEqual(easiest.door, { state: 'open', class: 'spark' });
+  });
+
+  test('found gear fills an empty slot but never replaces what is worn', () => {
+    const reward = { ...REWARD, items: ['visor-helm', 'fuse-saber'] };
+    const won = update(open, { type: 'winFight', reward });
+    assert.equal(won.loadout.helmet, 'visor-helm');
+    assert.equal(won.loadout.weapon, 'arc-blade');
+    const swapped = run(won, leave, { type: 'equip', item: 'fuse-saber' });
+    assert.equal(swapped.loadout.weapon, 'fuse-saber');
+    assert.equal(update(swapped, { type: 'unequip', item: 'fuse-saber' }), swapped);
+    assert.equal(update(swapped, { type: 'equip', item: 'breaker' }), swapped, 'not owned');
+  });
+
+  test('an upgrade costs parts and unlocks the second attack', () => {
+    const rich: Save = { ...NEW_SAVE, parts: 10 };
+    const upgraded = update(rich, { type: 'upgrade', item: 'arc-blade' });
     assert.equal(upgraded.parts, 0);
-    assert.equal(upgraded.items['arc-blade'], 2);
-    assert.ok(buildDeck(upgraded.items).some((card) => card.id === 'arc-sweep'));
-    assert.ok(!buildDeck(cleared.items).some((card) => card.id === 'arc-sweep'));
-  });
-
-  test('an upgrade needs enough parts and stops at the last level', () => {
-    const poor: Save = { ...NEW_SAVE, door: 'cleared', parts: 9 };
+    assert.ok(buildDeck(upgraded.items, upgraded.loadout).some((c) => c.id === 'arc-sweep'));
+    assert.ok(!buildDeck(rich.items, rich.loadout).some((c) => c.id === 'arc-sweep'));
+    const poor: Save = { ...NEW_SAVE, parts: 9 };
     assert.equal(update(poor, { type: 'upgrade', item: 'arc-blade' }), poor);
-    const maxed: Save = { ...poor, parts: 999, items: { ...STARTING_ITEMS, 'arc-blade': 3 } };
-    assert.equal(update(maxed, { type: 'upgrade', item: 'arc-blade' }), maxed);
   });
 
-  test('the next room is locked again', () => {
-    const next = update({ ...NEW_SAVE, door: 'cleared' }, { type: 'nextRoom' });
-    assert.equal(next.room, 2);
-    assert.equal(next.door, 'locked');
-  });
-});
-
-describe('the circuit', () => {
-  test('six rooms make a lap, then the loop starts again', () => {
-    assert.deepEqual(placeOnCircuit(1), { index: 0, lap: 1 });
-    assert.deepEqual(placeOnCircuit(6), { index: 5, lap: 1 });
-    assert.deepEqual(placeOnCircuit(7), { index: 0, lap: 2 });
+  test('helmets add health', () => {
+    assert.equal(maxHealth(STARTING_ITEMS, STARTING_LOADOUT), 32);
+    const helmet = { ...STARTING_ITEMS, 'visor-helm': 1 };
+    assert.equal(maxHealth(helmet, { ...STARTING_LOADOUT, helmet: 'visor-helm' }), 35);
   });
 
-  test('jagged outlines never leave their box', () => {
-    for (let seed = 1; seed <= 200; seed++) {
-      const numbers = jaggedOutline(160, 56, 5, seeded(seed)).match(/[\d.-]+/g)!.map(Number);
-      assert.ok(numbers.every((n, i) => n >= 0 && n <= (i % 2 === 0 ? 160 : 56)));
-    }
+  test('a creature is only in the codex once it is scanned', () => {
+    const won = update(open, { type: 'winFight', reward: { ...REWARD, creature: 'chip-crab' } });
+    assert.deepEqual(won.creatures, []);
+    const scanned = update(won, { type: 'scanCreature' });
+    assert.deepEqual(scanned.creatures, ['chip-crab']);
+    assert.equal(update(scanned, { type: 'scanCreature' }), scanned);
+  });
+
+  test('a save from an older version of this format keeps its progress', () => {
+    const { claimed: _missing, ...older } = { ...NEW_SAVE, parts: 42 };
+    assert.deepEqual(loadSave(JSON.stringify(older)), { ...NEW_SAVE, parts: 42 });
   });
 });
 
-describe('fighting', () => {
-  test('damage goes through block first', () => {
-    const fight = playCard(handOf([hit], { opponents: [{ enemy: SENTRY, health: 20, block: 4 }] }), 0, 0, seeded(1));
-    assert.equal(fight.opponents[0].block, 0);
-    assert.equal(fight.opponents[0].health, 18);
-    assert.equal(fight.charge, 2);
-  });
-
-  test('a card that costs too much cannot be played', () => {
-    const fight = handOf([hit], { charge: 0 });
-    assert.equal(canPlay(fight, hit), false);
-    assert.equal(playCard(fight, 0, 0, seeded(1)), fight);
-  });
-
-  test('block softens the enemy move, then runs out', () => {
-    const blocked = playCard(handOf([guard]), 0, 0, seeded(1));
-    const after = endTurn(blocked, seeded(1));
-    assert.equal(after.health, blocked.health - 3);
-    assert.equal(after.block, 0);
-    assert.equal(after.charge, 3);
-    assert.equal(nextMove(after, after.opponents[0]).name, 'Shield up');
-  });
-
-  test('drawing reshuffles the discard pile without the card being played', () => {
-    const fight = playCard(handOf([scan], { discard: [hit] }), 0, 0, seeded(1));
-    assert.deepEqual(fight.hand, [hit]);
-    assert.deepEqual(fight.discard, [scan]);
-  });
-
-  test('health at zero ends the fight', () => {
-    assert.equal(playCard(handOf([hit], { opponents: [{ enemy: SENTRY, health: 6, block: 0 }] }), 0, 0, seeded(1)).result, 'won');
-    assert.equal(endTurn(handOf([], { health: 8 }), seeded(1)).result, 'lost');
-  });
-
-  test('a card hits the chosen enemy, unless that one is already beaten', () => {
-    const pair = startFight([], [SENTRY, SPARK_BUG], seeded(1));
-    const aimed = playCard({ ...pair, hand: [hit] }, 0, 1, seeded(1));
-    assert.deepEqual(aimed.opponents.map((o) => o.health), [SENTRY.health, SPARK_BUG.health - 6]);
-    const beaten = { ...pair, opponents: [pair.opponents[0], { ...pair.opponents[1], health: 0 }] };
-    assert.equal(validTarget(beaten, 1), 0);
-  });
-
-  test('a sweep hits everyone, and the fight lasts until all are beaten', () => {
-    const sweep: Card = { id: 'sweep', name: 'Sweep', cost: 1, damage: 16, hitsAll: true };
-    const pair = startFight([], [SENTRY, SPARK_BUG], seeded(1));
-    const after = playCard({ ...pair, hand: [sweep] }, 0, 0, seeded(1));
-    assert.deepEqual(after.opponents.map((o) => o.health), [SENTRY.health - 16, 0]);
-    assert.equal(after.result, 'fighting');
-    assert.equal(endTurn(after, seeded(1)).health, after.health - 8, 'a beaten enemy cannot attack');
-    assert.equal(partsDropped(after), 10);
-  });
-
-  test('no cards are lost or copied over a long fight', () => {
-    const random = seeded(7);
-    let fight = startFight(buildDeck(STARTING_ITEMS), [{ ...SENTRY, health: 9999 }], random);
-    for (let turn = 0; turn < 3; turn++) {
-      while (fight.hand.some((card) => canPlay(fight, card))) {
-        fight = playCard(fight, fight.hand.findIndex((card) => canPlay(fight, card)), 0, random);
+describe('circuits', () => {
+  for (const circuit of CIRCUITS) {
+    test(`${circuit.name}: every room can be reached and the boss is always reachable`, () => {
+      const cleared: number[] = [];
+      while (openableRooms(circuit, cleared).length > 0) {
+        cleared.push(openableRooms(circuit, cleared)[0]);
       }
-      fight = endTurn(fight, random);
-    }
-    assert.equal(fight.drawPile.length + fight.hand.length + fight.discard.length, 10);
+      assert.equal(cleared.length, circuit.rooms.length);
+      assert.equal(circuit.rooms.filter((room) => room.boss).length, 1);
+      assert.ok(circuit.rooms.every((room) => room.enemies.every((id) => id in ENEMIES)));
+      assert.ok(circuit.loot.every((id) => id in ITEMS));
+    });
+  }
+
+  test('garden branches, and one branch is enough to reach the boss', () => {
+    const garden = circuitById('garden');
+    assert.deepEqual(openableRooms(garden, [0]), [1, 2, 3]);
+    assert.ok(openableRooms(garden, [0, 2, 5]).includes(7));
   });
 
-  test('the first fight rewards blocking the big hit', () => {
-    const watchful = winRate(true);
-    const reckless = winRate(false);
-    console.log(`starter deck wins: ${watchful}% when blocking, ${reckless}% when only attacking`);
-    assert.ok(watchful >= 90, `blocking wins ${watchful}%`);
-    assert.ok(reckless <= 50, `only attacking wins ${reckless}%`);
+  test('dark rooms appear next to cleared ones', () => {
+    const dark = circuitById('dark');
+    assert.deepEqual(visibleRooms(dark, []), [0]);
+    assert.deepEqual(visibleRooms(dark, [0, 1]), [0, 1, 2, 3]);
+  });
+
+  test('a Spark has fewer, weaker enemies and an Overload stronger ones', () => {
+    const [starter] = CIRCUITS;
+    assert.equal(enemiesFor(starter, 0, 'spark', 0).length, 1);
+    assert.equal(enemiesFor(starter, 5, 'spark', 0).length, 1, 'the boss always shows up');
+    const health = (id: 'spark' | 'charge' | 'overload', laps = 0) => enemiesFor(starter, 0, id, laps)[0].health;
+    assert.ok(health('spark') < health('charge') && health('charge') < health('overload'));
+    assert.ok(health('charge', 1) > health('charge'));
+  });
+
+  test('every item can be found somewhere, and all 42 on the planning site exist', () => {
+    const found = new Set([...Object.keys(STARTING_ITEMS), ...CIRCUITS.flatMap((c) => c.loot)]);
+    assert.deepEqual(Object.keys(ITEMS).filter((id) => !found.has(id)), []);
+    assert.equal(Object.keys(ITEMS).length, 42 + 9);
+    for (const item of Object.values(ITEMS)) {
+      for (const { cards } of item.levels) for (const { card } of cards) assert.notEqual(describeCard(card), '');
+    }
+  });
+
+  test('every enemy and creature has a picture', () => {
+    for (const id of Object.keys(ENEMIES)) assert.ok(ENEMY_ART[id], id);
+    for (const { id } of CREATURES) assert.ok(CREATURE_ART[id], id);
+  });
+
+  test('rewards only hold new things, and bosses always drop an item', () => {
+    const [starter] = CIRCUITS;
+    const [plain] = DAILY_CHANGES.filter((change) => change.name === 'Rust');
+    for (let seed = 1; seed <= 200; seed++) {
+      const found = { items: STARTING_ITEMS, creatures: ['chip-crab'] };
+      const reward = rollReward(starter, 5, 'overload', plain, found, seeded(seed));
+      assert.equal(new Set(reward.items).size, 2);
+      assert.ok(reward.items.every((id) => !(id in STARTING_ITEMS)));
+      assert.notEqual(reward.creature, 'chip-crab');
+    }
+    const all = { items: Object.fromEntries(starter.loot.map((id) => [id, 1])), creatures: [] };
+    assert.deepEqual(rollReward(starter, 5, 'overload', plain, all, seeded(1)).items, []);
   });
 });
 
-function winRate(blocks: boolean) {
-  const rounds = 1000;
-  let wins = 0;
-  for (let seed = 1; seed <= rounds; seed++) {
-    if (autoPlay(seeded(seed), blocks).result === 'won') wins++;
-  }
-  return Math.round((wins / rounds) * 100);
-}
+describe('mission board', () => {
+  const entry = (daysAgo: number, minutes: number, subject: string | null = null): LogEntry => ({
+    endedAt: NOW - daysAgo * 24 * 60 * MINUTE,
+    minutes,
+    subject,
+    task: null,
+    circuit: 'starter',
+    room: 0,
+  });
+  const task = (id: string, due: string, minutes: number, studied = 0): Task => ({
+    id, title: id, subject: null, due, minutes, studied, done: false,
+  });
 
-/** Draws first, then attacks. With `blocks` it blocks before a hard hit; without, never. */
-function autoPlay(random: () => number, blocks: boolean): Fight {
-  let fight = startFight(buildDeck(STARTING_ITEMS), ROOM_ENEMIES, random);
-  while (fight.result === 'fighting') {
-    const incoming = fight.opponents
-      .filter((opponent) => opponent.health > 0)
-      .reduce((total, opponent) => total + (nextMove(fight, opponent).damage ?? 0), 0);
-    const value = (card: Card) => {
-      if (!canPlay(fight, card)) return -1;
-      if (card.draw) return 100;
-      if (card.block) return !blocks ? -1 : incoming - fight.block >= 7 ? 20 : 1;
-      return card.damage ?? 0;
-    };
-    const best = fight.hand.reduce((a, b, i) => (value(b) > value(fight.hand[a]) ? i : a), 0);
-    fight =
-      fight.hand.length > 0 && value(fight.hand[best]) >= 0
-        ? playCard(fight, best, 1, random)
-        : endTurn(fight, random);
+  test('the navigator puts overdue work first, then what needs most time a day', () => {
+    const tasks = [
+      task('essay', '2027-01-05', 100),
+      task('quiz', '2026-12-28', 60),
+      task('late', '2026-12-24', 10),
+    ];
+    assert.deepEqual(suggestOrder(tasks, TODAY).map(({ id }) => id), ['late', 'quiz', 'essay']);
+    assert.equal(whyNow(tasks[1], TODAY), '60 min left, about 30 a day');
+    assert.equal(whyNow(tasks[2], TODAY), 'Overdue by 2 days');
+  });
+
+  test('a new task is slotted in without undoing a manual order', () => {
+    const add = (id: string, due: string): Action => ({
+      type: 'addTask', now: NOW, task: { id, title: id, subject: null, due, minutes: 60 },
+    });
+    const three = run(NEW_SAVE, add('b', '2026-12-30'), add('c', '2027-01-20'), add('a', '2026-12-27'));
+    assert.deepEqual(three.tasks.map(({ id }) => id), ['a', 'b', 'c']);
+    const moved = run(three, { type: 'moveTask', id: 'c', by: -1 });
+    assert.deepEqual(moved.tasks.map(({ id }) => id), ['a', 'c', 'b']);
+    assert.equal(run(moved, { type: 'moveTask', id: 'a', by: -1 }), moved);
+  });
+
+  test('studying for a task counts toward it and tags the log', () => {
+    const save = run(
+      NEW_SAVE,
+      { type: 'addSubject', name: 'Biology' },
+      { type: 'addTask', now: NOW, task: { id: 'q', title: 'Quiz', subject: 'Biology', due: TODAY, minutes: 60 } },
+      { type: 'chooseTask', id: 'q' },
+      ...study(25),
+    );
+    assert.equal(save.tasks[0].studied, 25);
+    assert.equal(save.log[0].subject, 'Biology');
+    assert.equal(save.log[0].task, 'Quiz');
+  });
+
+  test('the same subject is not added twice', () => {
+    const save = run(NEW_SAVE, { type: 'addSubject', name: 'Math' }, { type: 'addSubject', name: ' math ' });
+    assert.deepEqual(save.subjects, ['Math']);
+    assert.equal(run(save, { type: 'addSubject', name: '  ' }), save);
+  });
+
+  test('a finished bounty pays once', () => {
+    const log = Array.from({ length: 7 }, (_, i) => ({ ...entry(i, 60, `s${i}`), beaten: ['x'] }));
+    const done = bountiesFor(log, TODAY).find((b) => b.progress === b.goal)!;
+    const claim: Action = { type: 'claimBounty', id: done.id, now: NOW };
+    const paid = run({ ...NEW_SAVE, log }, claim);
+    assert.equal(paid.parts, done.reward);
+    assert.equal(run(paid, claim), paid);
+    const unfinished = bountiesFor([], TODAY)[0];
+    assert.equal(run(NEW_SAVE, { type: 'claimBounty', id: unfinished.id, now: NOW }), NEW_SAVE);
+  });
+
+  test('there are always two different daily and two different weekly bounties', () => {
+    for (let i = 0; i < 60; i++) {
+      const bounties = bountiesFor([], addDays(TODAY, i));
+      assert.equal(new Set(bounties.map(({ id }) => id)).size, 4);
+      assert.equal(bounties.filter(({ period }) => period === 'weekly').length, 2);
+    }
+  });
+
+  test('the log adds up days and subjects, and finds what to review', () => {
+    const log = [entry(0, 25, 'Math'), entry(0, 10, 'Art'), entry(1, 50, 'Math'), entry(5, 30, 'Latin')];
+    const week = weekMinutes(log, TODAY);
+    assert.equal(week[0].day, '2026-12-21');
+    assert.deepEqual(week.map(({ minutes }) => minutes), [30, 0, 0, 0, 50, 35, 0]);
+    assert.deepEqual(subjectMinutes(log, ['Math', 'Art', 'Latin']).map((s) => s.subject), ['Art', 'Latin', 'Math']);
+    assert.deepEqual(dueForReview(log, TODAY), [{ subject: 'Latin', days: 5 }]);
+  });
+
+  test('days are counted in local time, across years and clock changes', () => {
+    assert.equal(dayOf(NOW), TODAY);
+    assert.equal(addDays(TODAY, 7), '2027-01-02');
+    assert.equal(daysBetween('2027-03-01', '2027-04-01'), 31);
+    assert.equal(weekOf('2026-12-27'), '2026-12-21');
+    assert.equal(dayName('2026-12-27', TODAY), 'tomorrow');
+    assert.equal(dayName('2027-01-02', TODAY), 'Sat, Jan 2');
+  });
+
+  test('the daily change is the same all day and varies between days', () => {
+    assert.equal(dailyChange(TODAY), dailyChange(TODAY));
+    const names = Array.from({ length: 30 }, (_, i) => dailyChange(addDays(TODAY, i)).name);
+    assert.equal(new Set(names).size, DAILY_CHANGES.length);
+  });
+});
+
+test('jagged outlines never leave their box', () => {
+  for (let seed = 1; seed <= 200; seed++) {
+    const numbers = jaggedOutline(160, 56, 5, seeded(seed)).match(/[\d.-]+/g)!.map(Number);
+    assert.ok(numbers.every((n, i) => n >= 0 && n <= (i % 2 === 0 ? 160 : 56)));
   }
-  return fight;
-}
+});

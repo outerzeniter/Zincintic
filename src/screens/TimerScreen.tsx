@@ -1,21 +1,23 @@
 import { useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
-import { placeOnCircuit } from '../game/circuit.ts';
-import type { Session } from '../game/save.ts';
+import { circuitById } from '../game/circuits.ts';
+import { formatClock } from '../game/duration.ts';
+import type { Save, Session } from '../game/save.ts';
 import { CircuitScreen } from '../ui/CircuitScreen';
 import { Body, Button, Title } from '../ui/components';
 import { colors, fonts } from '../ui/theme';
 
 type Props = {
-  room: number;
+  save: Save;
   session: Session;
   onTimeUp: () => void;
   onStopEarly: () => void;
 };
 
-export function TimerScreen({ room, session, onTimeUp, onStopEarly }: Props) {
-  const { index } = placeOnCircuit(room);
+export function TimerScreen({ save, session, onTimeUp, onStopEarly }: Props) {
+  const task = save.tasks.find(({ id }) => id === save.taskId);
+  const studying = [save.subject, task?.title].filter(Boolean).join(', ');
   const [now, setNow] = useState(Date.now);
   const [confirming, setConfirming] = useState(false);
 
@@ -28,9 +30,16 @@ export function TimerScreen({ room, session, onTimeUp, onStopEarly }: Props) {
   }, [session, onTimeUp]);
 
   return (
-    <CircuitScreen current={index} focused={index} charging>
+    <CircuitScreen
+      circuit={circuitById(save.circuit)}
+      cleared={save.progress[save.circuit].cleared}
+      current={save.room}
+      focused={save.room}
+      charging
+    >
       <Title>Charging the door</Title>
-      <Text style={styles.time}>{formatTime(session.endsAt - now)}</Text>
+      <Text style={styles.time}>{formatClock(session.endsAt - now)}</Text>
+      {studying && <Body>Studying: {studying}</Body>}
       <Body>Put your phone face down. The door opens when the timer ends.</Body>
       <View style={styles.actions}>
         {confirming ? (
@@ -45,11 +54,6 @@ export function TimerScreen({ room, session, onTimeUp, onStopEarly }: Props) {
       </View>
     </CircuitScreen>
   );
-}
-
-function formatTime(ms: number) {
-  const seconds = Math.max(0, Math.ceil(ms / 1000));
-  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
 }
 
 const styles = StyleSheet.create({

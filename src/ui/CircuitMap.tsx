@@ -2,7 +2,15 @@ import { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
-import { MAP_HEIGHT, MAP_WIDTH, ROOM_SIZE, ROOMS, WIRES } from '../game/circuit.ts';
+import {
+  type Circuit,
+  MAP_HEIGHT,
+  MAP_WIDTH,
+  ROOM_SIZE,
+  type Room,
+  visibleRooms,
+  wirePath,
+} from '../game/circuits.ts';
 import { FadeToBlack } from './FadeToBlack';
 import { Frame } from './Frame';
 import { colors, fonts } from './theme';
@@ -20,22 +28,27 @@ const BOOK =
 
 const LOCK = 'M-9-2H9v13H-9zM-5-2v-5a5 5 0 0110 0v5';
 const CROWN = 'M-13 9l-2-18 8 7 7-11 7 11 8-7-2 18z';
+const GEM = 'M-8-10H8l6 8L0 13-14-2zM-14-2h28M0 13L-5-2l3-8M0 13L5-2l-3-8';
 const CHECK = 'M-11 0l8 8 14-16';
 
 type Props = {
-  /** Place on the map of the room being studied for. Rooms before it are cleared. */
+  circuit: Circuit;
+  /** Rooms already cleared this lap. */
+  cleared: number[];
+  /** The room being studied for. */
   current: number;
-  /** Place on the map of the room to centre on. */
+  /** The room to centre on. */
   focused: number;
-  /** Shows power moving along the wire into the current room. */
+  /** Makes the current room pulse while its door charges. */
   charging?: boolean;
-  onPressRoom?: (index: number) => void;
+  onPressRoom?: (room: number) => void;
 };
 
 /** The circuit of rooms, centred on one of them and fading to black at the bottom. */
-export function CircuitMap({ current, focused, charging = false, onPressRoom }: Props) {
+export function CircuitMap({ circuit, cleared, current, focused, charging = false, onPressRoom }: Props) {
   const [view, setView] = useState({ width: 0, height: 0 });
-  const camera = useCamera(focused);
+  const camera = useCamera(circuit.rooms[focused]);
+  const visible = visibleRooms(circuit, cleared);
 
   return (
     <View
@@ -63,25 +76,43 @@ export function CircuitMap({ current, focused, charging = false, onPressRoom }: 
             height={MAP_HEIGHT * ZOOM}
             viewBox={`0 0 ${MAP_WIDTH} ${MAP_HEIGHT}`}
           >
-            {WIRES.map((wire, index) => (
-              <Path
-                key={wire}
-                d={wire}
-                fill="none"
-                stroke={index < current ? colors.accent : colors.line}
-                strokeWidth={2.5}
-                strokeDasharray={index < current ? undefined : '2.5 4'}
-              />
-            ))}
-            <Path d={CHIP} fill={colors.panel} stroke={colors.line} strokeWidth={2} />
-            <Path d={CHIP_PINS} stroke={colors.line} strokeWidth={2} />
-            <Path d={BOOK} fill="none" stroke={colors.accent} strokeWidth={2.5} strokeLinejoin="round" />
+            {circuit.wires
+              .filter(({ from, to }) => visible.includes(from) && visible.includes(to))
+              .map((wire) => {
+                const live = !wire.decoration && cleared.includes(wire.from);
+                return (
+                  <Path
+                    key={`${wire.from}-${wire.to}`}
+                    d={wirePath(circuit, wire)}
+                    fill="none"
+                    stroke={live ? colors.accent : colors.line}
+                    strokeWidth={2.5}
+                    strokeDasharray={live ? undefined : '2.5 4'}
+                  />
+                );
+              })}
+            {circuit.chip && (
+              <>
+                <Path d={CHIP} fill={colors.panel} stroke={colors.line} strokeWidth={2} />
+                <Path d={CHIP_PINS} stroke={colors.line} strokeWidth={2} />
+                <Path
+                  d={BOOK}
+                  fill="none"
+                  stroke={colors.accent}
+                  strokeWidth={2.5}
+                  strokeLinejoin="round"
+                />
+              </>
+            )}
           </Svg>
-          {ROOMS.map((room, index) => (
-            <Room
+          {visible.map((index) => (
+            <RoomBox
               key={index}
-              index={index}
-              state={index < current ? 'cleared' : index === current ? 'current' : 'locked'}
+              number={index + 1}
+              room={circuit.rooms[index]}
+              state={
+                cleared.includes(index) ? 'cleared' : index === current ? 'current' : 'locked'
+              }
               focused={index === focused}
               charging={charging && index === current}
               onPress={onPressRoom && (() => onPressRoom(index))}
@@ -95,8 +126,7 @@ export function CircuitMap({ current, focused, charging = false, onPressRoom }: 
 }
 
 /** The map point in the middle of the view. It glides to a room when the focus changes. */
-function useCamera(focused: number) {
-  const { x, y } = ROOMS[focused];
+function useCamera({ x, y }: Room) {
   const camera = useRef(new Animated.ValueXY({ x, y })).current;
   const reducedMotion = useReducedMotion();
 
@@ -112,16 +142,17 @@ function useCamera(focused: number) {
   return camera;
 }
 
-type RoomProps = {
-  index: number;
+type RoomBoxProps = {
+  number: number;
+  room: Room;
   state: 'cleared' | 'current' | 'locked';
   focused: boolean;
   charging: boolean;
   onPress?: () => void;
 };
 
-function Room({ index, state, focused, charging, onPress }: RoomProps) {
-  const { x, y, boss } = ROOMS[index];
+function RoomBox({ number, room, state, focused, charging, onPress }: RoomBoxProps) {
+  const { x, y, boss, treasure } = room;
   const pulse = usePulse(charging);
   const color = state === 'locked' ? colors.line : colors.accent;
   const size = ROOM_SIZE * ZOOM;
@@ -129,7 +160,7 @@ function Room({ index, state, focused, charging, onPress }: RoomProps) {
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`Room ${index + 1}, ${state}${boss ? ', boss' : ''}`}
+      accessibilityLabel={`Room ${number}, ${state}${boss ? ', boss' : ''}${treasure ? ', extra loot' : ''}`}
       accessibilityState={{ selected: focused }}
       disabled={!onPress}
       onPress={onPress}
@@ -144,12 +175,12 @@ function Room({ index, state, focused, charging, onPress }: RoomProps) {
           style={styles.roomFrame}
         >
           {state === 'current' ? (
-            <Text style={styles.number}>{index + 1}</Text>
+            <Text style={styles.number}>{number}</Text>
           ) : (
             <View>
               <Svg width={52} height={52} viewBox="-18 -18 36 36">
                 <Path
-                  d={state === 'cleared' ? CHECK : boss ? CROWN : LOCK}
+                  d={state === 'cleared' ? CHECK : boss ? CROWN : treasure ? GEM : LOCK}
                   fill="none"
                   stroke={color}
                   strokeWidth={2}

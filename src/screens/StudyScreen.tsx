@@ -1,92 +1,229 @@
 import { useState } from 'react';
-import { StyleSheet, Text, TextInput } from 'react-native';
 
-import { placeOnCircuit, ROOMS } from '../game/circuit.ts';
+import { BREAK_STYLES } from '../game/breaks.ts';
+import { CIRCUITS, circuitById, openableRooms } from '../game/circuits.ts';
+import { classFor } from '../game/classes.ts';
+import { dailyChange } from '../game/daily.ts';
+import { dayOf } from '../game/dates.ts';
 import { formatMinutes, MAX_MINUTES, parseMinutes } from '../game/duration.ts';
-import type { Save } from '../game/save.ts';
+import { type Action, isUnlocked, type Save } from '../game/save.ts';
 import { CircuitScreen } from '../ui/CircuitScreen';
-import { Body, Button, Title } from '../ui/components';
-import { Frame } from '../ui/Frame';
-import { colors, fonts } from '../ui/theme';
+import { Body, Button, ChoiceRow, Field, Heading, Note, Stepper, Title } from '../ui/components';
 import { useBlockerPermissions } from '../useBlockerPermissions';
 
 type Props = {
   save: Save;
-  onStart: (minutes: number) => void;
+  dispatch: (action: Action) => void;
+  onStart: (minutes: number, pulses: number) => void;
   onChooseApps: () => void;
 };
 
-export function StudyScreen({ save, onStart, onChooseApps }: Props) {
-  const { index: current, lap } = placeOnCircuit(save.room);
-  const [focused, setFocused] = useState(current);
+export function StudyScreen({ save, dispatch, onStart, onChooseApps }: Props) {
+  const circuit = circuitById(save.circuit);
+  const { cleared, laps } = save.progress[save.circuit];
+  const [viewed, setViewed] = useState<number | null>(null);
+  const focused = viewed ?? save.room;
+  const openable = openableRooms(circuit, cleared);
+  const unlocked = CIRCUITS.filter(({ id }) => isUnlocked(save, id));
+
+  const pressRoom = (room: number) => {
+    if (openable.includes(room)) dispatch({ type: 'chooseRoom', room });
+    setViewed(openable.includes(room) ? null : room);
+  };
 
   return (
-    <CircuitScreen current={current} focused={focused} onPressRoom={setFocused}>
-      {focused === current ? (
-        <StudyControls
-          save={save}
-          title={`Room ${current + 1} is locked`}
-          lap={lap}
-          onStart={onStart}
-          onChooseApps={onChooseApps}
-        />
+    <CircuitScreen
+      circuit={circuit}
+      cleared={cleared}
+      current={save.room}
+      focused={focused}
+      onPressRoom={pressRoom}
+    >
+      {viewed === null ? (
+        <>
+          <Title>Room {save.room + 1} is locked</Title>
+          {unlocked.length > 1 && (
+            <ChoiceRow
+              label="Circuit"
+              options={unlocked}
+              selected={save.circuit}
+              onSelect={(id) => dispatch({ type: 'chooseCircuit', circuit: id })}
+            />
+          )}
+          <Note>
+            {circuit.name}
+            {laps > 0 && `, lap ${laps + 1}`}. {circuit.intro} {describeRoom(save, openable)}
+          </Note>
+          <StudyControls save={save} dispatch={dispatch} onStart={onStart} onChooseApps={onChooseApps} />
+        </>
       ) : (
         <>
           <Title>
-            Room {focused + 1} is {focused < current ? 'cleared' : 'locked'}
+            Room {viewed + 1} is {cleared.includes(viewed) ? 'cleared' : 'locked'}
           </Title>
-          <Body>{describeOtherRoom(focused, current)}</Body>
-          <Button label={`Back to room ${current + 1}`} onPress={() => setFocused(current)} />
+          <Body>
+            {cleared.includes(viewed)
+              ? 'You already beat what was guarding this room.'
+              : 'Clear a room that leads here first.'}
+          </Body>
+          <Button label={`Back to room ${save.room + 1}`} onPress={() => setViewed(null)} />
         </>
       )}
     </CircuitScreen>
   );
 }
 
-function describeOtherRoom(room: number, current: number) {
-  if (room < current) return 'You already beat what was guarding this room.';
-  const boss = ROOMS[room].boss ? 'The boss of this Circuit waits here. ' : '';
-  return `${boss}Rooms open in order, so clear room ${room} first.`;
+function describeRoom(save: Save, openable: number[]) {
+  const { boss, treasure } = circuitById(save.circuit).rooms[save.room];
+  if (boss) return 'The boss waits here.';
+  if (treasure) return 'A dead end with extra loot.';
+  return openable.length > 1 ? 'Tap another lit room to go there instead.' : '';
 }
 
-type ControlsProps = Props & { title: string; lap: number };
-
-function StudyControls({ save, title, lap, onStart, onChooseApps }: ControlsProps) {
+function StudyControls({ save, dispatch, onStart, onChooseApps }: Props) {
   const [typed, setTyped] = useState('25');
-  const minutes = parseMinutes(typed);
+  const [mode, setMode] = useState<'deep' | 'pulse'>('deep');
+  const [pulses, setPulses] = useState(4);
+  const [newSubject, setNewSubject] = useState('');
   const permissions = useBlockerPermissions();
+
+  const { pulse } = save;
+  const minutes = pulse ? pulse.minutes : parseMinutes(typed);
+  const today = dailyChange(dayOf(Date.now()));
+  const task = save.tasks.find(({ id }) => id === save.taskId);
+  const breakStyle = BREAK_STYLES.find(({ id }) => id === save.breakStyle)!;
+
+  const addSubject = () => {
+    dispatch({ type: 'addSubject', name: newSubject });
+    setNewSubject('');
+  };
 
   return (
     <>
-      <Title>{title}</Title>
-      <Body>Pick one task and type how long you want to study.</Body>
-      <Frame color={colors.accent} style={styles.time}>
-        <TextInput
-          accessibilityLabel="Study time in minutes"
-          value={typed}
-          onChangeText={setTyped}
-          keyboardType="number-pad"
-          returnKeyType="done"
-          selectTextOnFocus
-          maxLength={3}
-          selectionColor={colors.accent}
-          style={styles.input}
-        />
-        <Text style={styles.unit}>minutes</Text>
-      </Frame>
-      <Button
-        label={minutes ? `Study for ${formatMinutes(minutes)}` : 'Type your study time'}
-        disabled={!minutes}
-        onPress={() => minutes && onStart(minutes)}
+      {pulse ? (
+        <>
+          <Body>
+            Pulse {pulse.done + 1} of {pulse.total}, {formatMinutes(pulse.minutes)} each.
+          </Body>
+          <Button
+            label={`Start pulse ${pulse.done + 1}`}
+            onPress={() => onStart(pulse.minutes, pulse.total)}
+          />
+          <Button
+            kind="secondary"
+            label="End the Pulse run"
+            onPress={() => dispatch({ type: 'endPulseRun' })}
+          />
+        </>
+      ) : (
+        <>
+          <Field
+            big
+            label="Study time in minutes"
+            unit="minutes"
+            value={typed}
+            onChangeText={setTyped}
+            keyboardType="number-pad"
+            returnKeyType="done"
+            selectTextOnFocus
+            maxLength={3}
+          />
+          <Note>
+            {minutes
+              ? `${classFor(minutes).name}: opens ${classFor(minutes).room}.`
+              : `Use a whole number from 1 to ${MAX_MINUTES}.`}
+          </Note>
+          <Button
+            label={startLabel(minutes, mode === 'pulse' ? pulses : 1)}
+            disabled={!minutes}
+            onPress={() => minutes && onStart(minutes, mode === 'pulse' ? pulses : 1)}
+          />
+        </>
+      )}
+      <Note>
+        Today: {today.name}. {today.text}
+      </Note>
+
+      {!pulse && (
+        <>
+          <Heading>Run mode</Heading>
+          <ChoiceRow
+            label="Run mode"
+            options={[
+              { id: 'deep', name: 'Deep run' },
+              { id: 'pulse', name: 'Pulse run' },
+            ]}
+            selected={mode}
+            onSelect={setMode}
+          />
+          {mode === 'deep' ? (
+            <Note>One session and one room. Good for an essay or a problem set.</Note>
+          ) : (
+            <>
+              <Note>Shorter sessions in a row, with a room to fight in after each one.</Note>
+              <Stepper
+                label="Sessions"
+                value={String(pulses)}
+                canGoDown={pulses > 2}
+                canGoUp={pulses < 12}
+                onStep={(by) => setPulses(pulses + by)}
+              />
+            </>
+          )}
+        </>
+      )}
+
+      <Heading>Subject</Heading>
+      {task && <Note>Working on: {task.title}</Note>}
+      <ChoiceRow
+        label="Subject"
+        options={[{ id: '', name: 'None' }, ...save.subjects.map((name) => ({ id: name, name }))]}
+        selected={save.subject ?? ''}
+        onSelect={(subject) => dispatch({ type: 'chooseSubject', subject: subject || null })}
       />
-      {!minutes && typed !== '' && <Body>Use a whole number from 1 to {MAX_MINUTES}.</Body>}
+      <Field
+        label="Add a subject"
+        value={newSubject}
+        onChangeText={setNewSubject}
+        onSubmitEditing={addSubject}
+        returnKeyType="done"
+        maxLength={30}
+      />
+      {newSubject.trim() !== '' && (
+        <Button small label={`Add ${newSubject.trim()}`} onPress={addSubject} />
+      )}
+
+      <Heading>Break</Heading>
+      <ChoiceRow
+        label="Break style"
+        options={BREAK_STYLES}
+        selected={save.breakStyle}
+        onSelect={(style) => dispatch({ type: 'setBreak', style, fixed: save.fixedBreak })}
+      />
+      <Note>{breakStyle.text}</Note>
+      {save.breakStyle === 'fixed' && (
+        <Stepper
+          label="Break"
+          value={`${save.fixedBreak} min`}
+          canGoDown={save.fixedBreak > 1}
+          canGoUp={save.fixedBreak < 60}
+          onStep={(by) =>
+            dispatch({ type: 'setBreak', style: 'fixed', fixed: save.fixedBreak + by })
+          }
+        />
+      )}
+
+      <Heading>App blocking</Heading>
+      <Note>{blockingSummary(save.blockedApps.length, permissions)}</Note>
       <Button label="Choose apps to block" kind="secondary" onPress={onChooseApps} />
-      <Body>{blockingSummary(save.blockedApps.length, permissions)}</Body>
-      <Body>
-        Studied so far: {save.studiedMinutes} min. Parts: {save.parts}.{lap > 1 && ` Lap ${lap}.`}
-      </Body>
     </>
   );
+}
+
+function startLabel(minutes: number | null, pulses: number) {
+  if (!minutes) return 'Type your study time';
+  const each = formatMinutes(minutes);
+  return pulses > 1 ? `Study ${pulses} × ${each}` : `Study for ${each}`;
 }
 
 function blockingSummary(count: number, permissions: { overlay: boolean; usage: boolean } | null) {
@@ -98,25 +235,3 @@ function blockingSummary(count: number, permissions: { overlay: boolean; usage: 
   }
   return `${apps} blocked while you study.`;
 }
-
-const styles = StyleSheet.create({
-  time: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 10,
-    paddingHorizontal: 20,
-    paddingVertical: 8,
-  },
-  input: {
-    position: 'relative',
-    width: 96,
-    minHeight: 56,
-    padding: 0,
-    color: colors.accent,
-    fontFamily: fonts.heading,
-    fontSize: 40,
-    textAlign: 'center',
-  },
-  unit: { color: colors.text, fontFamily: fonts.body, fontSize: 18 },
-});

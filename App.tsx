@@ -3,17 +3,23 @@ import { Oxanium_700Bold } from '@expo-google-fonts/oxanium';
 import { useFonts } from 'expo-font';
 import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useState } from 'react';
-import { AppState, PermissionsAndroid, Platform, StyleSheet } from 'react-native';
+import { AppState, PermissionsAndroid, Platform, StyleSheet, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 
 import { focusBlocker } from './modules/focus-blocker';
-import { placeOnCircuit } from './src/game/circuit.ts';
+import { bountiesFor } from './src/game/bounties.ts';
+import { dayOf } from './src/game/dates.ts';
+import { canUpgrade, type Save } from './src/game/save.ts';
 import { BlockingScreen } from './src/screens/BlockingScreen';
+import { CodexScreen } from './src/screens/CodexScreen';
 import { FightScreen } from './src/screens/FightScreen';
+import { GearScreen } from './src/screens/GearScreen';
+import { MissionsScreen } from './src/screens/MissionsScreen';
+import { RewardScreen } from './src/screens/RewardScreen';
 import { StudyScreen } from './src/screens/StudyScreen';
 import { TimerScreen } from './src/screens/TimerScreen';
-import { UpgradeScreen } from './src/screens/UpgradeScreen';
 import { CodeRain } from './src/ui/CodeRain';
+import { type TabId, Tabs } from './src/ui/Tabs';
 import { colors } from './src/ui/theme';
 import { useSave } from './src/useSave';
 
@@ -39,6 +45,7 @@ export default function App() {
 
 function Game() {
   const { save, dispatch } = useSave();
+  const [tab, setTab] = useState<TabId>('circuit');
   const [choosingApps, setChoosingApps] = useState(false);
   const loaded = save !== null;
 
@@ -62,12 +69,17 @@ function Game() {
 
   if (!save) return null;
 
-  const startStudying = async (minutes: number) => {
+  const startStudying = async (minutes: number, pulses: number) => {
     // Studying still works if this is refused; only the "door charged" alert is lost.
     if (Platform.OS === 'android' && Platform.Version >= 33) {
       await PermissionsAndroid.request(PermissionsAndroid.PERMISSIONS.POST_NOTIFICATIONS);
     }
-    const { session, blockedApps } = dispatch({ type: 'startSession', now: Date.now(), minutes });
+    const { session, blockedApps } = dispatch({
+      type: 'startSession',
+      now: Date.now(),
+      minutes,
+      pulses,
+    });
     if (session) focusBlocker?.startSession(session.startedAt, session.endsAt, blockedApps);
   };
 
@@ -79,32 +91,20 @@ function Game() {
   if (save.session) {
     return (
       <TimerScreen
-        room={save.room}
+        save={save}
         session={save.session}
         onTimeUp={checkTimer}
         onStopEarly={stopEarly}
       />
     );
   }
-  if (save.door === 'open') {
-    return (
-      <FightScreen
-        room={placeOnCircuit(save.room).index + 1}
-        items={save.items}
-        onWin={(parts) => dispatch({ type: 'winFight', parts })}
-      />
-    );
+  if (save.door.state === 'open') {
+    const { class: classId } = save.door;
+    // The key starts a new fight when the player picks an easier class.
+    return <FightScreen key={classId} classId={classId} save={save} dispatch={dispatch} />;
   }
-  if (save.door === 'cleared') {
-    return (
-      <UpgradeScreen
-        room={placeOnCircuit(save.room).index + 1}
-        parts={save.parts}
-        items={save.items}
-        onUpgrade={(item) => dispatch({ type: 'upgrade', item })}
-        onNextRoom={() => dispatch({ type: 'nextRoom' })}
-      />
-    );
+  if (save.door.state === 'cleared') {
+    return <RewardScreen save={save} reward={save.door.reward} dispatch={dispatch} />;
   }
   if (choosingApps) {
     return (
@@ -116,10 +116,37 @@ function Game() {
     );
   }
   return (
-    <StudyScreen save={save} onStart={startStudying} onChooseApps={() => setChoosingApps(true)} />
+    <>
+      <View style={styles.page}>
+        {tab === 'circuit' && (
+          <StudyScreen
+            save={save}
+            dispatch={dispatch}
+            onStart={startStudying}
+            onChooseApps={() => setChoosingApps(true)}
+          />
+        )}
+        {tab === 'missions' && (
+          <MissionsScreen save={save} dispatch={dispatch} onStudy={() => setTab('circuit')} />
+        )}
+        {tab === 'gear' && <GearScreen save={save} dispatch={dispatch} />}
+        {tab === 'codex' && <CodexScreen save={save} />}
+      </View>
+      <Tabs selected={tab} onSelect={setTab} marked={tabsToCheck(save)} />
+    </>
   );
+}
+
+/** Tabs with something to collect: a finished bounty, or an upgrade for equipped gear. */
+function tabsToCheck(save: Save): TabId[] {
+  const bounty = bountiesFor(save.log, dayOf(Date.now())).some(
+    ({ id, progress, goal }) => progress === goal && !save.claimed.includes(id),
+  );
+  const upgrade = Object.values(save.loadout).some((id) => canUpgrade(save, id));
+  return [...(bounty ? ['missions' as const] : []), ...(upgrade ? ['gear' as const] : [])];
 }
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.background },
+  page: { flex: 1 },
 });

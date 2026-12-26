@@ -1,7 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-import { type Action, NEW_SAVE, type Save, update } from './game/save.ts';
+import { type Action, loadSave, NEW_SAVE, type Save, update } from './game/save.ts';
 
 const KEY = 'zincintic-save';
 
@@ -12,7 +12,7 @@ export function useSave() {
 
   useEffect(() => {
     AsyncStorage.getItem(KEY)
-      .then((stored) => (stored ? (JSON.parse(stored) as Save) : NEW_SAVE))
+      .then((stored) => (stored ? loadSave(stored) : NEW_SAVE))
       .catch((error) => {
         console.warn('Could not read the save, starting a new game', error);
         return NEW_SAVE;

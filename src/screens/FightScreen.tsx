@@ -1,57 +1,68 @@
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import { type Move, ROOM_ENEMIES } from '../game/enemies.ts';
+import { ENEMY_ART } from '../art/enemies.ts';
+import { ROOM_ART } from '../art/rooms.ts';
+import { circuitById } from '../game/circuits.ts';
+import { classById, type ClassId, easierClass } from '../game/classes.ts';
+import { dayOf } from '../game/dates.ts';
+import { openRoom, rewardFor } from '../game/encounter.ts';
+import type { Move } from '../game/enemies.ts';
 import {
   canPlay,
+  canStep,
   CHARGE_PER_TURN,
   endTurn,
+  type Fight,
   nextMove,
   type Opponent,
-  partsDropped,
   playCard,
-  PLAYER_HEALTH,
-  startFight,
+  type Side,
+  step,
+  STEP_COST,
   validTarget,
 } from '../game/fight.ts';
-import { buildDeck, type Card, describeCard, type OwnedItems } from '../game/items.ts';
+import { type Card, describeCard } from '../game/items.ts';
+import type { Action, Save } from '../game/save.ts';
+import { AsciiArt } from '../ui/AsciiArt';
 import { Backpack } from '../ui/Backpack';
-import { Body, Button, Placeholder, Title } from '../ui/components';
+import { BreakTimer } from '../ui/BreakTimer';
+import { Body, Button, Title } from '../ui/components';
 import { FadeToBlack } from '../ui/FadeToBlack';
 import { Frame } from '../ui/Frame';
 import { HealthBar } from '../ui/HealthBar';
 import { colors, fonts } from '../ui/theme';
 
-type Props = {
-  /** The room's number on the circuit map. */
-  room: number;
-  items: OwnedItems;
-  onWin: (parts: number) => void;
-};
+type Props = { save: Save; classId: ClassId; dispatch: (action: Action) => void };
 
-export function FightScreen({ room, items, onWin }: Props) {
-  const newFight = () => startFight(buildDeck(items), ROOM_ENEMIES, Math.random);
-  const [fight, setFight] = useState(newFight);
+export function FightScreen({ save, classId, dispatch }: Props) {
+  const today = dayOf(Date.now());
+  const newFight = () => openRoom(save, today, Math.random)!;
+  const [fight, setFight] = useState<Fight>(newFight);
   const [chosen, setChosen] = useState(0);
   const target = validTarget(fight, chosen);
+  const circuit = circuitById(save.circuit);
+  const room = `Room ${save.room + 1}`;
 
   if (fight.result === 'won') {
-    const parts = partsDropped(fight);
     return (
       <View style={styles.result}>
-        <Title>Room {room} won</Title>
-        <Placeholder label="Loot art" height={180} />
-        <Body>You found {parts} parts. Use them to upgrade your gear.</Body>
-        <Button label="Collect parts" onPress={() => onWin(parts)} />
+        <Title>{room} won</Title>
+        <Body>The room is quiet. See what it left behind.</Body>
+        <Button
+          label="Search the room"
+          onPress={() => dispatch({ type: 'winFight', reward: rewardFor(save, today, Math.random)! })}
+        />
       </View>
     );
   }
   if (fight.result === 'lost') {
+    const easier = easierClass(classId);
     return (
       <View style={styles.result}>
         <Title>You had to retreat</Title>
         <Body>The door stays open, so you can try again without another study session.</Body>
-        <Body>Tip: save Brace cards for the turn when an enemy is about to hit hard.</Body>
+        <Body>Tip: save your block cards for the turn when an enemy is about to hit hard.</Body>
         <Button
           label="Try again"
           onPress={() => {
@@ -59,6 +70,16 @@ export function FightScreen({ room, items, onWin }: Props) {
             setChosen(0);
           }}
         />
+        {easier && (
+          <>
+            <Button
+              kind="secondary"
+              label={`Make it ${easier.name} difficulty`}
+              onPress={() => dispatch({ type: 'makeEasier' })}
+            />
+            <Body>An easier room holds fewer parts.</Body>
+          </>
+        )}
       </View>
     );
   }
@@ -66,15 +87,17 @@ export function FightScreen({ room, items, onWin }: Props) {
   return (
     <View style={styles.screen}>
       <View style={styles.room}>
-        <View style={styles.background}>
-          <Frame dashed fill="none" glitching={false} style={styles.backgroundFrame}>
-            <Text style={styles.backgroundLabel}>Room background art</Text>
-          </Frame>
-        </View>
+        <AsciiArt art={ROOM_ART[save.circuit]} color={colors.line} style={styles.background} />
         <FadeToBlack from={0.75} />
         <View style={styles.top}>
-          <Title>Room {room}</Title>
-          <Backpack items={items} />
+          <View>
+            <Title>{room}</Title>
+            <Text style={styles.class}>{classById(classId).name}</Text>
+          </View>
+          <View style={styles.topRight}>
+            <BreakTimer endsAt={save.breakEndsAt} />
+            <Backpack items={save.items} loadout={save.loadout} />
+          </View>
         </View>
         <View style={styles.enemies}>
           {fight.opponents.map((opponent, index) => (
@@ -82,6 +105,7 @@ export function FightScreen({ room, items, onWin }: Props) {
               key={index}
               opponent={opponent}
               move={nextMove(fight, opponent)}
+              playerSide={fight.side}
               targeted={index === target}
               onPress={() => setChosen(index)}
             />
@@ -91,7 +115,7 @@ export function FightScreen({ room, items, onWin }: Props) {
 
       <View style={styles.controls}>
         <View style={styles.player}>
-          <HealthBar name="You" health={fight.health} max={PLAYER_HEALTH} block={fight.block} />
+          <HealthBar name="You" health={fight.health} max={fight.maxHealth} block={fight.block} />
           <Text style={styles.charge}>
             Charge {fight.charge} / {CHARGE_PER_TURN}
           </Text>
@@ -106,37 +130,84 @@ export function FightScreen({ room, items, onWin }: Props) {
             />
           ))}
         </ScrollView>
-        <Button label="End turn" onPress={() => setFight(endTurn(fight, Math.random))} />
+        <View style={styles.actions}>
+          {circuit.slick && fight.side && (
+            <View style={styles.grow}>
+              <Button
+                kind="secondary"
+                label={`Step ${otherSide(fight.side)} (${STEP_COST})`}
+                accessibilityLabel={`Step ${otherSide(fight.side)}, costs ${STEP_COST}`}
+                disabled={!canStep(fight)}
+                onPress={() => setFight(step(fight))}
+              />
+            </View>
+          )}
+          <View style={styles.grow}>
+            <Button label="End turn" onPress={() => setFight(endTurn(fight, Math.random))} />
+          </View>
+        </View>
       </View>
     </View>
   );
 }
 
-type EnemyProps = { opponent: Opponent; move: Move; targeted: boolean; onPress: () => void };
+const otherSide = (side: Side): Side => (side === 'left' ? 'right' : 'left');
 
-function EnemyView({ opponent: { enemy, health, block }, move, targeted, onPress }: EnemyProps) {
+/** Dims the room art behind an enemy so the two drawings don't run together. */
+const BEHIND_ENEMY = 'rgba(5, 10, 6, 0.85)';
+
+type EnemyProps = {
+  opponent: Opponent;
+  move: Move;
+  /** Where the player stands on slick floors, or null on normal ones. */
+  playerSide: Side | null;
+  targeted: boolean;
+  onPress: () => void;
+};
+
+function EnemyView({ opponent, move, playerSide, targeted, onPress }: EnemyProps) {
+  const { enemy, health, block, burn, weaken, aim } = opponent;
   const beaten = health === 0;
+  const effects = [burn > 0 && `Burn ${burn}`, weaken > 0 && `Weak ${weaken}`].filter(Boolean);
+  const aimed =
+    playerSide && move.damage !== undefined
+      ? `Aims ${aim}${aim === playerSide ? '' : ', half damage'}`
+      : null;
+
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${enemy.name}, ${health} of ${enemy.health} health, ${
-        beaten ? 'beaten' : `next ${describeMove(move)}`
-      }`}
+      accessibilityLabel={[
+        enemy.name,
+        `${health} of ${enemy.health} health`,
+        beaten ? 'beaten' : `next ${describeMove(move)}`,
+        aimed,
+        ...effects,
+      ]
+        .filter(Boolean)
+        .join(', ')}
       accessibilityState={{ selected: targeted, disabled: beaten }}
       disabled={beaten}
       onPress={onPress}
       style={[styles.enemy, beaten && styles.faded]}
     >
       <HealthBar name={enemy.name} health={health} max={enemy.health} block={block} />
-      <Text style={styles.move}>{beaten ? 'Beaten' : describeMove(move)}</Text>
+      <Text style={styles.move}>
+        {beaten ? 'Beaten' : describeMove(move)}
+        {!beaten && aimed && `\n${aimed}`}
+      </Text>
+      {effects.length > 0 && !beaten && <Text style={styles.effects}>{effects.join(', ')}</Text>}
       <Frame
-        dashed
-        color={targeted ? colors.accent : colors.line}
+        color={targeted ? colors.accent : 'transparent'}
+        fill={BEHIND_ENEMY}
         glitching={targeted}
-        style={styles.enemyArt}
+        style={styles.enemyFrame}
       >
-        <Text style={styles.artLabel}>{enemy.name} art</Text>
-        {targeted && <Text style={styles.target}>Target</Text>}
+        <AsciiArt
+          art={ENEMY_ART[enemy.id]}
+          color={targeted ? colors.accent : colors.heading}
+          style={styles.enemyArt}
+        />
       </Frame>
     </Pressable>
   );
@@ -156,15 +227,21 @@ function CardButton({ card, disabled, onPress }: CardButtonProps) {
     >
       <Frame color={colors.accent} glitching={!disabled} style={styles.cardFrame}>
         <Text style={styles.cardName}>{card.name}</Text>
-        <Text style={styles.cardText}>{describeCard(card)}</Text>
+        <Text style={styles.cardText}>{sentence(describeCard(card))}</Text>
         <Text style={styles.cardCost}>Cost {card.cost}</Text>
       </Frame>
     </Pressable>
   );
 }
 
+const sentence = (text: string) => text[0].toUpperCase() + text.slice(1);
+
 function describeMove(move: Move) {
-  const effects = [move.damage && `${move.damage} damage`, move.block && `${move.block} block`];
+  const effects = [
+    move.damage !== undefined && `${move.damage} damage`,
+    move.block && `${move.block} block`,
+    move.heal && `heals ${move.heal}`,
+  ];
   return `${move.name}: ${effects.filter(Boolean).join(', ')}`;
 }
 
@@ -172,30 +249,31 @@ const styles = StyleSheet.create({
   screen: { flex: 1 },
   result: { flex: 1, padding: 20, gap: 20, justifyContent: 'center' },
   room: { flex: 1 },
-  background: { ...StyleSheet.absoluteFill, padding: 6 },
-  backgroundFrame: { flex: 1, alignItems: 'center', paddingTop: 72 },
-  backgroundLabel: { color: colors.muted, fontFamily: fonts.body, fontSize: 14 },
+  background: { ...StyleSheet.absoluteFill, justifyContent: 'flex-end' },
   top: {
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'flex-start',
     justifyContent: 'space-between',
     paddingHorizontal: 20,
-    paddingTop: 14,
+    paddingTop: 12,
   },
+  topRight: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  class: { color: colors.muted, fontFamily: fonts.body, fontSize: 14 },
   enemies: {
     flex: 1,
     flexDirection: 'row',
-    alignItems: 'flex-end',
+    alignItems: 'stretch',
     justifyContent: 'center',
-    gap: 20,
-    paddingHorizontal: 24,
-    paddingBottom: 16,
+    gap: 12,
+    paddingHorizontal: 16,
+    paddingTop: 10,
+    paddingBottom: 10,
   },
-  enemy: { flex: 1, maxWidth: 220, gap: 6 },
-  enemyArt: { height: 130, alignItems: 'center', justifyContent: 'center', gap: 4 },
-  artLabel: { color: colors.muted, fontFamily: fonts.body, fontSize: 14 },
-  target: { color: colors.accent, fontFamily: fonts.bold, fontSize: 14 },
-  move: { color: colors.danger, fontFamily: fonts.bold, fontSize: 14, minHeight: 36 },
+  enemy: { flex: 1, maxWidth: 260, gap: 4 },
+  enemyFrame: { flex: 1, padding: 10 },
+  enemyArt: { flex: 1 },
+  move: { color: colors.danger, fontFamily: fonts.bold, fontSize: 14 },
+  effects: { color: colors.accent, fontFamily: fonts.bold, fontSize: 14 },
   controls: {
     flex: 1,
     backgroundColor: colors.background,
@@ -207,9 +285,11 @@ const styles = StyleSheet.create({
   charge: { color: colors.accent, fontFamily: fonts.bold, fontSize: 15 },
   hand: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   card: { width: '31%' },
-  cardFrame: { minHeight: 100, padding: 14, gap: 2 },
+  cardFrame: { minHeight: 100, padding: 12, gap: 2 },
   faded: { opacity: 0.4 },
   cardName: { color: colors.text, fontFamily: fonts.bold, fontSize: 15 },
   cardText: { color: colors.text, fontFamily: fonts.body, fontSize: 14 },
   cardCost: { color: colors.accent, fontFamily: fonts.body, fontSize: 13, marginTop: 'auto' },
+  actions: { flexDirection: 'row', gap: 8 },
+  grow: { flex: 1 },
 });
