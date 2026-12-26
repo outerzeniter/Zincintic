@@ -1,0 +1,150 @@
+"""Checks app blocking on a running Android emulator: python3 scripts/check_blocking.py <apk>
+
+Blocks one app, starts the 1-minute session, and checks that the app is covered during the
+session and usable again after it, even with the game in the background.
+"""
+
+import re
+import subprocess
+import sys
+import time
+import xml.etree.ElementTree as ET
+from pathlib import Path
+
+GAME = "com.outerzeniter.zincintic"
+SHOTS = Path("screenshots")
+
+
+def adb(*args, check=True):
+    result = subprocess.run(["adb", *args], capture_output=True, text=True, timeout=120)
+    if check and result.returncode != 0:
+        raise RuntimeError(f"adb {' '.join(args)} failed: {result.stdout}{result.stderr}")
+    return result.stdout
+
+
+def shell(command, check=True):
+    return adb("shell", command, check=check)
+
+
+def screenshot(name):
+    SHOTS.mkdir(exist_ok=True)
+    png = subprocess.run(["adb", "exec-out", "screencap", "-p"], capture_output=True, timeout=60)
+    (SHOTS / f"{name}.png").write_bytes(png.stdout)
+
+
+def find(text):
+    """The centre of the first element on screen whose label contains the text, or None."""
+    shell("rm -f /sdcard/ui.xml; uiautomator dump /sdcard/ui.xml", check=False)
+    xml = shell("cat /sdcard/ui.xml", check=False)
+    if "<hierarchy" not in xml:
+        return None
+    for node in ET.fromstring(xml[xml.index("<?xml"):]).iter("node"):
+        if text in node.get("text", "") or text in node.get("content-desc", ""):
+            left, top, right, bottom = map(int, re.findall(r"\d+", node.get("bounds")))
+            return (left + right) // 2, (top + bottom) // 2
+    return None
+
+
+def wait_for(text, seconds=30):
+    deadline = time.time() + seconds
+    while time.time() < deadline:
+        spot = find(text)
+        if spot:
+            return spot
+        time.sleep(1)
+    screenshot("failure")
+    raise AssertionError(f'"{text}" did not appear within {seconds} seconds')
+
+
+def tap(text, seconds=30):
+    x, y = wait_for(text, seconds)
+    shell(f"input tap {x} {y}")
+
+
+def scroll_to(text):
+    for _ in range(15):
+        if find(text):
+            return
+        shell("input swipe 160 450 160 250 400")
+    screenshot("failure")
+    raise AssertionError(f'Could not scroll to "{text}"')
+
+
+def overlay_visible():
+    """Whether the game's overlay window is on screen, whatever app is underneath."""
+    windows = shell("dumpsys window windows")
+    for block in windows.split("Window #")[1:]:
+        if GAME in block and "ty=APPLICATION_OVERLAY" in block:
+            return True
+    return False
+
+
+def wait_for_overlay(expected, seconds):
+    deadline = time.time() + seconds
+    while time.time() < deadline:
+        if overlay_visible() == expected:
+            return
+        time.sleep(0.5)
+    screenshot("failure")
+    raise AssertionError(f"Overlay visible should be {expected} within {seconds} seconds")
+
+
+def open_app(package):
+    shell(f"monkey -p {package} -c android.intent.category.LAUNCHER 1")
+
+
+def main():
+    adb("install", "-r", sys.argv[1])
+    shell(f"appops set {GAME} SYSTEM_ALERT_WINDOW allow")
+    shell(f"appops set {GAME} GET_USAGE_STATS allow")
+    shell(f"pm grant {GAME} android.permission.POST_NOTIFICATIONS")
+
+    open_app(GAME)
+    wait_for("Room 1 is locked", 90)
+    screenshot("1-study")
+
+    scroll_to("Choose apps to block")
+    tap("Choose apps to block")
+    wait_for("Tap the apps you want blocked")
+    # Calendar is on every emulator image and works without an account.
+    scroll_to("Calendar")
+    tap("Calendar")
+    wait_for("Blocked", 10)
+    screenshot("2-choose-apps")
+    tap("Done")
+
+    wait_for("Room 1 is locked")
+    tap("1 min")
+    tap("Study for 1 min")
+    wait_for("Charging the door", 15)
+    started = time.time()
+
+    calendar = shell("pm list packages calendar")
+    package = next(
+        name for name in re.findall(r"package:(\S+)", calendar) if "provider" not in name
+    )
+    open_app(package)
+    wait_for_overlay(True, 10)
+    screenshot("3-blocked")
+    print("PASS: the blocked app is covered during the session")
+
+    shell("input keyevent KEYCODE_HOME")
+    wait_for_overlay(False, 10)
+    print("PASS: the home screen stays usable")
+
+    open_app(package)
+    wait_for_overlay(True, 10)
+    wait_for_overlay(False, 75 - (time.time() - started))
+    print("PASS: the app is free again when the timer ends")
+    assert "FocusService" not in shell(f"dumpsys activity services {GAME}"), "service still running"
+    assert "The door is charged" in shell("dumpsys notification --noredact"), "no alert was sent"
+    print("PASS: the blocker stopped and sent its alert")
+
+    open_app(GAME)
+    wait_for("Room 1: Sentry", 30)
+    screenshot("4-fight")
+    print("PASS: the door is open")
+
+
+if __name__ == "__main__":
+    main()
