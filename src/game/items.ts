@@ -77,14 +77,10 @@ export const STARTING_LOADOUT: Loadout = {
 export type UpgradeKind = 'enhance' | 'add';
 
 const MAX_ENHANCED = 3;
-const COST_PER_LEVEL = 10;
 
 export const levelOf = ({ enhanced, added }: Upgrades) => 1 + enhanced + added;
 
 export const maxLevel = (id: ItemId) => 1 + MAX_ENHANCED + ITEMS[id].extras.length;
-
-/** Parts needed for the next upgrade, whichever kind it is. */
-export const upgradeCost = (upgrades: Upgrades) => levelOf(upgrades) * COST_PER_LEVEL;
 
 /** The item after one more upgrade, or null when there is nothing left of that kind. */
 export function upgraded(id: ItemId, upgrades: Upgrades, kind: UpgradeKind): Upgrades | null {

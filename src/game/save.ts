@@ -2,8 +2,9 @@ import { bountiesFor } from './bounties.ts';
 import { type BreakStyle, breakMinutes } from './breaks.ts';
 import { type CalendarEvent, guessMinutes } from './calendar.ts';
 import { CIRCUITS, circuitById, type CircuitId, guards, openableRooms } from './circuits.ts';
-import { type ClassId, classFor, easierClass } from './classes.ts';
+import { classById, type ClassId, classFor, easierClass } from './classes.ts';
 import { addDays, dayOf, seedFrom } from './dates.ts';
+import { snapMinutes } from './duration.ts';
 import { ENEMIES } from './enemies.ts';
 import {
   type ItemId,
@@ -16,11 +17,11 @@ import {
   type OwnedItems,
   STARTING_ITEMS,
   STARTING_LOADOUT,
-  upgradeCost,
   upgraded,
   type UpgradeKind,
   type Upgrades,
 } from './items.ts';
+import { addMaterials, canAfford, type Materials, upgradeCost } from './materials.ts';
 import { suggestOrder, type Task } from './navigator.ts';
 import type { Reward } from './rewards.ts';
 import type { LogEntry } from './studyLog.ts';
@@ -33,12 +34,13 @@ export type PulseRun = { minutes: number; total: number; done: number };
 /**
  * locked: the next door needs a study session.
  * open: a session was finished and the fight behind the door hasn't been won yet. The seed decides
- *   which enemies are inside.
+ *   which enemies are inside, and the minutes studied decide what it holds. `eased` counts how often
+ *   it was made easier.
  * cleared: the fight is won and the player can collect what it left behind.
  */
 export type Door =
   | { state: 'locked' }
-  | { state: 'open'; class: ClassId; seed: number }
+  | { state: 'open'; class: ClassId; seed: number; minutes: number; eased: number }
   | { state: 'cleared'; reward: Reward };
 
 export type Progress = { cleared: number[]; laps: number };
@@ -58,6 +60,7 @@ export type Save = {
   breakEndsAt: number | null;
 
   parts: number;
+  materials: Materials;
   items: OwnedItems;
   loadout: Loadout;
   /** Items used up by merging. They don't turn up again. */
@@ -137,6 +140,7 @@ export const NEW_SAVE: Save = {
   fixedBreak: 10,
   breakEndsAt: null,
   parts: 0,
+  materials: {},
   items: STARTING_ITEMS,
   loadout: STARTING_LOADOUT,
   merged: [],
@@ -165,15 +169,58 @@ export function loadSave(stored: string): Save {
   const items = Object.fromEntries(
     Object.entries(save.items ?? NEW_SAVE.items).map(([id, owned]) => [id, readUpgrades(owned)]),
   );
-  const door = save.door?.state === 'open' ? { ...save.door, seed: save.door.seed ?? 0 } : save.door;
   return {
     ...NEW_SAVE,
     ...save,
     items,
-    door: door ?? NEW_SAVE.door,
+    pulse: save.pulse ? { ...save.pulse, minutes: snapMinutes(save.pulse.minutes) } : null,
+    door: readDoor(save.door ?? NEW_SAVE.door),
+    beaten: (save.beaten ?? []).map((id) => RENAMED_ENEMIES[id] ?? id),
     progress: { ...NEW_SAVE.progress, ...save.progress },
   };
 }
+
+function readDoor(door: Door): Door {
+  if (door.state === 'open') {
+    const { from } = classById(door.class);
+    return { ...door, seed: door.seed ?? 0, minutes: door.minutes ?? from, eased: door.eased ?? 0 };
+  }
+  if (door.state === 'cleared') {
+    return { ...door, reward: { ...door.reward, materials: door.reward.materials ?? {} } };
+  }
+  return door;
+}
+
+/** Enemies had other names in early versions. */
+const RENAMED_ENEMIES: Record<string, string> = {
+  sentry: 'sentry-node',
+  'spark-bug': 'voltage-spike',
+  'wire-rat': 'packet-sniffer',
+  'patrol-drone': 'laser-drone',
+  welder: 'arc-welder',
+  gatekeeper: 'firewall',
+  'fuse-imp': 'blown-fuse',
+  'scrap-hound': 'watchdog',
+  'mag-crab': 'magnetron',
+  'frost-mite': 'cryo-nanite',
+  'coolant-leech': 'heat-sink',
+  'cryo-golem': 'cryo-mainframe',
+  'slush-slime': 'coolant-spill',
+  'pipe-eel': 'live-conduit',
+  'steam-wraith': 'thermal-exhaust',
+  'vine-crawler': 'wire-stripper',
+  'spore-pod': 'malware-pod',
+  'moss-hulk': 'corroded-server',
+  'thorn-beetle': 'pin-crusher',
+  'pollen-moth': 'spam-relay',
+  'compost-heap': 'memory-dump',
+  shade: 'ghost-process',
+  lurker: 'sleeper-daemon',
+  'dim-turret': 'stealth-turret',
+  null: 'null-pointer',
+  'static-bat': 'signal-jammer',
+  'false-chest': 'faulty-storage',
+};
 
 /** Items used to have a plain level from 1 to 3. Levels 2 and 3 both came with an extra card. */
 function readUpgrades(owned: Upgrades | number): Upgrades {
@@ -189,7 +236,7 @@ export function isUnlocked(save: Save, id: CircuitId): boolean {
 
 export function canUpgrade(save: Save, item: ItemId, kind: UpgradeKind): boolean {
   const upgrades = save.items[item];
-  return !!upgrades && !!upgraded(item, upgrades, kind) && save.parts >= upgradeCost(upgrades);
+  return !!upgrades && !!upgraded(item, upgrades, kind) && canAfford(save, upgradeCost(item, upgrades, kind));
 }
 
 export const canUpgradeAny = (save: Save, item: ItemId) =>
@@ -223,9 +270,10 @@ export function update(save: Save, action: Action): Save {
 
     case 'startSession': {
       if (!isIdle(save)) return save;
-      const session = { startedAt: action.now, endsAt: action.now + action.minutes * MINUTE };
+      const minutes = snapMinutes(action.minutes);
+      const session = { startedAt: action.now, endsAt: action.now + minutes * MINUTE };
       const newPulse =
-        action.pulses > 1 ? { minutes: action.minutes, total: action.pulses, done: 0 } : null;
+        action.pulses > 1 ? { minutes, total: action.pulses, done: 0 } : null;
       return { ...save, session, pulse: save.pulse ?? newPulse, breakEndsAt: null };
     }
     case 'checkTimer':
@@ -240,7 +288,8 @@ export function update(save: Save, action: Action): Save {
     case 'makeEasier': {
       if (save.door.state !== 'open') return save;
       const easier = easierClass(save.door.class);
-      return easier ? { ...save, door: { ...save.door, class: easier.id } } : save;
+      if (!easier) return save;
+      return { ...save, door: { ...save.door, class: easier.id, eased: save.door.eased + 1 } };
     }
     case 'winFight':
       return save.door.state === 'open' ? clearRoom(save, save.door.seed, action.reward) : save;
@@ -261,9 +310,11 @@ export function update(save: Save, action: Action): Save {
     case 'upgrade': {
       if (!canUpgrade(save, action.item, action.kind)) return save;
       const upgrades = save.items[action.item];
+      const cost = upgradeCost(action.item, upgrades, action.kind);
       return {
         ...save,
-        parts: save.parts - upgradeCost(upgrades),
+        parts: save.parts - cost.parts,
+        materials: addMaterials(save.materials, cost.materials, -1),
         items: { ...save.items, [action.item]: upgraded(action.item, upgrades, action.kind)! },
       };
     }
@@ -336,7 +387,7 @@ export function update(save: Save, action: Action): Save {
 
     case 'claimBounty': {
       const today = dayOf(action.now);
-      const bounty = bountiesFor(save.log, today).find(({ id }) => id === action.id);
+      const bounty = bountiesFor(save.log, today, save.claimed).find(({ id }) => id === action.id);
       if (!bounty || bounty.progress < bounty.goal || save.claimed.includes(bounty.id)) return save;
       return { ...save, parts: save.parts + bounty.reward, claimed: [...save.claimed, bounty.id] };
     }
@@ -384,7 +435,13 @@ function finishSession(save: Save, session: Session, now: number): Save {
   return {
     ...save,
     session: null,
-    door: { state: 'open', class: classFor(minutes).id, seed: seedFrom(`room ${session.endsAt}`) },
+    door: {
+      state: 'open',
+      class: classFor(minutes).id,
+      seed: seedFrom(`room ${session.endsAt}`),
+      minutes,
+      eased: 0,
+    },
     pulse: save.pulse && { ...save.pulse, done: save.pulse.done + 1 },
     // The break starts when the player is back, not when the timer ran out.
     breakEndsAt: rest === null ? null : now + rest * MINUTE,
@@ -410,6 +467,7 @@ function clearRoom(save: Save, seed: number, reward: Reward): Save {
     ...save,
     door: { state: 'cleared', reward },
     parts: save.parts + reward.parts,
+    materials: addMaterials(save.materials, reward.materials),
     items,
     loadout,
     beaten: [...new Set([...save.beaten, ...enemies])],

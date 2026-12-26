@@ -8,7 +8,7 @@ import {
 import { CIRCUITS, enemiesFor } from '../src/game/circuits.ts';
 import { ENEMIES, type Enemy } from '../src/game/enemies.ts';
 import {
-  canPlay, chooseTarget, endTurn, type Fight, isAttack, nextMove, playCard, startFight, step,
+  canPlay, chooseTarget, endTurn, type Fight, isAttack, nextMove, playCard, playTurn, startFight, step,
 } from '../src/game/fight.ts';
 import { type Card, equipment, STARTING_ITEMS, STARTING_LOADOUT } from '../src/game/items.ts';
 import type { Statuses } from '../src/game/statuses.ts';
@@ -20,7 +20,7 @@ const random = seeded(1);
 
 // Plain enemies without a type's extras getting in the way: a void enemy only reacts to shock and chill.
 const enemy = (changes: Partial<Enemy> = {}): Enemy => ({
-  id: 'test', name: 'Test', type: 'void', health: 40, parts: 0, moves: [{ name: 'Hit', damage: 8 }], ...changes,
+  id: 'test', name: 'Test', type: 'void', health: 40, moves: [{ name: 'Hit', damage: 8 }], ...changes,
 });
 
 const card = (...effects: Effect[]): Card => ({ id: 'test', name: 'Test', cost: 1, effects });
@@ -154,6 +154,14 @@ describe('lasting effects', () => {
 });
 
 describe('types, gear and synthesis', () => {
+  test('every enemy can attack and defend', () => {
+    for (const { id, moves } of Object.values(ENEMIES)) {
+      assert.ok(new Set(moves.map(({ name }) => name)).size >= 3, id);
+      assert.ok(moves.some(({ damage: hit, inflicts }) => hit || inflicts), `${id} never attacks`);
+      assert.ok(moves.some(({ block: guard, heal: mend }) => guard || mend), `${id} never defends`);
+    }
+  });
+
   test('a type ignores one status and takes double of another', () => {
     for (const { id, immune, weakTo } of ENEMY_TYPES) {
       const target = handOf([{ ...card(), effects: [{ type: immune, amount: 3 }, { type: weakTo, amount: 3 }] }], { enemies: [enemy({ type: id })] });
@@ -241,6 +249,13 @@ describe("items' own effects", () => {
 });
 
 describe('turns', () => {
+  test('each enemy moves in turn, and the steps lead to the same end', () => {
+    const fight = handOf([], { enemies: [enemy({ moves: [{ name: 'A', damage: 3 }] }), enemy({ moves: [{ name: 'B', block: 4 }] })] });
+    const { steps, fight: end } = playTurn(fight, seeded(5));
+    assert.deepEqual(steps.map((step) => [step.enemy, step.move.name, step.fight.health]), [[0, 'A', 29], [1, 'B', 29]]);
+    assert.deepEqual(end, endTurn(fight, seeded(5)));
+  });
+
   test('block softens the enemy moves, then runs out', () => {
     const after = endTurn(play(handOf([card(block(5))])), random);
     assert.equal(after.health, 32 - (8 + 8 - 5));

@@ -2,6 +2,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { describePerk } from '../game/effects.ts';
 import { type ItemId, ITEMS, itemStats, levelOf, maxLevel, type Upgrades } from '../game/items.ts';
+import { coloredText } from './coloredText';
 import { Body, Name, Note } from './components';
 import { ItemArt } from './ItemArt';
 
@@ -18,7 +19,7 @@ export function ItemSummary({ id, upgrades }: { id: ItemId; upgrades: Upgrades }
           Level {levelOf(upgrades)} of {maxLevel(id)}
         </Note>
         {perks.map((perk) => (
-          <Body key={perk.name}>{describePerk(perk)}</Body>
+          <Body key={perk.name}>{coloredText(describePerk(perk))}</Body>
         ))}
       </View>
     </View>

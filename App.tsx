@@ -147,7 +147,7 @@ function Game() {
 
 /** Tabs with something to collect: a finished bounty, or gear to upgrade or merge. */
 function tabsToCheck(save: Save): TabId[] {
-  const bounty = bountiesFor(save.log, dayOf(Date.now())).some(
+  const bounty = bountiesFor(save.log, dayOf(Date.now()), save.claimed).some(
     ({ id, progress, goal }) => progress === goal && !save.claimed.includes(id),
   );
   const upgrade = Object.values(save.loadout).some((id) => canUpgradeAny(save, id));

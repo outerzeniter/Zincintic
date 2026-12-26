@@ -33,6 +33,7 @@ export function openRoom(save: Save, today: Day, random: Random): Fight | null {
 
 export function rewardFor(save: Save, today: Day, random: Random): Reward | null {
   if (save.door.state !== 'open') return null;
-  const circuit = circuitById(save.circuit);
-  return rollReward(circuit, save.room, save.door, dailyChange(today), save, random);
+  const { minutes, eased } = save.door;
+  const opened = { circuit: circuitById(save.circuit), room: save.room, minutes, eased };
+  return rollReward(opened, dailyChange(today), save, random);
 }

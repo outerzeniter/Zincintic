@@ -1,11 +1,12 @@
-export const MAX_MINUTES = 720;
+export const MIN_MINUTES = 5;
+export const MAX_MINUTES = 300;
+/** Study time is set in steps of this many minutes. */
+export const MINUTE_STEP = 5;
 
-/** Reads a typed study time. Returns null unless it is a whole number of minutes in range. */
-export function parseMinutes(text: string): number | null {
-  const trimmed = text.trim();
-  if (!/^\d+$/.test(trimmed)) return null;
-  const minutes = Number(trimmed);
-  return minutes >= 1 && minutes <= MAX_MINUTES ? minutes : null;
+/** The nearest study time that can be chosen. */
+export function snapMinutes(minutes: number): number {
+  const snapped = Math.round(minutes / MINUTE_STEP) * MINUTE_STEP;
+  return Math.min(MAX_MINUTES, Math.max(MIN_MINUTES, snapped));
 }
 
 export function formatMinutes(minutes: number): string {

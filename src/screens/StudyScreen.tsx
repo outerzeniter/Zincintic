@@ -5,10 +5,13 @@ import { CIRCUITS, circuitById, openableRooms } from '../game/circuits.ts';
 import { classFor } from '../game/classes.ts';
 import { dailyChange } from '../game/daily.ts';
 import { dayOf } from '../game/dates.ts';
-import { formatMinutes, MAX_MINUTES, parseMinutes } from '../game/duration.ts';
+import { formatMinutes } from '../game/duration.ts';
+import { expectedReward } from '../game/rewards.ts';
 import { type Action, isUnlocked, type Save } from '../game/save.ts';
 import { CircuitScreen } from '../ui/CircuitScreen';
 import { Body, Button, ChoiceRow, Field, Heading, Note, Stepper, Title } from '../ui/components';
+import { MaterialGrid } from '../ui/MaterialGrid';
+import { TimeSlider } from '../ui/TimeSlider';
 import { useBlockerPermissions } from '../useBlockerPermissions';
 
 type Props = {
@@ -81,15 +84,17 @@ function describeRoom(save: Save, openable: number[]) {
 }
 
 function StudyControls({ save, dispatch, onStart, onChooseApps }: Props) {
-  const [typed, setTyped] = useState('25');
+  const [chosen, setChosen] = useState(25);
   const [mode, setMode] = useState<'deep' | 'pulse'>('deep');
   const [pulses, setPulses] = useState(4);
   const [newSubject, setNewSubject] = useState('');
   const permissions = useBlockerPermissions();
 
   const { pulse } = save;
-  const minutes = pulse ? pulse.minutes : parseMinutes(typed);
+  const minutes = pulse ? pulse.minutes : chosen;
   const today = dailyChange(dayOf(Date.now()));
+  const sessions = mode === 'pulse' ? pulses : 1;
+  const expected = expectedReward({ circuit: circuitById(save.circuit), room: save.room, minutes }, today);
   const task = save.tasks.find(({ id }) => id === save.taskId);
   const breakStyle = BREAK_STYLES.find(({ id }) => id === save.breakStyle)!;
 
@@ -117,27 +122,19 @@ function StudyControls({ save, dispatch, onStart, onChooseApps }: Props) {
         </>
       ) : (
         <>
-          <Field
-            big
-            label="Study time in minutes"
-            unit="minutes"
-            value={typed}
-            onChangeText={setTyped}
-            keyboardType="number-pad"
-            returnKeyType="done"
-            selectTextOnFocus
-            maxLength={3}
+          <TimeSlider minutes={minutes} earns={`${expected.parts} parts`} onChange={setChosen} />
+          <MaterialGrid
+            entries={expected.materials.map(({ material, amount }) => ({
+              material,
+              text: describeAmount(amount),
+            }))}
           />
+          <Button label={startLabel(minutes, sessions)} onPress={() => onStart(minutes, sessions)} />
           <Note>
-            {minutes
-              ? `${classFor(minutes).name}: opens ${classFor(minutes).room}.`
-              : `Use a whole number from 1 to ${MAX_MINUTES}.`}
+            {classFor(minutes).name}: opens {classFor(minutes).room}.
+            {sessions > 1 && ` Each of the ${sessions} rooms pays this much.`} One long session pays
+            much more than the same time in short ones.
           </Note>
-          <Button
-            label={startLabel(minutes, mode === 'pulse' ? pulses : 1)}
-            disabled={!minutes}
-            onPress={() => minutes && onStart(minutes, mode === 'pulse' ? pulses : 1)}
-          />
         </>
       )}
       <Note>
@@ -220,8 +217,13 @@ function StudyControls({ save, dispatch, onStart, onChooseApps }: Props) {
   );
 }
 
-function startLabel(minutes: number | null, pulses: number) {
-  if (!minutes) return 'Type your study time';
+/** "40% chance", or "2 to 3" once finding one is certain. */
+function describeAmount(amount: number) {
+  if (amount < 1) return `${Math.max(1, Math.floor(amount * 100))}% chance`;
+  return `${Math.floor(amount)} to ${Math.floor(amount) + 1}`;
+}
+
+function startLabel(minutes: number, pulses: number) {
   const each = formatMinutes(minutes);
   return pulses > 1 ? `Study ${pulses} × ${each}` : `Study for ${each}`;
 }

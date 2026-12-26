@@ -13,9 +13,12 @@ This is a test version. The enemies, creatures and rooms are ASCII art, there is
 
 | Path | What it holds |
 | --- | --- |
-| `src/art/` | The ASCII art for enemies, items, creatures and rooms. Each file starts with how to edit it. |
+| `src/art/` | The ASCII art for enemies, items, special parts, creatures, rooms and attack effects. Each file starts with how to edit it. Colors are in `art.ts`. |
 | `src/game/itemList.ts` | Every item, its cards, its own effect and what upgrades add. Add new items here. |
 | `src/game/effects.ts` | What cards and items can do, and the moments that set off an item's own effect. |
+| `src/game/rewards.ts` | What a session is worth, and what a cleared room holds. |
+| `src/game/bounties.ts` | Daily and weekly bounties and what each tier pays. |
+| `src/game/materials.ts` | Special parts such as wire and coolant, how often they turn up and what upgrades cost. |
 | `src/game/statuses.ts` | Effects that last, such as burn, poison, shock and chill. |
 | `src/game/synthesis.ts` | What happens when two statuses meet on the same body. |
 | `src/game/enemies.ts` | Every enemy, its type and its moves. |
@@ -27,6 +30,8 @@ This is a test version. The enemies, creatures and rooms are ASCII art, there is
 | `src/game/fight.ts` | Fight rules. |
 | `src/game/save.ts` | Everything the game remembers, and every action that changes it. |
 | `src/screens/` | One file for each screen. |
+| `src/ui/scenes.ts` | Which effect plays for each attack. |
+| `src/ui/coloredText.tsx` | Which words are colored in descriptions. |
 | `src/ui/HealthBar.tsx` | The look of every health bar. |
 | `modules/focus-blocker/` | The Android app blocker. |
 

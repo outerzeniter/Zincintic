@@ -1,29 +1,48 @@
 // The pictures on cards and item pages. To give an item its own picture, add it to ITEM_ART under
-// the item's id. Until then the picture of its class is used. Edited like src/art/enemies.ts.
+// the item's id. Until then the picture of its class is used. Edited like src/art/enemies.ts, but one
+// picture is enough: the characters listed under `glow` or `tints` flicker by themselves.
 // About 15 characters wide and 7 lines tall looks best.
 
-export const CLASS_ART: Record<string, string> = {
-  Swords: String.raw`
+import type { Tints } from './art.ts';
+
+type ItemPicture = {
+  picture: string;
+  /** Characters that take the color of what the item does, such as red for burn. */
+  glow?: string;
+  /** Characters that always have the same color. */
+  tints?: Tints;
+};
+
+export const CLASS_ART: Record<string, ItemPicture> = {
+  Swords: {
+    glow: ':',
+    picture: String.raw`
            /\
-          / /
-         / /
-        / /
-    \  / /
-     \/ /
+          /:/
+         /:/
+        /:/
+    \  /:/
+     \/:/
      /\/
     /\ \
    (_)
 `,
-  Spears: String.raw`
+  },
+  Spears: {
+    glow: '*',
+    picture: String.raw`
          /\
+        <**>
          \/
         /
        /
       /
      /
-    /
 `,
-  Bows: String.raw`
+  },
+  Bows: {
+    glow: '->',
+    picture: String.raw`
     __
       \  |
    ----\-|->
@@ -31,7 +50,10 @@ export const CLASS_ART: Record<string, string> = {
    ----/-|->
     __/  |
 `,
-  Hammers: String.raw`
+  },
+  Hammers: {
+    glow: '#',
+    picture: String.raw`
   .--------.
   |########|
   |########|
@@ -40,22 +62,31 @@ export const CLASS_ART: Record<string, string> = {
       ||
       ||
 `,
-  Daggers: String.raw`
+  },
+  Daggers: {
+    glow: ':',
+    picture: String.raw`
       /\
-      ||
-      ||
-     _||_
+     |::|
+     |::|
+     |::|
     '-||-'
       []
 `,
-  Blasters: String.raw`
-   ___________
+  },
+  Blasters: {
+    glow: '*#=',
+    picture: String.raw`
+   ___________  *
   |___________)=
-  |  |[ ]|
+  |  |[#]|      *
   |  |---'
   |__|
 `,
-  Flails: String.raw`
+  },
+  Flails: {
+    glow: '#*',
+    picture: String.raw`
         \|/
    o-o-(###)-
   o     /|\
@@ -63,23 +94,32 @@ export const CLASS_ART: Record<string, string> = {
   |
   |
 `,
-  Whips: String.raw`
+  },
+  Whips: {
+    glow: '*',
+    picture: String.raw`
      .---.
-    /  .  \
+    /  *  \
    |  (_   |
-    \   ) /
+    \   ) / *
    __'-' /
-  |_____/
+  |_____/ *
 `,
-  Staffs: String.raw`
-    \ | /
-   --(O)--
-    / | \
-      |
-      |
-      |
+  },
+  Staffs: {
+    glow: '*O',
+    picture: String.raw`
+  *  \ | /  *
+    --(O)--
+  *  / | \  *
+       |
+       |
+       |
 `,
-  Helmets: String.raw`
+  },
+  Helmets: {
+    glow: '=',
+    picture: String.raw`
     .-----.
    /       \
   |  _____  |
@@ -87,15 +127,21 @@ export const CLASS_ART: Record<string, string> = {
   |  \___/  |
    \_______/
 `,
-  Chestplates: String.raw`
+  },
+  Chestplates: {
+    glow: '*',
+    picture: String.raw`
   .--.   .--.
   |  \___/  |
   |\   |   /|
-   |---+---|
+   |---*---|
    |   |   |
    \___|___/
 `,
-  Gauntlets: String.raw`
+  },
+  Gauntlets: {
+    glow: '=',
+    picture: String.raw`
     _ _ _
    | | | |_
    | | | | |
@@ -103,7 +149,10 @@ export const CLASS_ART: Record<string, string> = {
    \_______/
    |=======|
 `,
-  Boots: String.raw`
+  },
+  Boots: {
+    glow: '=',
+    picture: String.raw`
     ____
    |    |
    |====|
@@ -111,22 +160,31 @@ export const CLASS_ART: Record<string, string> = {
    |        \
    |_________)
 `,
-  Drones: String.raw`
+  },
+  Drones: {
+    glow: 'o+',
+    picture: String.raw`
   ==+==   ==+==
      \_____/
     /  (o)  \
     \_______/
       |   |
 `,
-  Shields: String.raw`
+  },
+  Shields: {
+    glow: ':',
+    picture: String.raw`
    _________
-  |    |    |
-  |  --+--  |
-  |    |    |
-   \   |   /
+  |::::|::::|
+  |::--+--::|
+  |::::|::::|
+   \:::|:::/
     '--v--'
 `,
-  Scanners: String.raw`
+  },
+  Scanners: {
+    glow: ')o:',
+    picture: String.raw`
    .-------.
    | ) ) ) |
    | ) ) o |
@@ -134,18 +192,24 @@ export const CLASS_ART: Record<string, string> = {
    | :: :: |
    '-------'
 `,
-  Traps: String.raw`
+  },
+  Traps: {
+    glow: '*=',
+    picture: String.raw`
     /\/\/\/\
    (        )
-  ==\  ()  /==
+  ==\  **  /==
    (        )
     \/\/\/\/
 `,
+  },
 };
 
-export const ITEM_ART: Record<string, string> = {
+export const ITEM_ART: Record<string, ItemPicture> = {
   // Evolved items
-  'plasma-edge': String.raw`
+  'plasma-edge': {
+    tints: { hot: '*.~' },
+    picture: String.raw`
       * . /|
      .   / |*
     *   /~/ .
@@ -155,7 +219,10 @@ export const ITEM_ART: Record<string, string> = {
     /\\  *
    *  '
 `,
-  'storm-array': String.raw`
+  },
+  'storm-array': {
+    tints: { shock: '->z' },
+    picture: String.raw`
   __   .--.  __
     \ (    ) |
   ---\-'--'--|->
@@ -165,7 +232,10 @@ export const ITEM_ART: Record<string, string> = {
   ---/---\---|->
   __/  z    _|
 `,
-  'quake-driver': String.raw`
+  },
+  'quake-driver': {
+    tints: { power: '#' },
+    picture: String.raw`
   .----------.
   |[##]||[##]|
   |[##]||[##]|
@@ -174,7 +244,10 @@ export const ITEM_ART: Record<string, string> = {
   __\/\||/\/__
   __/\_||_/\__
 `,
-  'singularity-rifle': String.raw`
+  },
+  'singularity-rifle': {
+    tints: { void: '@.\'' },
+    picture: String.raw`
               . .
    _________ ( @ )
   |____===__)-' '
@@ -182,7 +255,10 @@ export const ITEM_ART: Record<string, string> = {
   |  |---' ( @ )
   |__|      ' '
 `,
-  'glacier-engine': String.raw`
+  },
+  'glacier-engine': {
+    tints: { cold: '*' },
+    picture: String.raw`
       /\  /\
    __/* \/ *\__
   /  /\ [] /\  \
@@ -191,7 +267,10 @@ export const ITEM_ART: Record<string, string> = {
     \  *||*  /
      '--||--'
 `,
-  'venom-loop': String.raw`
+  },
+  'venom-loop': {
+    tints: { poison: '~<>o' },
+    picture: String.raw`
      .-----.
    .' .---. '.
   /  /  ,  \  \
@@ -201,7 +280,10 @@ export const ITEM_ART: Record<string, string> = {
      '--<oo>'
         ' '
 `,
-  'oracle-helm': String.raw`
+  },
+  'oracle-helm': {
+    tints: { heal: 'O=' },
+    picture: String.raw`
    \   |   /
     .-----.
    / .---. \
@@ -210,7 +292,10 @@ export const ITEM_ART: Record<string, string> = {
   | |=====| |
    \_______/
 `,
-  'hedgehog-array': String.raw`
+  },
+  'hedgehog-array': {
+    tints: { power: '+-' },
+    picture: String.raw`
   \ | \|/ | /
   -.--. .--.-
   \|\ \_/ /|/
@@ -219,7 +304,10 @@ export const ITEM_ART: Record<string, string> = {
   --\__|__/--
   / | /|\ | \
 `,
-  'titan-grip': String.raw`
+  },
+  'titan-grip': {
+    tints: { power: '#' },
+    picture: String.raw`
    __ __ __
   |##|##|##|__
   |##|##|##|##|
@@ -228,7 +316,10 @@ export const ITEM_ART: Record<string, string> = {
    \_________/
    |#########|
 `,
-  'eclipse-boots': String.raw`
+  },
+  'eclipse-boots': {
+    tints: { void: '#' },
+    picture: String.raw`
      .-"""-.
    .'  ###  '.
   /  #######  \
@@ -237,7 +328,10 @@ export const ITEM_ART: Record<string, string> = {
    '.  |      \
      '-|_______)
 `,
-  'hive-drone': String.raw`
+  },
+  'hive-drone': {
+    tints: { shock: '@+=' },
+    picture: String.raw`
      =+=  =+=
    __\o/__\o/__
   /  \__/\__/  \
@@ -246,7 +340,10 @@ export const ITEM_ART: Record<string, string> = {
   \__/  \/  \__/
    =+=      =+=
 `,
-  'aegis-field': String.raw`
+  },
+  'aegis-field': {
+    tints: { block: '*\'.' },
+    picture: String.raw`
     .-'''''-.
   .'  _____  '.
  /  .' .-. '.  \
@@ -255,4 +352,5 @@ export const ITEM_ART: Record<string, string> = {
   '.    |    .'
     '-..v..-'
 `,
+  },
 };

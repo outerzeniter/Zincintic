@@ -98,14 +98,17 @@ def tap(text, seconds=30):
 
 
 def scroll_to(text):
-    """Scrolls until an element is on screen, and a little further so it isn't cut off at the edge."""
+    """Scrolls until an element is on screen, and a little further so it isn't cut off at the edge.
+
+    Swipes along the left margin, because a swipe on the time slider moves the slider instead.
+    """
     for _ in range(15):
         if find(text):
-            shell("input swipe 160 400 160 330 600")
+            shell("input swipe 8 400 8 330 600")
             time.sleep(1)
             if find(text):
                 return
-        shell("input swipe 160 450 160 250 400")
+        shell("input swipe 8 450 8 250 400")
     fail(f'Could not scroll to "{text}"')
 
 
@@ -177,10 +180,12 @@ def main():
     tap("Done")
 
     wait_for("Room 1 is locked")
-    tap("Study time in minutes")
-    shell("input text 1")
-    shell("input keyevent KEYCODE_ENTER")
-    tap("Study for 1 min")
+    # From 25 minutes down to 5, the shortest session.
+    scroll_to("Study time: less")
+    for _ in range(4):
+        tap("Study time: less")
+    scroll_to("Study for 5 min")
+    tap("Study for 5 min")
     # The countdown keeps changing the screen, so look for the running service instead of text.
     wait_for_service(True, 15)
     started = time.time()
@@ -201,7 +206,7 @@ def main():
 
     open_app(package)
     wait_for_overlay(True, 10)
-    wait_for_overlay(False, 75 - (time.time() - started))
+    wait_for_overlay(False, 5 * 60 + 15 - (time.time() - started))
     print("PASS: the app is free again when the timer ends")
     wait_for_service(False, 5)
     assert "The door is charged" in shell("dumpsys notification --noredact"), "no alert was sent"

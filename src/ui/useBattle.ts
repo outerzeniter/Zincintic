@@ -1,0 +1,68 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+
+import type { Move } from '../game/enemies.ts';
+import { type Fight, playCard, playTurn } from '../game/fight.ts';
+import { type Scene, sceneOfCard, sceneOfMove } from './scenes';
+import { useReducedMotion } from './useReducedMotion';
+
+/** How long one effect plays, and how many frames it has. */
+export const SCENE_MS = 520;
+export const SCENE_FRAMES = 4;
+
+type Shown = {
+  fight: Fight;
+  /** The scene playing now. The number changes with each one, so the same scene can play twice. */
+  playing: { scene: Scene; id: number; move?: Move } | null;
+};
+
+type Step = { fight: Fight; scene: Scene; move?: Move };
+
+/** Runs a fight and plays its attacks one after another. */
+export function useBattle(newFight: () => Fight) {
+  const reducedMotion = useReducedMotion();
+  const [{ fight, playing }, setShown] = useState<Shown>(() => ({ fight: newFight(), playing: null }));
+  const [enemiesMoving, setEnemiesMoving] = useState(false);
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const nextId = useRef(0);
+  useEffect(() => () => clearTimeout(timer.current), []);
+
+  const set = useCallback((next: Fight) => {
+    clearTimeout(timer.current);
+    setEnemiesMoving(false);
+    setShown({ fight: next, playing: null });
+  }, []);
+
+  /** Shows each step in turn, then leaves the fight as it is at the end. */
+  const play = (steps: Step[], end: Fight) => {
+    clearTimeout(timer.current);
+    const [step, ...later] = steps;
+    if (!step || reducedMotion) return set(end);
+    setShown({ fight: step.fight, playing: { scene: step.scene, id: nextId.current++, move: step.move } });
+    timer.current = setTimeout(play, SCENE_MS, later, end);
+  };
+
+  return {
+    fight,
+    playing,
+    /** Nothing can be played while the enemies take their turn. */
+    enemiesMoving,
+    /** The fight is over and its last effect has finished. */
+    over: fight.result !== 'fighting' && !playing,
+    set,
+    playCard(index: number) {
+      const after = playCard(fight, index, Math.random);
+      if (after !== fight) play([{ fight: after, scene: sceneOfCard(fight.hand[index], fight, after) }], after);
+    },
+    endTurn() {
+      const turn = playTurn(fight, Math.random);
+      let before = fight;
+      const steps = turn.steps.map((step) => {
+        const scene = sceneOfMove(step, before);
+        before = step.fight;
+        return { fight: step.fight, scene, move: step.move };
+      });
+      setEnemiesMoving(true);
+      play(steps, turn.fight);
+    },
+  };
+}

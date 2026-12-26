@@ -1,0 +1,105 @@
+// Turns what happened in a fight into something to look at: who moved, and which effect plays over
+// whom. The effects themselves are drawn in src/art/effects.ts.
+
+import type { EffectName } from '../art/effects.ts';
+import type { EffectId } from '../game/effects.ts';
+import type { Move } from '../game/enemies.ts';
+import type { EnemyStep, Fight } from '../game/fight.ts';
+import { type Card, ITEMS } from '../game/items.ts';
+import type { EnemyType } from '../game/types.ts';
+
+/** The player, or the index of an enemy. */
+export type Body = 'you' | number;
+
+export type Hit = {
+  on: Body;
+  effect: EffectName;
+  /** Health gained, or lost when it is below 0. */
+  change: number;
+};
+
+export type Scene = {
+  /** Who moves. */
+  actor: Body;
+  hits: Hit[];
+};
+
+const BY_EFFECT: Partial<Record<EffectId, EffectName>> = {
+  burn: 'fire',
+  chill: 'frost',
+  poison: 'toxin',
+  shock: 'spark',
+  weaken: 'void',
+  block: 'shield',
+  keep: 'shield',
+  heal: 'heal',
+  cleanse: 'heal',
+};
+
+const BY_WEAPON: Record<string, EffectName> = {
+  Hammers: 'smash',
+  Flails: 'smash',
+  Gauntlets: 'smash',
+  Bows: 'bolt',
+  Blasters: 'bolt',
+  Drones: 'bolt',
+  Staffs: 'bolt',
+};
+
+const BY_TYPE: Record<EnemyType, EffectName> = {
+  machine: 'smash',
+  thermal: 'fire',
+  cryo: 'frost',
+  toxic: 'toxin',
+  volt: 'spark',
+  void: 'void',
+};
+
+const ON_ENEMIES: EffectId[] = ['damage', 'burn', 'chill', 'poison', 'shock', 'weaken'];
+
+export function sceneOfCard(card: Card, before: Fight, after: Fight): Scene {
+  const aimed = card.effects.filter(({ type }) => ON_ENEMIES.includes(type));
+  const own = card.effects.filter(({ type }) => !ON_ENEMIES.includes(type));
+  const weapon = card.item ? BY_WEAPON[ITEMS[card.item].itemClass] : undefined;
+  const attack = aimed.map(({ type }) => BY_EFFECT[type]).find(Boolean) ?? weapon ?? 'slash';
+  const hits: Hit[] = [];
+  before.opponents.forEach(({ health }, index) => {
+    if (health === 0) return;
+    const change = after.opponents[index].health - health;
+    const reached = aimed.some(({ all }) => all || index === before.target);
+    // Item effects can also reach enemies that the card wasn't aimed at.
+    if (reached || change !== 0) hits.push({ on: index, effect: attack, change });
+  });
+  const change = after.health - before.health;
+  if (own.length > 0) {
+    hits.push({ on: 'you', effect: own.map(({ type }) => BY_EFFECT[type]).find(Boolean) ?? 'boost', change });
+  } else if (change !== 0) {
+    hits.push({ on: 'you', effect: change > 0 ? 'heal' : 'slash', change });
+  }
+  return { actor: 'you', hits };
+}
+
+export function sceneOfMove({ enemy, move, fight }: EnemyStep, before: Fight): Scene {
+  const { type } = before.opponents[enemy].enemy;
+  const lost = fight.health - before.health;
+  const own = fight.opponents[enemy].health - before.opponents[enemy].health;
+  const hits: Hit[] = [];
+  if (move.damage !== undefined || move.inflicts) {
+    hits.push({ on: 'you', effect: attackEffect(move, type), change: lost });
+  }
+  const effect = ownEffect(move);
+  if (effect || own !== 0) hits.push({ on: enemy, effect: effect ?? (own < 0 ? 'slash' : 'heal'), change: own });
+  return { actor: enemy, hits };
+}
+
+function attackEffect({ inflicts = {} }: Move, type: EnemyType): EffectName {
+  const [first] = Object.keys(inflicts) as EffectId[];
+  return (first && BY_EFFECT[first]) ?? BY_TYPE[type];
+}
+
+function ownEffect(move: Move): EffectName | undefined {
+  if (move.name === 'Frozen') return 'frost';
+  if (move.heal) return 'heal';
+  if (move.block) return 'shield';
+  return move.gains ? 'boost' : undefined;
+}

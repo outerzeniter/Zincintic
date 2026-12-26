@@ -22,7 +22,7 @@ export const ENEMY_TYPES: TypeRules[] = [
   { id: 'machine', name: 'Machine', text: 'Armor plating gives it 4 block at the start.', immune: 'poison', weakTo: 'shock', startBlock: 4 },
   { id: 'thermal', name: 'Thermal', text: 'Runs red hot. Its hits burn.', immune: 'burn', weakTo: 'chill', onHit: { burn: 2 } },
   { id: 'cryo', name: 'Cryo', text: 'Leaks coolant. Its hits chill.', immune: 'chill', weakTo: 'burn', onHit: { chill: 2 } },
-  { id: 'toxic', name: 'Toxic', text: 'Grown, not built. Its hits poison.', immune: 'poison', weakTo: 'burn', onHit: { poison: 1 } },
+  { id: 'toxic', name: 'Toxic', text: 'Runs infected code. Its hits poison.', immune: 'poison', weakTo: 'burn', onHit: { poison: 1 } },
   { id: 'volt', name: 'Volt', text: 'Carries a live current. Its hits shock.', immune: 'shock', weakTo: 'chill', onHit: { shock: 2 } },
   { id: 'void', name: 'Void', text: 'Missing data. Its hits weaken you.', immune: 'chill', weakTo: 'shock', onHit: { weaken: 1 } },
 ];

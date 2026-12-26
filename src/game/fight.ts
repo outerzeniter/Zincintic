@@ -168,12 +168,21 @@ export function canStep(fight: Fight): boolean {
   return fight.result === 'fighting' && fight.side !== null && fight.charge >= STEP_COST;
 }
 
-/** Your statuses wear down, every enemy still standing moves, then you get a fresh hand. */
-export function endTurn(fight: Fight, random: Random): Fight {
-  if (fight.result !== 'fighting') return fight;
+/** One enemy's move, and the fight right after it. */
+export type EnemyStep = { enemy: number; move: Move; fight: Fight };
+
+export const endTurn = (fight: Fight, random: Random): Fight => playTurn(fight, random).fight;
+
+/**
+ * Your statuses wear down, every enemy still standing moves, then you get a fresh hand. Also returns
+ * each enemy's move on the way there, so the screen can show them one by one.
+ */
+export function playTurn(fight: Fight, random: Random): { steps: EnemyStep[]; fight: Fight } {
+  const steps: EnemyStep[] = [];
+  if (fight.result !== 'fighting') return { steps, fight };
 
   let next = fire(forgetReactions(fight), 'turnEnd', random);
-  if (next.result !== 'fighting') return next;
+  if (next.result !== 'fighting') return { steps, fight: next };
   const worn = afterTurn(next.statuses);
   next = settle({
     ...next,
@@ -184,11 +193,14 @@ export function endTurn(fight: Fight, random: Random): Fight {
   const { health } = next;
   const standing = next.opponents.filter((opponent) => opponent.health > 0).length;
   for (let index = 0; index < next.opponents.length && next.result === 'fighting'; index++) {
-    if (next.opponents[index].health > 0) next = settle(enemyTurn(next, index, random));
+    if (next.opponents[index].health === 0) continue;
+    const move = nextMove(next, next.opponents[index]);
+    next = settle(enemyTurn(next, index, move, random));
+    steps.push({ enemy: index, move, fight: next });
   }
   const hurt = next.health < health;
   next = celebrate(next, standing, random);
-  if (next.result !== 'fighting') return next;
+  if (next.result !== 'fighting') return { steps, fight: next };
 
   next = drawCards(
     {
@@ -203,12 +215,11 @@ export function endTurn(fight: Fight, random: Random): Fight {
     random,
   );
   if (hurt) next = fire(next, 'hurt', random);
-  return fire(next, 'turnStart', random);
+  return { steps, fight: fire(next, 'turnStart', random) };
 }
 
-function enemyTurn(fight: Fight, index: number, random: Random): Fight {
+function enemyTurn(fight: Fight, index: number, move: Move, random: Random): Fight {
   let opponent = fight.opponents[index];
-  const move = nextMove(fight, opponent);
   let you = fight;
   if (move.damage !== undefined) {
     you = takeHit(fight, move.damage);

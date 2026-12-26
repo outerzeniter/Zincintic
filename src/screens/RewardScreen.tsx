@@ -4,12 +4,14 @@ import { CREATURE_ART } from '../art/creatures.ts';
 import { circuitById } from '../game/circuits.ts';
 import { CREATURES } from '../game/creatures.ts';
 import { ITEMS, NOT_UPGRADED } from '../game/items.ts';
+import { listMaterials } from '../game/materials.ts';
 import type { Reward } from '../game/rewards.ts';
 import type { Action, Save } from '../game/save.ts';
 import { AsciiArt } from '../ui/AsciiArt';
 import { BreakTimer } from '../ui/BreakTimer';
 import { Body, Button, Name, Note, Panel, Title } from '../ui/components';
 import { ItemSummary } from '../ui/ItemSummary';
+import { MaterialGrid } from '../ui/MaterialGrid';
 
 type Props = { save: Save; reward: Reward; dispatch: (action: Action) => void };
 
@@ -25,6 +27,9 @@ export function RewardScreen({ save, reward, dispatch }: Props) {
       <Body>
         You found {reward.parts} parts and now have {save.parts}. Spend them under Gear.
       </Body>
+      <MaterialGrid
+        entries={listMaterials(reward.materials).map(({ material, count }) => ({ material, text: `× ${count}` }))}
+      />
 
       {reward.items.map((id) => (
         <Panel key={id} highlight>

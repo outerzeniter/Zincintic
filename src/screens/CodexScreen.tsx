@@ -1,25 +1,33 @@
 import { useState } from 'react';
-import { ScrollView, StyleSheet } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 
 import { CREATURE_ART } from '../art/creatures.ts';
 import { ENEMY_ART } from '../art/enemies.ts';
-import { circuitById } from '../game/circuits.ts';
-import { CREATURES } from '../game/creatures.ts';
-import { ENEMIES } from '../game/enemies.ts';
+import { CLASS_ART } from '../art/items.ts';
+import { MATERIAL_ART } from '../art/materials.ts';
+import { CIRCUITS, circuitById } from '../game/circuits.ts';
+import { type Creature, CREATURES } from '../game/creatures.ts';
+import { describeMove, ENEMIES, type Enemy } from '../game/enemies.ts';
 import { type Item, type ItemId, ITEMS } from '../game/items.ts';
+import { MATERIALS } from '../game/materials.ts';
 import type { Save } from '../game/save.ts';
 import { STATUSES } from '../game/statuses.ts';
 import { ENEMY_TYPES, typeById } from '../game/types.ts';
 import { AsciiArt } from '../ui/AsciiArt';
-import { Body, Button, ChoiceRow, Heading, Name, Note, Panel, Title } from '../ui/components';
+import { coloredText } from '../ui/coloredText';
+import { Body, ChoiceRow, Heading, Name, Note, Panel, Title } from '../ui/components';
+import { DropDown } from '../ui/DropDown';
+import { ItemArt } from '../ui/ItemArt';
 import { ItemPage } from '../ui/ItemPage';
 import { Reactions } from '../ui/Reactions';
 import { Sheet } from '../ui/Sheet';
+import { TileGrid, UnknownPicture } from '../ui/TileGrid';
 
 const PAGES = [
   { id: 'weapons', name: 'Weapons' },
   { id: 'armor', name: 'Armor' },
   { id: 'tools', name: 'Tools' },
+  { id: 'parts', name: 'Parts' },
   { id: 'creatures', name: 'Creatures' },
   { id: 'enemies', name: 'Enemies' },
   { id: 'synthesis', name: 'Synthesis' },
@@ -38,10 +46,13 @@ export function CodexScreen({ save }: { save: Save }) {
         <Creatures found={save.creatures} />
       ) : page === 'enemies' ? (
         <Enemies beaten={save.beaten} />
+      ) : page === 'parts' ? (
+        <Parts save={save} />
       ) : page === 'synthesis' ? (
         <Synthesis />
       ) : (
-        <Items items={Object.values(ITEMS).filter((item) => pageOf(item) === page)} save={save} />
+        // The key closes the sections again when another page is opened.
+        <Items key={page} items={Object.values(ITEMS).filter((item) => pageOf(item) === page)} save={save} />
       )}
     </ScrollView>
   );
@@ -56,27 +67,41 @@ function Items({ items, save }: { items: Item[]; save: Save }) {
   const classes = [...new Set(items.map(({ itemClass }) => itemClass))];
   const [viewed, setViewed] = useState<ItemId | null>(null);
   // Items used up in a merge still count as found.
-  const isFound = (id: ItemId) => id in save.items || save.merged.includes(id);
-  const found = items.filter(({ id }) => isFound(id)).length;
+  const isFound = ({ id }: Item) => id in save.items || save.merged.includes(id);
   return (
     <>
       <Note>
-        Found {found} of {items.length}
+        Found {items.filter(isFound).length} of {items.length}.
       </Note>
-      {classes.map((itemClass) => (
-        <Panel key={itemClass}>
-          <Name>{itemClass}</Name>
-          {items
-            .filter((item) => item.itemClass === itemClass)
-            .map(({ id, name, from }) =>
-              isFound(id) ? (
-                <Button key={id} small kind="secondary" label={name} onPress={() => setViewed(id)} />
-              ) : (
-                <Note key={id}>{from ? '? Made by merging two items' : '? Not found'}</Note>
-              ),
-            )}
-        </Panel>
-      ))}
+      {classes.map((itemClass, index) => {
+        const members = items.filter((item) => item.itemClass === itemClass);
+        return (
+          <DropDown
+            key={itemClass}
+            title={itemClass}
+            note={`${members.filter(isFound).length} of ${members.length}`}
+            icon={<AsciiArt art={CLASS_ART[itemClass].picture} maxFontSize={6} style={styles.icon} />}
+            startsOpen={index === 0}
+          >
+            <TileGrid
+              tiles={members.map((item) =>
+                isFound(item)
+                  ? {
+                      id: item.id,
+                      name: item.name,
+                      picture: <ItemArt id={item.id} animated={false} maxFontSize={9} style={styles.tile} />,
+                      onPress: () => setViewed(item.id),
+                    }
+                  : {
+                      id: item.id,
+                      name: item.from ? 'Made by merging' : 'Not found',
+                      picture: <UnknownPicture />,
+                    },
+              )}
+            />
+          </DropDown>
+        );
+      })}
       <Sheet open={viewed !== null} onClose={() => setViewed(null)} closeLabel="Back to the Codex">
         {viewed && <ItemPage id={viewed} save={save} />}
       </Sheet>
@@ -84,49 +109,124 @@ function Items({ items, save }: { items: Item[]; save: Save }) {
   );
 }
 
-function Creatures({ found }: { found: string[] }) {
+function Parts({ save }: { save: Save }) {
   return (
     <>
       <Note>
-        Scanned {found.length} of {CREATURES.length}
+        Enhancing an item uses wire, and adding to it uses capacitors. From level 3, upgrades also
+        need a part from the Circuit where the item was found.
       </Note>
-      {CREATURES.map(({ id, name, circuit, note }) => (
+      {MATERIALS.map(({ id, name, text, circuit, usedFor }) => (
         <Panel key={id}>
-          {found.includes(id) ? (
-            <>
-              <AsciiArt art={CREATURE_ART[id]} style={styles.creature} />
+          <View style={styles.part}>
+            <AsciiArt art={MATERIAL_ART[id]} maxFontSize={12} style={styles.partArt} />
+            <View style={styles.partText}>
               <Name>{name}</Name>
-              <Body>{note}</Body>
-            </>
-          ) : (
-            <Name>?</Name>
-          )}
-          <Note>Lives in the {circuitById(circuit).name}</Note>
+              <Body>{text}</Body>
+              <Note>
+                {circuit ? `Only in the ${circuitById(circuit).name}` : 'In every Circuit'}. Used to{' '}
+                {usedFor === 'enhance' ? 'enhance' : 'add to'} items. You have {save.materials[id] ?? 0}.
+              </Note>
+            </View>
+          </View>
         </Panel>
       ))}
     </>
   );
 }
 
-function Enemies({ beaten }: { beaten: string[] }) {
-  const enemies = Object.values(ENEMIES);
-  const known = enemies.filter(({ id }) => beaten.includes(id));
+function Creatures({ found }: { found: string[] }) {
+  const [viewed, setViewed] = useState<Creature | null>(null);
   return (
     <>
       <Note>
-        Beaten {known.length} of {enemies.length}
+        Scanned {found.length} of {CREATURES.length}
       </Note>
-      {known.length === 0 && <Body>Enemies appear here once you beat them.</Body>}
-      {known.map(({ id, name, type, health, moves }) => (
-        <Panel key={id}>
-          <AsciiArt art={ENEMY_ART[id]} style={styles.enemy} />
-          <Heading>{name}</Heading>
-          <Body>
-            {typeById(type).name}, {health} health
-          </Body>
-          <Note>Moves: {[...new Set(moves.map((move) => move.name))].join(', ')}</Note>
-        </Panel>
-      ))}
+      {CIRCUITS.map((circuit, index) => {
+        const members = CREATURES.filter((creature) => creature.circuit === circuit.id);
+        return (
+          <DropDown
+            key={circuit.id}
+            title={circuit.name}
+            note={`${members.filter(({ id }) => found.includes(id)).length} of ${members.length}`}
+            startsOpen={index === 0}
+          >
+            <TileGrid
+              tiles={members.map((creature) =>
+                found.includes(creature.id)
+                  ? {
+                      id: creature.id,
+                      name: creature.name,
+                      picture: <AsciiArt art={CREATURE_ART[creature.id]} maxFontSize={9} style={styles.tile} />,
+                      onPress: () => setViewed(creature),
+                    }
+                  : { id: creature.id, name: 'Not scanned', picture: <UnknownPicture /> },
+              )}
+            />
+          </DropDown>
+        );
+      })}
+      <Sheet open={viewed !== null} onClose={() => setViewed(null)} closeLabel="Back to the Codex">
+        {viewed && (
+          <>
+            <AsciiArt art={CREATURE_ART[viewed.id]} maxFontSize={18} style={styles.large} />
+            <Title>{viewed.name}</Title>
+            <Body>{viewed.note}</Body>
+            <Note>Lives in the {circuitById(viewed.circuit).name}</Note>
+          </>
+        )}
+      </Sheet>
+    </>
+  );
+}
+
+function Enemies({ beaten }: { beaten: string[] }) {
+  const [viewed, setViewed] = useState<Enemy | null>(null);
+  const enemies = Object.values(ENEMIES);
+  return (
+    <>
+      <Note>
+        Beaten {enemies.filter(({ id }) => beaten.includes(id)).length} of {enemies.length}
+      </Note>
+      {ENEMY_TYPES.map((type, index) => {
+        const members = enemies.filter((enemy) => enemy.type === type.id);
+        return (
+          <DropDown
+            key={type.id}
+            title={type.name}
+            note={`${members.filter(({ id }) => beaten.includes(id)).length} of ${members.length}`}
+            startsOpen={index === 0}
+          >
+            <TileGrid
+              tiles={members.map((enemy) =>
+                beaten.includes(enemy.id)
+                  ? {
+                      id: enemy.id,
+                      name: enemy.name,
+                      picture: <AsciiArt art={ENEMY_ART[enemy.id]} animated={false} maxFontSize={8} style={styles.tile} />,
+                      onPress: () => setViewed(enemy),
+                    }
+                  : { id: enemy.id, name: 'Not beaten', picture: <UnknownPicture /> },
+              )}
+            />
+          </DropDown>
+        );
+      })}
+      <Sheet open={viewed !== null} onClose={() => setViewed(null)} closeLabel="Back to the Codex">
+        {viewed && (
+          <>
+            <AsciiArt art={ENEMY_ART[viewed.id]} style={styles.large} />
+            <Title>{viewed.name}</Title>
+            <Body>
+              {typeById(viewed.type).name}, {viewed.health} health. {coloredText(typeById(viewed.type).text)}
+            </Body>
+            <Heading>Moves</Heading>
+            {viewed.moves.map((move) => (
+              <Body key={move.name}>{describeMove(move)}</Body>
+            ))}
+          </>
+        )}
+      </Sheet>
     </>
   );
 }
@@ -138,9 +238,9 @@ function Synthesis() {
       {ENEMY_TYPES.map(({ id, name, text, weakTo, immune }) => (
         <Panel key={id}>
           <Name>{name}</Name>
-          <Body>{text}</Body>
+          <Body>{coloredText(text)}</Body>
           <Note>
-            {STATUSES[weakTo].name} counts double on it. {STATUSES[immune].name} does nothing.
+            {coloredText(`${STATUSES[weakTo].name} counts double on it. ${STATUSES[immune].name} does nothing.`)}
           </Note>
         </Panel>
       ))}
@@ -152,6 +252,10 @@ function Synthesis() {
 
 const styles = StyleSheet.create({
   content: { padding: 20, gap: 14 },
-  creature: { height: 130 },
-  enemy: { height: 190 },
+  icon: { width: 56, height: 44 },
+  tile: { flex: 1 },
+  large: { height: 230 },
+  part: { flexDirection: 'row', alignItems: 'center', gap: 14 },
+  partArt: { width: 90, height: 70 },
+  partText: { flex: 1, gap: 2 },
 });

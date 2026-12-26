@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
-import { bountiesFor } from '../game/bounties.ts';
+import { bountiesFor, TIERS } from '../game/bounties.ts';
 import { circuitById } from '../game/circuits.ts';
 import { addDays, type Day, dayName, dayOf, weekdayName } from '../game/dates.ts';
 import { formatMinutes } from '../game/duration.ts';
@@ -191,16 +191,19 @@ function TaskForm({ save, dispatch, today, onClose }: TaskFormProps) {
 }
 
 function Bounties({ save, dispatch, today }: Pick<Props, 'save' | 'dispatch'> & { today: Day }) {
-  const bounties = bountiesFor(save.log, today);
+  const bounties = bountiesFor(save.log, today, save.claimed);
   return (
     <>
-      <Body>You have {save.parts} parts.</Body>
+      <Body>
+        You have {save.parts} parts. Each bounty has {TIERS} tiers, and every tier pays about two and a
+        half times as much as the one before.
+      </Body>
       {(['daily', 'weekly'] as const).map((period) => (
         <View key={period} style={styles.group}>
           <Heading>{period === 'daily' ? 'Today' : 'This week'}</Heading>
           {bounties
             .filter((bounty) => bounty.period === period)
-            .map(({ id, text, progress, goal, reward }) => {
+            .map(({ id, text, progress, goal, tier, reward }) => {
               const claimed = save.claimed.includes(id);
               const ready = progress === goal && !claimed;
               return (
@@ -208,7 +211,8 @@ function Bounties({ save, dispatch, today }: Pick<Props, 'save' | 'dispatch'> & 
                   <Name>{text}</Name>
                   <Meter value={progress} max={goal} />
                   <Note>
-                    {progress} of {goal}. {claimed ? 'Collected.' : `Pays ${reward} parts.`}
+                    Tier {tier} of {TIERS}, {progress} of {goal}.{' '}
+                    {claimed ? 'All collected.' : `Pays ${reward} parts.`}
                   </Note>
                   {ready && (
                     <Button

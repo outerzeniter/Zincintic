@@ -161,29 +161,28 @@ export function Stepper({ label, value, onStep, canGoDown = true, canGoUp = true
   );
 }
 
-type FieldProps = ComponentProps<typeof TextInput> & { label: string; unit?: string; big?: boolean };
+type FieldProps = ComponentProps<typeof TextInput> & { label: string };
 
 /** A text field. Its outline lights up while it is being edited. */
-export function Field({ label, unit, big = false, ...input }: FieldProps) {
+export function Field({ label, ...input }: FieldProps) {
   const [editing, setEditing] = useState(false);
   return (
     <Frame
-      color={editing || big ? colors.accent : colors.line}
+      color={editing ? colors.accent : colors.line}
       fill={editing ? colors.accentFill : colors.panel}
-      glitching={editing || big}
+      glitching={editing}
       style={styles.field}
     >
       <TextInput
         accessibilityLabel={label}
-        placeholder={big ? undefined : label}
+        placeholder={label}
         placeholderTextColor={colors.muted}
         selectionColor={colors.accent}
         {...input}
         onFocus={() => setEditing(true)}
         onBlur={() => setEditing(false)}
-        style={[styles.input, big && styles.bigInput]}
+        style={styles.input}
       />
-      {unit && <Text style={styles.unit}>{unit}</Text>}
     </Frame>
   );
 }
@@ -260,16 +259,6 @@ const styles = StyleSheet.create({
     outlineStyle: 'solid',
     outlineWidth: 0,
   },
-  bigInput: {
-    flex: 0,
-    width: 96,
-    minHeight: 56,
-    color: colors.accent,
-    fontFamily: fonts.heading,
-    fontSize: 40,
-    textAlign: 'center',
-  },
-  unit: { color: colors.text, fontFamily: fonts.body, fontSize: 18 },
   meter: { height: 8, backgroundColor: '#0d2412', borderWidth: 1, borderColor: colors.line },
   meterFill: { height: '100%', backgroundColor: colors.heading },
 });

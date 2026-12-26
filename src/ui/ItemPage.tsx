@@ -3,12 +3,15 @@ import { StyleSheet, View } from 'react-native';
 import { describePerk, keywords } from '../game/effects.ts';
 import {
   effectsOf, EVOLVED_ITEMS, type ItemId, ITEMS, itemStats, levelOf, maxLevel, MERGE_COST, MERGE_LEVEL,
-  NOT_UPGRADED, upgradeChanges, upgradeCost, type UpgradeKind, type Upgrades,
+  NOT_UPGRADED, upgradeChanges, type UpgradeKind, type Upgrades,
 } from '../game/items.ts';
+import { listMaterials, upgradeCost } from '../game/materials.ts';
 import { type Action, canMerge, canUpgrade, type Save } from '../game/save.ts';
+import { coloredText } from './coloredText';
 import { Body, Button, Heading, Name, Note, Panel, Title } from './components';
 import { GameCard } from './GameCard';
 import { ItemArt } from './ItemArt';
+import { MaterialGrid } from './MaterialGrid';
 
 const UPGRADES: { kind: UpgradeKind; name: string; text: string }[] = [
   { kind: 'enhance', name: 'Enhance', text: 'Makes everything it does stronger.' },
@@ -46,7 +49,7 @@ export function ItemPage({ id, save, dispatch, onMerge }: Props) {
       {stats.perks.map((perk) => (
         <Panel key={perk.name} highlight>
           <Name>{perk.name}</Name>
-          <Body>{describePerk(perk)}</Body>
+          <Body>{coloredText(describePerk(perk))}</Body>
         </Panel>
       ))}
       {stats.health > 0 && <Body>You also have {stats.health} more health while you wear it.</Body>}
@@ -64,8 +67,8 @@ export function ItemPage({ id, save, dispatch, onMerge }: Props) {
           <Panel>
             {words.map(({ name, help }) => (
               <View key={name}>
-                <Name>{name}</Name>
-                <Note>{help}</Note>
+                <Name>{coloredText(name)}</Name>
+                <Note>{coloredText(help)}</Note>
               </View>
             ))}
           </Panel>
@@ -83,10 +86,10 @@ export function ItemPage({ id, save, dispatch, onMerge }: Props) {
 type UpgradeProps = Required<Omit<Props, 'onMerge'>> & { upgrades: Upgrades };
 
 function Upgrade({ id, upgrades, save, dispatch }: UpgradeProps) {
-  const cost = upgradeCost(upgrades);
   const options = UPGRADES.map((option) => ({
     ...option,
     changes: upgradeChanges(id, upgrades, option.kind),
+    cost: upgradeCost(id, upgrades, option.kind),
   })).filter(({ changes }) => changes.length > 0);
 
   return (
@@ -95,21 +98,27 @@ function Upgrade({ id, upgrades, save, dispatch }: UpgradeProps) {
       <Body>
         {options.length === 0
           ? 'Fully upgraded.'
-          : `Pick one for ${cost} parts. You have ${save.parts}. Each upgrade costs 10 more than the last.`}
+          : `Pick one. You have ${save.parts} parts. Each upgrade costs more than the last.`}
       </Body>
-      {options.map(({ kind, name, text, changes }) => (
+      {options.map(({ kind, name, text, changes, cost }) => (
         <Panel key={kind}>
           <Name>{name}</Name>
           <Note>{text}</Note>
           {changes.map((change) => (
             <Body key={change.name}>
-              {change.name}: {change.before && `${change.before} → `}
-              {change.after}
+              {change.name}: {change.before && coloredText(`${change.before} → `)}
+              {coloredText(change.after)}
             </Body>
           ))}
+          <MaterialGrid
+            entries={listMaterials(cost.materials).map(({ material, count }) => {
+              const owned = save.materials[material.id] ?? 0;
+              return { material, text: `${owned} of ${count}`, dim: owned < count };
+            })}
+          />
           <Button
             small
-            label={`${name} for ${cost} parts`}
+            label={`${name} for ${cost.parts} parts`}
             disabled={!canUpgrade(save, id, kind)}
             onPress={() => dispatch({ type: 'upgrade', item: id, kind })}
           />
@@ -129,7 +138,7 @@ function Evolution({ into, save, dispatch, onMerge }: EvolutionProps) {
       <Panel highlight={canMerge(save, into)}>
         <ItemArt id={into} maxFontSize={12} style={styles.evolution} />
         <Name>{name}</Name>
-        <Body>{describePerk(perk)}</Body>
+        <Body>{coloredText(describePerk(perk))}</Body>
         <Note>
           Merge both items at level {MERGE_LEVEL} or higher, for {MERGE_COST} parts. They are used up.
         </Note>

@@ -2,6 +2,7 @@ import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-na
 
 import { isAttack } from '../game/fight.ts';
 import { type Card, describeCard } from '../game/items.ts';
+import { coloredText } from './coloredText';
 import { Frame } from './Frame';
 import { ItemArt } from './ItemArt';
 import { colors, fonts } from './theme';
@@ -54,7 +55,7 @@ export function GameCard({ card, count, disabled = false, onPress }: Props) {
         <View style={styles.picture}>
           {card.item && <ItemArt id={card.item} maxFontSize={11} style={styles.art} />}
         </View>
-        <Text style={styles.text}>{describeCard(card)}</Text>
+        <Text style={styles.text}>{coloredText(describeCard(card))}</Text>
         <View style={styles.bottom}>
           <Text style={styles.kind}>{isAttack(card) ? 'Attack' : 'Support'}</Text>
           {count > 1 && <Text style={styles.count}>× {count}</Text>}

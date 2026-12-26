@@ -4,6 +4,7 @@ import { gearById } from '../game/enemyGear.ts';
 import type { Opponent } from '../game/fight.ts';
 import { STATUSES } from '../game/statuses.ts';
 import { typeById } from '../game/types.ts';
+import { coloredText } from './coloredText';
 import { Body, Button, Heading, Name, Note, Panel, Title } from './components';
 import { Reactions } from './Reactions';
 import { Sheet } from './Sheet';
@@ -23,14 +24,16 @@ export function EnemyInfo({ opponents }: { opponents: Opponent[] }) {
             <Panel key={index}>
               <Name>{enemy.name}</Name>
               <Body>
-                {type.name}. {type.text}
+                {coloredText(`${type.name}. ${type.text}`)}
               </Body>
               <Body>
-                {STATUSES[type.weakTo].name} counts double on it. {STATUSES[type.immune].name} does nothing.
+                {coloredText(
+                  `${STATUSES[type.weakTo].name} counts double on it. ${STATUSES[type.immune].name} does nothing.`,
+                )}
               </Body>
               {gear && (
                 <Body>
-                  Carries a {gear.name.toLowerCase()}. {gear.text}
+                  {coloredText(`Carries a ${gear.name.toLowerCase()}. ${gear.text}`)}
                 </Body>
               )}
             </Panel>

@@ -2,22 +2,26 @@ import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 
 import { CREATURE_ART } from '../src/art/creatures.ts';
+import { EFFECT_ART } from '../src/art/effects.ts';
 import { ENEMY_ART } from '../src/art/enemies.ts';
-import { bountiesFor } from '../src/game/bounties.ts';
+import { CLASS_ART, ITEM_ART } from '../src/art/items.ts';
+import { MATERIAL_ART } from '../src/art/materials.ts';
+import { bountiesFor, TIERS } from '../src/game/bounties.ts';
 import { breakMinutes } from '../src/game/breaks.ts';
 import { CIRCUITS, circuitById, enemiesFor, openableRooms, visibleRooms } from '../src/game/circuits.ts';
 import { classFor } from '../src/game/classes.ts';
 import { CREATURES } from '../src/game/creatures.ts';
 import { DAILY_CHANGES, dailyChange } from '../src/game/daily.ts';
 import { addDays, dayName, dayOf, daysBetween, weekOf } from '../src/game/dates.ts';
-import { formatMinutes, parseMinutes } from '../src/game/duration.ts';
+import { formatMinutes, MAX_MINUTES, MIN_MINUTES, MINUTE_STEP, snapMinutes } from '../src/game/duration.ts';
 import { ENEMIES } from '../src/game/enemies.ts';
 import {
   describeCard, equipment, EVOLVED_ITEMS, ITEMS, itemStats, levelOf, maxLevel, NOT_UPGRADED, STARTING_ITEMS, STARTING_LOADOUT,
   stackCards, upgraded,
 } from '../src/game/items.ts';
 import { suggestOrder, type Task, whyNow } from '../src/game/navigator.ts';
-import { rollReward } from '../src/game/rewards.ts';
+import { canAfford, MATERIALS, upgradeCost } from '../src/game/materials.ts';
+import { expectedReward, rollReward, sessionWorth } from '../src/game/rewards.ts';
 import { type Action, isUnlocked, loadSave, NEW_SAVE, type Save, update } from '../src/game/save.ts';
 import { dueForReview, type LogEntry, subjectMinutes, weekMinutes } from '../src/game/studyLog.ts';
 import { jaggedOutline } from '../src/ui/jagged.ts';
@@ -32,7 +36,7 @@ const study = (minutes: number, now = NOW, pulses = 1): Action[] => [
   { type: 'startSession', now, minutes, pulses },
   { type: 'checkTimer', now: now + minutes * MINUTE },
 ];
-const REWARD = { parts: 10, items: [], creature: null };
+const REWARD = { parts: 10, materials: { wire: 1 }, items: [], creature: null };
 const win: Action = { type: 'winFight', reward: REWARD };
 const leave: Action = { type: 'leaveRoom' };
 
@@ -84,10 +88,11 @@ describe('studying', () => {
     assert.equal(breakMinutes('own', 7, 50), null);
   });
 
-  test('any whole number of minutes from 1 to 720 can be typed', () => {
-    assert.equal(parseMinutes('37'), 37);
-    assert.equal(parseMinutes('720'), 720);
-    for (const bad of ['', '0', '721', '2.5', '-5', 'ten']) assert.equal(parseMinutes(bad), null);
+  test('study time goes from 5 minutes to 5 hours in steps of 5', () => {
+    assert.deepEqual([MIN_MINUTES, MAX_MINUTES, MINUTE_STEP], [5, 300, 5]);
+    assert.deepEqual([-20, 1, 7, 8, 37, 299, 900].map(snapMinutes), [5, 5, 5, 10, 35, 300, 300]);
+    const quick = update(NEW_SAVE, { type: 'startSession', now: NOW, minutes: 1, pulses: 1 });
+    assert.equal(quick.session!.endsAt, NOW + 5 * MINUTE, 'a shorter session cannot be started');
     assert.equal(formatMinutes(90), '1 h 30 min');
     assert.equal(formatMinutes(120), '2 h');
   });
@@ -101,7 +106,7 @@ describe('rooms and gear', () => {
     const won = update(open, win);
     assert.equal(won.parts, 10);
     assert.equal(update(won, win), won);
-    assert.deepEqual(won.log[0].beaten, ['Sentry', 'Spark Bug']);
+    assert.deepEqual(won.log[0].beaten, ['Sentry Node', 'Voltage Spike']);
     const next = update(won, leave);
     assert.equal(next.room, 1);
     assert.deepEqual(next.door, { state: 'locked' });
@@ -122,7 +127,7 @@ describe('rooms and gear', () => {
     const hard = run(NEW_SAVE, ...study(90));
     const easiest = run(hard, ...Array<Action>(5).fill({ type: 'makeEasier' }));
     assert.ok(hard.door.state === 'open' && easiest.door.state === 'open');
-    assert.deepEqual(easiest.door, { ...hard.door, class: 'spark' });
+    assert.deepEqual(easiest.door, { ...hard.door, class: 'spark', eased: 3 });
   });
 
   test('found gear fills an empty slot but never replaces what is worn', () => {
@@ -137,16 +142,18 @@ describe('rooms and gear', () => {
   });
 
   test('each upgrade either strengthens an item or adds something to it', () => {
-    const rich: Save = { ...NEW_SAVE, parts: 30 };
+    const rich: Save = { ...NEW_SAVE, parts: 30, materials: { wire: 1, capacitor: 2 } };
     const deckOf = (save: Save) => equipment(save.items, save.loadout).deck.map(describeCard);
     const stronger = update(rich, { type: 'upgrade', item: 'arc-blade', kind: 'enhance' });
     assert.equal(stronger.parts, 20);
+    assert.equal(stronger.materials.wire, 0);
     assert.ok(deckOf(stronger).includes('7 damage') && !deckOf(rich).includes('7 damage'));
     const wider = update(stronger, { type: 'upgrade', item: 'arc-blade', kind: 'add' });
     assert.equal(wider.parts, 0, 'the second upgrade costs more');
     assert.equal(deckOf(wider).length, deckOf(rich).length + 1);
-    const poor: Save = { ...NEW_SAVE, parts: 9 };
-    assert.equal(update(poor, { type: 'upgrade', item: 'arc-blade', kind: 'add' }), poor);
+    for (const poor of [{ ...rich, parts: 9 }, { ...rich, materials: { wire: 5 } }]) {
+      assert.equal(update(poor, { type: 'upgrade', item: 'arc-blade', kind: 'add' }), poor);
+    }
   });
 
   test('two upgraded items merge into an evolved one that replaces them', () => {
@@ -166,7 +173,7 @@ describe('rooms and gear', () => {
     assert.equal(update(early, merge), early);
     const [starter] = CIRCUITS;
     const every = { items: {}, merged: starter.loot.filter((id) => id !== 'volt-bow'), creatures: [] };
-    assert.deepEqual(rollReward(starter, 5, { class: 'overload', seed: 0 }, DAILY_CHANGES[0], every, seeded(1)).items, ['volt-bow']);
+    assert.deepEqual(rollReward({ circuit: starter, room: 5, minutes: 90 }, DAILY_CHANGES[0], every, seeded(1)).items, ['volt-bow']);
   });
 
   test('merging always leaves a weapon to fight with', () => {
@@ -198,10 +205,12 @@ describe('rooms and gear', () => {
   test('a save from an older version of this format keeps its progress', () => {
     const { claimed: _missing, ...older } = { ...NEW_SAVE, parts: 42 };
     assert.deepEqual(loadSave(JSON.stringify(older)), { ...NEW_SAVE, parts: 42 });
-    const plainLevels = { ...NEW_SAVE, items: { 'arc-blade': 3, 'volt-bow': 2, 'scout-drone': 1 }, door: { state: 'open', class: 'surge' } };
+    const plainLevels = { ...NEW_SAVE, items: { 'arc-blade': 3, 'volt-bow': 2, 'scout-drone': 1 }, door: { state: 'open', class: 'surge' }, beaten: ['vine-crawler', 'dead-pixel'], pulse: { minutes: 37, total: 3, done: 1 } };
     const read = loadSave(JSON.stringify(plainLevels));
     assert.deepEqual(Object.values(read.items).map(levelOf), [3, 2, 1]);
-    assert.deepEqual(read.door, { state: 'open', class: 'surge', seed: 0 });
+    assert.deepEqual(read.door, { state: 'open', class: 'surge', seed: 0, minutes: 50, eased: 0 });
+    assert.deepEqual(read.beaten, ['wire-stripper', 'dead-pixel']);
+    assert.equal(read.pulse?.minutes, 35);
   });
 });
 
@@ -263,9 +272,59 @@ describe('circuits', () => {
     }
   });
 
-  test('every enemy and creature has a picture', () => {
-    for (const id of Object.keys(ENEMIES)) assert.ok(ENEMY_ART[id], id);
+  test('everything has a picture, and every enemy moves', () => {
+    const size = (frame: string) => {
+      const lines = frame.replace(/^\n|\n\s*$/g, '').split('\n');
+      return lines.length;
+    };
+    for (const id of Object.keys(ENEMIES)) {
+      const { frames } = ENEMY_ART[id];
+      assert.ok(new Set(frames).size >= 3, id);
+      assert.equal(new Set(frames.map(size)).size, 1, `${id} jumps between frames`);
+    }
+    assert.deepEqual(Object.keys(ENEMY_ART).sort(), Object.keys(ENEMIES).sort());
+    for (const { id, itemClass } of Object.values(ITEMS)) assert.ok(ITEM_ART[id] ?? CLASS_ART[itemClass], id);
+    for (const { id } of MATERIALS) assert.ok(MATERIAL_ART[id], id);
+    for (const { frames } of Object.values(EFFECT_ART)) assert.equal(frames.length, 4);
     for (const { id } of CREATURES) assert.ok(CREATURE_ART[id], id);
+  });
+
+  test('one long session is always worth more than short ones that add up to it', () => {
+    const [starter] = CIRCUITS;
+    const parts = (minutes: number) => expectedReward({ circuit: starter, room: 0, minutes }, DAILY_CHANGES[1]).parts;
+    for (let minutes = 10; minutes <= MAX_MINUTES; minutes += 5) {
+      for (let first = 5; first < minutes; first += 5) {
+        assert.ok(parts(first) + parts(minutes - first) <= parts(minutes), `${first} + ${minutes - first}`);
+      }
+    }
+    assert.deepEqual([5, 25, 60, 120, 300].map(parts), [1, 10, 30, 90, 930]);
+    assert.ok(sessionWorth(120) - sessionWorth(60) > 1.99 * sessionWorth(60), 'each hour is worth twice the one before');
+  });
+
+  test('what the study screen promises is what the room holds', () => {
+    const coolant = circuitById('coolant');
+    const opened = { circuit: coolant, room: 1, minutes: 120 };
+    const { parts, materials } = expectedReward(opened, DAILY_CHANGES[0]);
+    const found = { items: {}, merged: [], creatures: [] };
+    const random = seeded(1);
+    const rolls = Array.from({ length: 2000 }, () => rollReward(opened, DAILY_CHANGES[0], found, random));
+    assert.ok(rolls.every((reward) => reward.parts === parts));
+    for (const { material, amount } of materials) {
+      const counts = rolls.map((reward) => reward.materials[material.id] ?? 0);
+      assert.ok(counts.every((count) => count === Math.floor(amount) || count === Math.floor(amount) + 1), material.id);
+      const mean = counts.reduce((a, b) => a + b) / counts.length;
+      assert.ok(Math.abs(mean - amount) < 0.1, `${material.id}: ${mean} for ${amount}`);
+    }
+    assert.ok(materials.some(({ material }) => material.id === 'coolant') && !materials.some(({ material }) => material.id === 'solder'));
+  });
+
+  test('later upgrades need a material from the Circuit an item was found in', () => {
+    const first = upgradeCost('ice-drone', NOT_UPGRADED, 'enhance');
+    assert.deepEqual(first, { parts: 10, materials: { wire: 1 } });
+    const third = upgradeCost('ice-drone', { enhanced: 1, added: 1 }, 'enhance');
+    assert.deepEqual(third, { parts: 30, materials: { wire: 3, coolant: 1 } });
+    assert.ok(!canAfford({ parts: 99, materials: { wire: 9 } }, third));
+    assert.deepEqual(upgradeCost('ice-drone', { enhanced: 1, added: 1 }, 'add').materials, { capacitor: 3, 'thermal-paste': 1 });
   });
 
   test('rewards only hold new things, and bosses always drop an item', () => {
@@ -273,13 +332,13 @@ describe('circuits', () => {
     const [plain] = DAILY_CHANGES.filter((change) => change.name === 'Rust');
     for (let seed = 1; seed <= 200; seed++) {
       const found = { items: STARTING_ITEMS, merged: [], creatures: ['chip-crab'] };
-      const reward = rollReward(starter, 5, { class: 'overload', seed: 0 }, plain, found, seeded(seed));
+      const reward = rollReward({ circuit: starter, room: 5, minutes: 90 }, plain, found, seeded(seed));
       assert.equal(new Set(reward.items).size, 2);
       assert.ok(reward.items.every((id) => !(id in STARTING_ITEMS)));
       assert.notEqual(reward.creature, 'chip-crab');
     }
     const all = { items: Object.fromEntries(starter.loot.map((id) => [id, NOT_UPGRADED])), merged: [], creatures: [] };
-    assert.deepEqual(rollReward(starter, 5, { class: 'overload', seed: 0 }, plain, all, seeded(1)).items, []);
+    assert.deepEqual(rollReward({ circuit: starter, room: 5, minutes: 90 }, plain, all, seeded(1)).items, []);
   });
 });
 
@@ -337,22 +396,36 @@ describe('mission board', () => {
     assert.equal(run(save, { type: 'addSubject', name: '  ' }), save);
   });
 
-  test('a finished bounty pays once', () => {
+  test('each bounty tier pays once, and the next one pays more', () => {
     const log = Array.from({ length: 7 }, (_, i) => ({ ...entry(i, 60, `s${i}`), beaten: ['x'] }));
-    const done = bountiesFor(log, TODAY).find((b) => b.progress === b.goal)!;
+    const done = bountiesFor(log, TODAY, []).find((b) => b.progress === b.goal)!;
     const claim: Action = { type: 'claimBounty', id: done.id, now: NOW };
     const paid = run({ ...NEW_SAVE, log }, claim);
     assert.equal(paid.parts, done.reward);
     assert.equal(run(paid, claim), paid);
-    const unfinished = bountiesFor([], TODAY)[0];
+    const next = bountiesFor(log, TODAY, paid.claimed).find((b) => b.id.startsWith(done.id.slice(0, -1)))!;
+    assert.equal(next.tier, 2);
+    assert.ok(next.reward > 2 * done.reward && next.goal > done.goal);
+    const unfinished = bountiesFor([], TODAY, [])[0];
     assert.equal(run(NEW_SAVE, { type: 'claimBounty', id: unfinished.id, now: NOW }), NEW_SAVE);
+  });
+
+  test('a five minute session finishes no bounty', () => {
+    const quick = { ...entry(0, 5, 'Math'), beaten: ['x'] };
+    for (let i = 0; i < 60; i++) {
+      const day = addDays(TODAY, i);
+      const log = [{ ...quick, endedAt: NOW + i * 24 * 60 * MINUTE }];
+      assert.ok(bountiesFor(log, day, []).every(({ progress, goal }) => progress < goal), day);
+    }
   });
 
   test('there are always two different daily and two different weekly bounties', () => {
     for (let i = 0; i < 60; i++) {
-      const bounties = bountiesFor([], addDays(TODAY, i));
+      const bounties = bountiesFor([], addDays(TODAY, i), []);
       assert.equal(new Set(bounties.map(({ id }) => id)).size, 4);
       assert.equal(bounties.filter(({ period }) => period === 'weekly').length, 2);
+      const claimed = bounties.flatMap(({ id }) => [1, 2, 3, 4].map((tier) => id.slice(0, -1) + tier));
+      assert.ok(bountiesFor([], addDays(TODAY, i), claimed).every(({ id, tier }) => tier === TIERS && claimed.includes(id)));
     }
   });
 

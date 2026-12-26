@@ -2,10 +2,12 @@ import { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
 import { EVOLVED_ITEMS, type ItemId, ITEMS, type Slot, SLOTS } from '../game/items.ts';
+import { MATERIALS } from '../game/materials.ts';
 import { type Action, canMerge, canUpgradeAny, type Save } from '../game/save.ts';
 import { Body, Button, ChoiceRow, Note, Panel, Title } from '../ui/components';
 import { ItemPage } from '../ui/ItemPage';
 import { ItemSummary } from '../ui/ItemSummary';
+import { MaterialGrid } from '../ui/MaterialGrid';
 import { Sheet } from '../ui/Sheet';
 
 type Props = { save: Save; dispatch: (action: Action) => void };
@@ -22,6 +24,12 @@ export function GearScreen({ save, dispatch }: Props) {
     <ScrollView contentContainerStyle={styles.content}>
       <Title>Gear</Title>
       <Body>You have {save.parts} parts. Each slot holds one item, and its cards join your deck.</Body>
+      <MaterialGrid
+        entries={MATERIALS.filter(({ id, circuit }) => !circuit || save.materials[id]).map((material) => {
+          const count = save.materials[material.id] ?? 0;
+          return { material, text: `× ${count}`, dim: count === 0 };
+        })}
+      />
       <ChoiceRow label="Slot" options={SLOTS} selected={slot} onSelect={setSlot} />
       {owned.length === 0 && <Body>You haven't found anything for this slot yet.</Body>}
       {owned.map((id) => {

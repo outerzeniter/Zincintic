@@ -1,5 +1,6 @@
 import { STATUSES } from '../game/statuses.ts';
 import { REACTIONS } from '../game/synthesis.ts';
+import { coloredText } from './coloredText';
 import { Body, Name, Note, Panel } from './components';
 
 /** The list of what happens when two statuses are on the same body. */
@@ -10,8 +11,8 @@ export function Reactions() {
       {REACTIONS.map(({ name, of, text }) => (
         <Panel key={name}>
           <Name>{name}</Name>
-          <Note>{of.map((id) => STATUSES[id].name).join(' + ')}</Note>
-          <Body>{text}</Body>
+          <Note>{coloredText(of.map((id) => STATUSES[id].name).join(' + '))}</Note>
+          <Body>{coloredText(text)}</Body>
         </Panel>
       ))}
     </>

@@ -6,7 +6,8 @@ export type DailyChange = {
   text: string;
   parts?: number;
   enemyHealth?: number;
-  dropBonus?: number;
+  /** What the chance of finding items is multiplied by. */
+  drops?: number;
   creatureAlways?: boolean;
   extraHealth?: number;
 };
@@ -14,7 +15,7 @@ export type DailyChange = {
 export const DAILY_CHANGES: DailyChange[] = [
   { name: 'Rich veins', text: 'Rooms hold 50% more parts today.', parts: 1.5 },
   { name: 'Rust', text: 'Enemies have 10% less health today.', enemyHealth: 0.9 },
-  { name: 'Fresh supplies', text: 'Items are easier to find today.', dropBonus: 0.3 },
+  { name: 'Fresh supplies', text: 'Items are 50% easier to find today.', drops: 1.5 },
   { name: 'Wildlife', text: 'Every room has a creature to scan today.', creatureAlways: true },
   { name: 'Steady current', text: 'You have 5 extra health today.', extraHealth: 5 },
 ];

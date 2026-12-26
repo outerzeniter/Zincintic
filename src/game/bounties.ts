@@ -1,54 +1,99 @@
 import { type Day, dayOf, seedFrom, weekOf } from './dates.ts';
+import { formatMinutes } from './duration.ts';
 import { inWeek, type LogEntry, onDay, totalMinutes } from './studyLog.ts';
 
 export type Bounty = {
-  /** Includes the day or week, so it can only be claimed once. */
+  /** Includes the day or week and the tier, so each can only be claimed once. */
   id: string;
   text: string;
   progress: number;
   goal: number;
+  /** Counting from 1. Beating a tier opens the next one. */
+  tier: number;
   /** Parts paid out. */
   reward: number;
   period: 'daily' | 'weekly';
 };
 
-type Kind = { key: string; text: string; goal: number; reward: number; count: (log: LogEntry[]) => number };
+type Kind = {
+  key: string;
+  text: (goal: string) => string;
+  /** What each tier asks for. */
+  goals: number[];
+  /** The goals are minutes. */
+  timed?: boolean;
+  count: (log: LogEntry[]) => number;
+};
 
-const distinct = (values: (string | null)[]) => new Set(values.filter(Boolean)).size;
-const longest = (log: LogEntry[]) => Math.max(0, ...log.map((e) => e.minutes));
-const wins = (log: LogEntry[]) => log.filter((e) => e.beaten).length;
+/** What each tier pays: about two and a half times the one before. */
+const REWARDS = { daily: [5, 12, 30, 75], weekly: [20, 50, 125, 310] };
+
+export const TIERS = REWARDS.daily.length;
+
+/** Shorter sessions don't count toward goals that count sessions, rooms or days. */
+const COUNTS_FROM = 25;
+const DAY_COUNTS_FROM = 45;
+const SUBJECT_COUNTS_FROM = 120;
+
+const long = (log: LogEntry[]) => log.filter(({ minutes }) => minutes >= COUNTS_FROM);
+const rooms = (log: LogEntry[]) => long(log).filter(({ beaten }) => beaten).length;
+const longest = (log: LogEntry[]) => Math.max(0, ...log.map(({ minutes }) => minutes));
+
+/** How many days, subjects or anything else had at least this many minutes. */
+function countWith(log: LogEntry[], from: number, keyOf: (entry: LogEntry) => string | null): number {
+  const minutes = new Map<string, number>();
+  for (const entry of log) {
+    const key = keyOf(entry);
+    if (key) minutes.set(key, (minutes.get(key) ?? 0) + entry.minutes);
+  }
+  return [...minutes.values()].filter((total) => total >= from).length;
+}
 
 const DAILY: Kind[] = [
-  { key: 'two-sessions', text: 'Finish 2 sessions', goal: 2, reward: 6, count: (log) => log.length },
-  { key: 'forty-minutes', text: 'Study for 40 minutes', goal: 40, reward: 6, count: totalMinutes },
-  { key: 'one-charge', text: 'Study for 25 minutes in one session', goal: 25, reward: 5, count: longest },
-  { key: 'one-win', text: 'Clear a room', goal: 1, reward: 5, count: wins },
-  { key: 'tagged', text: 'Study something with a subject tag', goal: 1, reward: 4, count: (log) => distinct(log.map((e) => e.subject)) },
+  { key: 'sessions', text: (n) => `Finish ${n} of ${COUNTS_FROM} minutes or more`, goals: [1, 2, 4, 8], count: (log) => long(log).length },
+  { key: 'time', text: (time) => `Study for ${time}`, goals: [30, 60, 120, 240], timed: true, count: totalMinutes },
+  { key: 'one-sitting', text: (time) => `Study for ${time} in one session`, goals: [25, 50, 90, 180], timed: true, count: longest },
+  { key: 'rooms', text: (n) => `Clear ${n} with sessions of ${COUNTS_FROM} minutes or more`, goals: [1, 2, 4, 8], count: rooms },
+  { key: 'tagged', text: (time) => `Study for ${time} with a subject tag`, goals: [25, 50, 100, 200], timed: true, count: (log) => totalMinutes(log.filter(({ subject }) => subject)) },
 ];
 
 const WEEKLY: Kind[] = [
-  { key: 'four-days', text: 'Study on 4 different days', goal: 4, reward: 25, count: (log) => distinct(log.map((e) => dayOf(e.endedAt))) },
-  { key: 'five-hours', text: 'Study for 300 minutes', goal: 300, reward: 25, count: totalMinutes },
-  { key: 'three-subjects', text: 'Study 3 different subjects', goal: 3, reward: 20, count: (log) => distinct(log.map((e) => e.subject)) },
-  { key: 'six-rooms', text: 'Clear 6 rooms', goal: 6, reward: 20, count: wins },
+  { key: 'days', text: (n) => `Study ${DAY_COUNTS_FROM} minutes on ${n}`, goals: [3, 4, 5, 7], count: (log) => countWith(log, DAY_COUNTS_FROM, (e) => dayOf(e.endedAt)) },
+  { key: 'week-time', text: (time) => `Study for ${time}`, goals: [300, 600, 900, 1500], timed: true, count: totalMinutes },
+  { key: 'subjects', text: (n) => `Reach 2 hours in ${n}`, goals: [1, 2, 3, 5], count: (log) => countWith(log, SUBJECT_COUNTS_FROM, (e) => e.subject) },
+  { key: 'week-rooms', text: (n) => `Clear ${n} with sessions of ${COUNTS_FROM} minutes or more`, goals: [6, 12, 20, 32], count: rooms },
 ];
 
-/** Two daily and two weekly goals, the same all day or all week. */
-export function bountiesFor(log: LogEntry[], today: Day): Bounty[] {
+const UNITS: Record<string, [one: string, many: string]> = {
+  sessions: ['session', 'sessions'],
+  rooms: ['room', 'rooms'],
+  days: ['day', 'different days'],
+  subjects: ['subject', 'subjects'],
+  'week-rooms': ['room', 'rooms'],
+};
+
+/** Two daily and two weekly goals, the same all day or all week, each at the first tier not claimed yet. */
+export function bountiesFor(log: LogEntry[], today: Day, claimed: string[]): Bounty[] {
   const week = weekOf(today);
   return [
-    ...pickTwo(DAILY, today).map((kind) => toBounty(kind, today, 'daily', onDay(log, today))),
-    ...pickTwo(WEEKLY, week).map((kind) => toBounty(kind, week, 'weekly', inWeek(log, today))),
+    ...pickTwo(DAILY, today).map((kind) => toBounty(kind, today, 'daily', onDay(log, today), claimed)),
+    ...pickTwo(WEEKLY, week).map((kind) => toBounty(kind, week, 'weekly', inWeek(log, today), claimed)),
   ];
 }
 
-function toBounty(kind: Kind, start: Day, period: Bounty['period'], log: LogEntry[]): Bounty {
-  const { key, text, goal, reward, count } = kind;
+function toBounty(kind: Kind, start: Day, period: Bounty['period'], log: LogEntry[], claimed: string[]): Bounty {
+  const { key, text, goals, timed, count } = kind;
+  const idOf = (index: number) => `${period} ${start} ${key} ${index + 1}`;
+  const open = goals.findIndex((_, index) => !claimed.includes(idOf(index)));
+  // Once every tier is claimed, the last one stays on the board.
+  const index = open < 0 ? goals.length - 1 : open;
+  const goal = goals[index];
   return {
-    id: `${period} ${start} ${key}`,
-    text,
+    id: idOf(index),
+    text: text(timed ? formatMinutes(goal) : `${goal} ${UNITS[key][goal === 1 ? 0 : 1]}`),
     goal,
-    reward,
+    tier: index + 1,
+    reward: REWARDS[period][index],
     period,
     progress: Math.min(goal, count(log)),
   };
