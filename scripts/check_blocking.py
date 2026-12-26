@@ -80,8 +80,15 @@ def wait_for(text, seconds=30):
 
 
 def tap(text, seconds=30):
-    x, y = wait_for(text, seconds)
-    shell(f"input tap {x} {y}")
+    """Taps an element once it has stopped moving: a tap on a gliding list only stops the list."""
+    spot = wait_for(text, seconds)
+    for _ in range(10):
+        time.sleep(0.5)
+        latest = wait_for(text, seconds)
+        if latest == spot:
+            break
+        spot = latest
+    shell(f"input tap {spot[0]} {spot[1]}")
 
 
 def scroll_to(text):
