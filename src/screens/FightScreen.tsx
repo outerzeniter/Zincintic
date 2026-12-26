@@ -92,8 +92,8 @@ export function FightScreen({ save, classId, dispatch }: Props) {
   return (
     <View style={styles.screen}>
       <View style={styles.room}>
-        <AsciiArt art={background} color={colors.line} style={styles.background} />
-        <FadeToBlack from={0.75} />
+        <AsciiArt art={background} color={BACKGROUND} style={styles.background} />
+        <FadeToBlack from={0.92} />
         <View style={styles.top}>
           <View>
             <Title>{room}</Title>
@@ -166,8 +166,11 @@ export function FightScreen({ save, classId, dispatch }: Props) {
 
 const otherSide = (side: Side): Side => (side === 'left' ? 'right' : 'left');
 
+/** Bright enough to see the room, dim enough that the enemies stand out. */
+const BACKGROUND = '#1d8f3a';
+
 /** Dims the room art behind an enemy so the two drawings don't run together. */
-const BEHIND_ENEMY = 'rgba(5, 10, 6, 0.85)';
+const BEHIND_ENEMY = 'rgba(5, 10, 6, 0.6)';
 
 type EnemyProps = {
   opponent: Opponent;
