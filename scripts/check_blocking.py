@@ -60,13 +60,18 @@ def elements():
     return list(ET.fromstring(xml[xml.index("<?xml"):]).iter("node"))
 
 
-def find(text):
-    """The centre of the first element on screen whose label contains the text, or None."""
+def bounds(text):
+    """The visible left, top, right and bottom of the first element with the text, or None."""
     for node in elements():
         if text in node.get("text", "") or text in node.get("content-desc", ""):
-            left, top, right, bottom = map(int, re.findall(r"\d+", node.get("bounds")))
-            return (left + right) // 2, (top + bottom) // 2
+            return tuple(map(int, re.findall(r"-?\d+", node.get("bounds"))))
     return None
+
+
+def find(text):
+    """The centre of the first element on screen whose label contains the text, or None."""
+    box = bounds(text)
+    return box and ((box[0] + box[2]) // 2, (box[1] + box[3]) // 2)
 
 
 def wait_for(text, seconds=30):
@@ -88,13 +93,18 @@ def tap(text, seconds=30):
         if latest == spot:
             break
         spot = latest
+    print(f'Tapping "{text}" at {spot}, bounds {bounds(text)}')
     shell(f"input tap {spot[0]} {spot[1]}")
 
 
 def scroll_to(text):
+    """Scrolls until an element is on screen, and a little further so it isn't cut off at the edge."""
     for _ in range(15):
         if find(text):
-            return
+            shell("input swipe 160 400 160 330 600")
+            time.sleep(1)
+            if find(text):
+                return
         shell("input swipe 160 450 160 250 400")
     fail(f'Could not scroll to "{text}"')
 
