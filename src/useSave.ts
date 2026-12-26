@@ -23,19 +23,24 @@ export function useSave() {
       });
   }, []);
 
-  /** Applies an action and returns the new save. */
-  const dispatch = useCallback((action: Action): Save => {
-    const before = latest.current ?? NEW_SAVE;
-    const after = update(before, action);
-    if (after !== before) {
-      latest.current = after;
-      setSave(after);
-      AsyncStorage.setItem(KEY, JSON.stringify(after)).catch((error) =>
-        console.warn('Could not write the save', error),
-      );
-    }
-    return after;
+  const replace = useCallback((next: Save) => {
+    latest.current = next;
+    setSave(next);
+    AsyncStorage.setItem(KEY, JSON.stringify(next)).catch((error) =>
+      console.warn('Could not write the save', error),
+    );
   }, []);
 
-  return { save, dispatch };
+  /** Applies an action and returns the new save. */
+  const dispatch = useCallback(
+    (action: Action): Save => {
+      const before = latest.current ?? NEW_SAVE;
+      const after = update(before, action);
+      if (after !== before) replace(after);
+      return after;
+    },
+    [replace],
+  );
+
+  return { save, dispatch, replace };
 }

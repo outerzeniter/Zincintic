@@ -12,22 +12,28 @@ type Props = {
   save: Save;
   session: Session;
   onTimeUp: () => void;
+  onPause: () => void;
+  onResume: () => void;
   onStopEarly: () => void;
 };
 
-export function TimerScreen({ save, session, onTimeUp, onStopEarly }: Props) {
+export function TimerScreen({ save, session, onTimeUp, onPause, onResume, onStopEarly }: Props) {
   const task = save.tasks.find(({ id }) => id === save.taskId);
   const studying = [save.subject, task?.title].filter(Boolean).join(', ');
   const [now, setNow] = useState(Date.now);
   const [confirming, setConfirming] = useState(false);
 
+  const { endsAt, pausedAt, pausesLeft } = session;
+
   useEffect(() => {
+    if (pausedAt) return;
+    setNow(Date.now());
     const timer = setInterval(() => {
       setNow(Date.now());
-      if (Date.now() >= session.endsAt) onTimeUp();
+      if (Date.now() >= endsAt) onTimeUp();
     }, 250);
     return () => clearInterval(timer);
-  }, [session, onTimeUp]);
+  }, [endsAt, pausedAt, onTimeUp]);
 
   return (
     <CircuitScreen
@@ -35,12 +41,16 @@ export function TimerScreen({ save, session, onTimeUp, onStopEarly }: Props) {
       cleared={save.progress[save.circuit].cleared}
       current={save.room}
       focused={save.room}
-      charging
+      charging={!pausedAt}
     >
-      <Title>Charging the door</Title>
-      <Text style={styles.time}>{formatClock(session.endsAt - now)}</Text>
+      <Title>{pausedAt ? 'Paused' : 'Charging the door'}</Title>
+      <Text style={styles.time}>{formatClock(endsAt - (pausedAt ?? now))}</Text>
       {studying && <Body>Studying: {studying}</Body>}
-      <Body>Put your phone face down. The door opens when the timer ends.</Body>
+      <Body>
+        {pausedAt
+          ? 'The timer waits for you, and your blocked apps are open until you resume.'
+          : 'Put your phone face down. The door opens when the timer ends.'}
+      </Body>
       <View style={styles.actions}>
         {confirming ? (
           <>
@@ -49,7 +59,18 @@ export function TimerScreen({ save, session, onTimeUp, onStopEarly }: Props) {
             <Button label="Stop studying" kind="secondary" onPress={onStopEarly} />
           </>
         ) : (
-          <Button label="Stop early" kind="secondary" onPress={() => setConfirming(true)} />
+          <>
+            {pausedAt ? (
+              <Button label="Resume" onPress={onResume} />
+            ) : (
+              <Button
+                label={pausesLeft > 0 ? `Pause (${pausesLeft} left)` : 'No pauses left'}
+                disabled={pausesLeft === 0}
+                onPress={onPause}
+              />
+            )}
+            <Button label="Stop early" kind="secondary" onPress={() => setConfirming(true)} />
+          </>
         )}
       </View>
     </CircuitScreen>

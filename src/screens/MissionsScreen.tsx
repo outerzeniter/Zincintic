@@ -3,13 +3,15 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 
 import { bountiesFor, TIERS } from '../game/bounties.ts';
 import { circuitById } from '../game/circuits.ts';
-import { addDays, type Day, dayName, dayOf, weekdayName } from '../game/dates.ts';
+import { addDays, type Day, dayName, dayOf, END_OF_DAY, timeName, weekdayName } from '../game/dates.ts';
 import { formatMinutes } from '../game/duration.ts';
 import { whyNow } from '../game/navigator.ts';
-import { type Action, type Save, TIME_STEP } from '../game/save.ts';
+import { type Action, MOST_TASK_MINUTES, type Save, TIME_STEP } from '../game/save.ts';
 import { dueForReview, subjectMinutes, totalMinutes, weekMinutes } from '../game/studyLog.ts';
-import { Body, Button, ChoiceRow, Field, Heading, Meter, Name, Note, Panel, Stepper, Title } from '../ui/components';
+import { Body, Button, ChoiceRow, Field, Heading, Meter, Name, Note, Panel, Title } from '../ui/components';
+import { DayPicker, DueText, timeFrom, TimePicker, typedTime } from '../ui/DuePicker';
 import { SchoolCalendar } from '../ui/SchoolCalendar';
+import { TimeSlider } from '../ui/TimeSlider';
 import type { CalendarSync } from '../useCalendar';
 
 const PAGES = [
@@ -62,17 +64,14 @@ function Route({ save, dispatch, calendar, onStudy, today }: Props & { today: Da
           </Name>
           <Note>
             Due {dayName(task.due, today)}
+            {task.dueTime && ` at ${timeName(task.dueTime)}`}
             {task.subject && `, ${task.subject}`}
           </Note>
           <Meter value={Math.min(task.studied, task.minutes)} max={task.minutes} />
-          <Note>{whyNow(task, today)}</Note>
-          <Stepper
-            label="Needs about"
-            value={formatMinutes(task.minutes)}
-            canGoDown={task.minutes > TIME_STEP}
-            onStep={(by) =>
-              dispatch({ type: 'setTaskMinutes', id: task.id, minutes: task.minutes + by * TIME_STEP })
-            }
+          <Note>{whyNow(task, Date.now())}</Note>
+          <TaskTime
+            minutes={task.minutes}
+            onChange={(minutes) => dispatch({ type: 'setTaskMinutes', id: task.id, minutes })}
           />
           <View style={styles.actions}>
             <Button
@@ -145,18 +144,34 @@ function Route({ save, dispatch, calendar, onStudy, today }: Props & { today: Da
   );
 }
 
+function TaskTime({ minutes, onChange }: { minutes: number; onChange: (minutes: number) => void }) {
+  return (
+    <TimeSlider
+      small
+      label="Needs about"
+      minutes={minutes}
+      min={TIME_STEP}
+      max={MOST_TASK_MINUTES}
+      step={TIME_STEP}
+      onChange={onChange}
+    />
+  );
+}
+
 type TaskFormProps = Pick<Props, 'save' | 'dispatch'> & { today: Day; onClose: () => void };
 
 function TaskForm({ save, dispatch, today, onClose }: TaskFormProps) {
   const [title, setTitle] = useState('');
   const [subject, setSubject] = useState('');
-  const [daysLeft, setDaysLeft] = useState(3);
+  const [due, setDue] = useState(addDays(today, 3));
+  const [time, setTime] = useState(typedTime(END_OF_DAY));
   const [minutes, setMinutes] = useState(60);
-  const due = addDays(today, daysLeft);
+  const dueTime = timeFrom(time);
 
   const add = () => {
+    if (!dueTime) return;
     const now = Date.now();
-    const task = { id: String(now), title: title.trim(), subject: subject || null, due, minutes };
+    const task = { id: String(now), title: title.trim(), subject: subject || null, due, dueTime, minutes };
     dispatch({ type: 'addTask', now, task });
     onClose();
   };
@@ -172,19 +187,11 @@ function TaskForm({ save, dispatch, today, onClose }: TaskFormProps) {
           onSelect={setSubject}
         />
       )}
-      <Stepper
-        label="Due"
-        value={dayName(due, today)}
-        canGoDown={daysLeft > 0}
-        onStep={(by) => setDaysLeft(daysLeft + by)}
-      />
-      <Stepper
-        label="Needs about"
-        value={formatMinutes(minutes)}
-        canGoDown={minutes > TIME_STEP}
-        onStep={(by) => setMinutes(minutes + by * TIME_STEP)}
-      />
-      <Button label="Add to route" disabled={!title.trim()} onPress={add} />
+      <DueText due={due} dueTime={dueTime} today={today} />
+      <DayPicker today={today} selected={due} onSelect={setDue} busy={save.tasks.map((task) => task.due)} />
+      <TimePicker value={time} onChange={setTime} />
+      <TaskTime minutes={minutes} onChange={setMinutes} />
+      <Button label="Add to route" disabled={!title.trim() || !dueTime} onPress={add} />
       <Button kind="secondary" label="Cancel" onPress={onClose} />
     </Panel>
   );
@@ -195,8 +202,8 @@ function Bounties({ save, dispatch, today }: Pick<Props, 'save' | 'dispatch'> & 
   return (
     <>
       <Body>
-        You have {save.parts} parts. Each bounty has {TIERS} tiers, and every tier pays about two and a
-        half times as much as the one before.
+        You have {save.parts} parts. A bounty pays at least what its sessions earned all over
+        again, and each of its {TIERS} tiers adds a bigger bonus.
       </Body>
       {(['daily', 'weekly'] as const).map((period) => (
         <View key={period} style={styles.group}>

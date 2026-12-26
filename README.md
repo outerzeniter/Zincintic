@@ -7,6 +7,7 @@ This is a test version. The enemies, creatures and rooms are ASCII art, there is
 ## Try it
 
 - **Android phone:** open the newest green run under **Actions > Android**, download `zincintic-apk`, unzip it and install the APK.
+- **Dev Mode:** `zincintic-dev-apk` from the same run is a second app, Zincintic Dev, with its own save and a DEV button that unlocks everything. In a browser: `EXPO_PUBLIC_DEV_MODE=1 npm run web`.
 - **Browser, without app blocking:** `npm install`, then `npm run web`.
 
 ## Where things are
@@ -34,6 +35,10 @@ This is a test version. The enemies, creatures and rooms are ASCII art, there is
 | `src/ui/coloredText.tsx` | Which words are colored in descriptions. |
 | `src/ui/HealthBar.tsx` | The look of every health bar. |
 | `modules/focus-blocker/` | The Android app blocker. |
+
+## Removing Dev Mode
+
+It is never part of the normal app. To delete it for good, remove `src/dev/`, `app.config.js`, `tests/dev.test.ts`, the `DevMenu` lines in `App.tsx`, the `dev` job in `.github/workflows/android.yml` and `check_dev_mode` in `scripts/check_blocking.py`.
 
 ## Checks
 

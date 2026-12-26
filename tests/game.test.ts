@@ -12,7 +12,7 @@ import { CIRCUITS, circuitById, enemiesFor, openableRooms, visibleRooms } from '
 import { classFor } from '../src/game/classes.ts';
 import { CREATURES } from '../src/game/creatures.ts';
 import { DAILY_CHANGES, dailyChange } from '../src/game/daily.ts';
-import { addDays, dayName, dayOf, daysBetween, weekOf } from '../src/game/dates.ts';
+import { addDays, dayName, dayOf, daysBetween, monthName, readTime, startOfMonth, timeName, weekOf, weeksOf } from '../src/game/dates.ts';
 import { formatMinutes, MAX_MINUTES, MIN_MINUTES, MINUTE_STEP, snapMinutes } from '../src/game/duration.ts';
 import { ENEMIES } from '../src/game/enemies.ts';
 import {
@@ -22,7 +22,7 @@ import {
 import { suggestOrder, type Task, whyNow } from '../src/game/navigator.ts';
 import { canAfford, MATERIALS, upgradeCost } from '../src/game/materials.ts';
 import { expectedReward, rollReward, sessionWorth } from '../src/game/rewards.ts';
-import { type Action, isUnlocked, loadSave, NEW_SAVE, type Save, update } from '../src/game/save.ts';
+import { type Action, isUnlocked, loadSave, NEW_SAVE, pausesFor, type Save, update } from '../src/game/save.ts';
 import { dueForReview, type LogEntry, subjectMinutes, weekMinutes } from '../src/game/studyLog.ts';
 import { jaggedOutline } from '../src/ui/jagged.ts';
 import { seeded } from './seeded.ts';
@@ -58,6 +58,20 @@ describe('studying', () => {
 
   test('stopping early leaves the door locked and logs nothing', () => {
     assert.deepEqual(update(studying, { type: 'stopEarly' }), NEW_SAVE);
+  });
+
+  test('pausing stops the timer, and resuming adds the time back', () => {
+    const paused = update(studying, { type: 'pause', now: NOW + 10 * MINUTE });
+    assert.equal(update(paused, { type: 'checkTimer', now: NOW + 500 * MINUTE }), paused);
+    const resumed = update(paused, { type: 'resume', now: NOW + 40 * MINUTE });
+    assert.equal(resumed.session!.endsAt, NOW + 55 * MINUTE);
+    assert.equal(update(resumed, { type: 'pause', now: NOW + 41 * MINUTE }), resumed, 'one pause under an hour');
+    const done = update(resumed, { type: 'checkTimer', now: NOW + 55 * MINUTE });
+    assert.equal(done.log[0].minutes, 25, 'paused time does not count as studying');
+  });
+
+  test('there is one pause, and one more for each full hour', () => {
+    assert.deepEqual([5, 55, 60, 119, 120, 300].map(pausesFor), [1, 1, 2, 2, 3, 6]);
   });
 
   test('a session cannot start while one is running or a door is open', () => {
@@ -361,9 +375,34 @@ describe('mission board', () => {
       task('quiz', '2026-12-28', 60),
       task('late', '2026-12-24', 10),
     ];
-    assert.deepEqual(suggestOrder(tasks, TODAY).map(({ id }) => id), ['late', 'quiz', 'essay']);
-    assert.equal(whyNow(tasks[1], TODAY), '60 min left, about 30 a day');
-    assert.equal(whyNow(tasks[2], TODAY), 'Overdue by 2 days');
+    assert.deepEqual(suggestOrder(tasks, NOW).map(({ id }) => id), ['late', 'quiz', 'essay']);
+    assert.equal(whyNow(tasks[1], NOW), '60 min left, about 30 a day');
+    assert.equal(whyNow(tasks[2], NOW), 'Overdue by 2 days');
+  });
+
+  test('the time of day decides what is late and what is due first', () => {
+    const at = (id: string, dueTime: string) => ({ ...task(id, TODAY, 60), dueTime });
+    const order = suggestOrder([at('evening', '18:00'), at('noon', '12:00'), at('early', '08:00')], NOW);
+    assert.deepEqual(order.map(({ id }) => id), ['early', 'noon', 'evening']);
+    assert.equal(whyNow(order[0], NOW), 'Overdue since earlier today');
+    assert.equal(whyNow(order[1], NOW), '60 min left, due in 2 h');
+  });
+
+  test('times are typed and shown on a 12-hour clock', () => {
+    assert.deepEqual([readTime('5', '30', 'PM'), readTime('12', '00', 'AM'), readTime('12', '5', 'PM')], ['17:30', '00:00', '12:05']);
+    for (const [hours, minutes] of [['0', '10'], ['13', '00'], ['5', '60'], ['', '00'], ['5', ''], ['x', '1']]) {
+      assert.equal(readTime(hours, minutes, 'AM'), null, `${hours}:${minutes}`);
+    }
+    assert.deepEqual(['00:05', '12:00', '23:59'].map(timeName), ['12:05 AM', '12:00 PM', '11:59 PM']);
+  });
+
+  test('the calendar has every day of a month once, under the right weekday', () => {
+    const weeks = weeksOf('2027-02-01');
+    assert.equal(weeks.length, 4);
+    assert.equal(weeksOf(startOfMonth(TODAY)).flat().filter(Boolean).length, 31);
+    assert.equal(weeksOf(startOfMonth(TODAY))[0][1], '2026-12-01', 'a Tuesday');
+    assert.equal(startOfMonth(TODAY, 2), '2027-02-01');
+    assert.equal(monthName('2027-02-01'), 'February 2027');
   });
 
   test('a new task is slotted in without undoing a manual order', () => {
@@ -405,9 +444,32 @@ describe('mission board', () => {
     assert.equal(run(paid, claim), paid);
     const next = bountiesFor(log, TODAY, paid.claimed).find((b) => b.id.startsWith(done.id.slice(0, -1)))!;
     assert.equal(next.tier, 2);
-    assert.ok(next.reward > 2 * done.reward && next.goal > done.goal);
+    assert.ok(next.reward > done.reward && next.goal > done.goal);
     const unfinished = bountiesFor([], TODAY, [])[0];
     assert.equal(run(NEW_SAVE, { type: 'claimBounty', id: unfinished.id, now: NOW }), NEW_SAVE);
+  });
+
+  test('bounties pay at least 10 parts, and at least what their sessions earn', () => {
+    const seen = new Map<string, number[]>();
+    for (let i = 0; i < 90; i++) {
+      const day = addDays(TODAY, i);
+      const [first] = [bountiesFor([], day, [])];
+      for (const { id } of first) {
+        const [period, , key] = id.split(' ');
+        const claimed: string[] = [];
+        seen.set(`${period} ${key}`, Array.from({ length: TIERS }, (_, tier) => {
+          const { reward } = bountiesFor([], day, claimed).find((b) => b.id.startsWith(id.slice(0, -1)))!;
+          claimed.push(id.slice(0, -1) + (tier + 1));
+          return reward;
+        }));
+      }
+    }
+    assert.equal(seen.size, 9);
+    for (const [key, rewards] of seen) {
+      assert.ok(rewards[0] >= 10, key);
+      assert.ok(rewards.every((reward, i) => i === 0 || reward > rewards[i - 1]), key);
+    }
+    assert.ok(seen.get('weekly days')![0] >= Math.floor(3 * sessionWorth(45)));
   });
 
   test('a five minute session finishes no bounty', () => {

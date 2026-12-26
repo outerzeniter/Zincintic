@@ -5,9 +5,9 @@ import { CIRCUITS, circuitById, openableRooms } from '../game/circuits.ts';
 import { classFor } from '../game/classes.ts';
 import { dailyChange } from '../game/daily.ts';
 import { dayOf } from '../game/dates.ts';
-import { formatMinutes } from '../game/duration.ts';
+import { formatMinutes, MAX_MINUTES, MIN_MINUTES, MINUTE_STEP } from '../game/duration.ts';
 import { expectedReward } from '../game/rewards.ts';
-import { type Action, isUnlocked, type Save } from '../game/save.ts';
+import { type Action, isUnlocked, pausesFor, type Save } from '../game/save.ts';
 import { CircuitScreen } from '../ui/CircuitScreen';
 import { Body, Button, ChoiceRow, Field, Heading, Note, Stepper, Title } from '../ui/components';
 import { MaterialGrid } from '../ui/MaterialGrid';
@@ -122,7 +122,15 @@ function StudyControls({ save, dispatch, onStart, onChooseApps }: Props) {
         </>
       ) : (
         <>
-          <TimeSlider minutes={minutes} earns={`${expected.parts} parts`} onChange={setChosen} />
+          <TimeSlider
+            label="Study time"
+            minutes={minutes}
+            min={MIN_MINUTES}
+            max={MAX_MINUTES}
+            step={MINUTE_STEP}
+            note={`${expected.parts} parts`}
+            onChange={setChosen}
+          />
           <MaterialGrid
             entries={expected.materials.map(({ material, amount }) => ({
               material,
@@ -133,7 +141,7 @@ function StudyControls({ save, dispatch, onStart, onChooseApps }: Props) {
           <Note>
             {classFor(minutes).name}: opens {classFor(minutes).room}.
             {sessions > 1 && ` Each of the ${sessions} rooms pays this much.`} One long session pays
-            much more than the same time in short ones.
+            much more than the same time in short ones. You can pause {pausesText(minutes)}.
           </Note>
         </>
       )}
@@ -221,6 +229,11 @@ function StudyControls({ save, dispatch, onStart, onChooseApps }: Props) {
 function describeAmount(amount: number) {
   if (amount < 1) return `${Math.max(1, Math.floor(amount * 100))}% chance`;
   return `${Math.floor(amount)} to ${Math.floor(amount) + 1}`;
+}
+
+function pausesText(minutes: number) {
+  const pauses = pausesFor(minutes);
+  return pauses === 1 ? 'once' : `${pauses} times`;
 }
 
 function startLabel(minutes: number, pulses: number) {

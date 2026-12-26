@@ -17,7 +17,7 @@ describe('reading a calendar', () => {
     const [quiz] = readCalendar(
       calendar(event('UID:1@school', `DTSTART:${utc}`, `DTEND:${utc}`, 'SUMMARY:Quiz 3\\, chapters 4\\; 5 - Due', 'LOCATION:BIOL 101')),
     )!;
-    assert.deepEqual(quiz, { id: '1@school', title: 'Quiz 3, chapters 4; 5', course: 'BIOL 101', due: '2026-12-30', isDue: true });
+    assert.deepEqual(quiz, { id: '1@school', title: 'Quiz 3, chapters 4; 5', course: 'BIOL 101', due: '2026-12-30', dueTime: '23:59', isDue: true });
   });
 
   test('dates come in several shapes, and long lines are joined', () => {
@@ -27,9 +27,9 @@ describe('reading a calendar', () => {
         event('UID:b', 'DTSTART;TZID="America/Indiana/Indianapolis":20270106T235900', 'SUMMARY:Lab - Due'),
       ),
     )!;
-    assert.deepEqual(events.map(({ title, due }) => [title, due]), [
-      ['Essay about the fall of the Roman empire', '2027-01-05'],
-      ['Lab', '2027-01-06'],
+    assert.deepEqual(events.map(({ title, due, dueTime }) => [title, due, dueTime]), [
+      ['Essay about the fall of the Roman empire', '2027-01-05', undefined],
+      ['Lab', '2027-01-06', '23:59'],
     ]);
   });
 

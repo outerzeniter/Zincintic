@@ -1,13 +1,16 @@
 // Reads the calendar link that Brightspace (and most other school systems) can share. The format
 // is iCalendar, https://datatracker.ietf.org/doc/html/rfc5545.
 
-import { type Day, dayOf } from './dates.ts';
+import { type Day, dayOf, type Time, timeOf } from './dates.ts';
+import { dueAt } from './navigator.ts';
 
 export type CalendarEvent = {
   id: string;
   title: string;
   course: string | null;
   due: Day;
+  /** Left out for events that last all day. */
+  dueTime?: Time;
   /** Whether it is something to hand in, instead of a class or a meeting. */
   isDue: boolean;
 };
@@ -63,28 +66,32 @@ const plain = (value: string) =>
 
 function toEvent(fields: Map<string, Field>): CalendarEvent | null {
   const summary = plain(fields.get('SUMMARY')?.value ?? '');
-  const start = readDay(fields.get('DTSTART')?.value ?? '');
+  const start = readStart(fields.get('DTSTART')?.value ?? '');
   if (!summary || !start || OPENS.test(summary)) return null;
 
   const isDue = DUE.test(summary) || CLOSES.test(summary);
   const course = plain(fields.get('LOCATION')?.value ?? '') || null;
   const title = summary.replace(DUE, '').replace(CLOSES, '');
   return {
-    id: fields.get('UID')?.value || `${summary} ${start}`,
+    id: fields.get('UID')?.value || `${summary} ${start.due}`,
     title,
     course,
-    due: start,
+    ...start,
     isDue,
   };
 }
 
-/** The day in the phone's time zone. Times ending in Z are in UTC. */
-function readDay(value: string): Day | null {
+/** The day and time in the phone's time zone. Times ending in Z are in UTC. */
+function readStart(value: string): Pick<CalendarEvent, 'due' | 'dueTime'> | null {
   const match = /^(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2})(\d{2})(Z?))?$/.exec(value.trim());
   if (!match) return null;
   const [year, month, day, hour, minute, second] = match.slice(1, 7).map((part) => Number(part ?? 0));
-  if (match[7]) return dayOf(Date.UTC(year, month - 1, day, hour, minute, second));
-  return `${match[1]}-${match[2]}-${match[3]}`;
+  if (match[7]) {
+    const moment = Date.UTC(year, month - 1, day, hour, minute, second);
+    return { due: dayOf(moment), dueTime: timeOf(moment) };
+  }
+  const due = `${match[1]}-${match[2]}-${match[3]}`;
+  return match[4] ? { due, dueTime: `${match[4]}:${match[5]}` } : { due };
 }
 
 /** One entry for each piece of work: it can have both a due date and a day it closes. */
@@ -93,7 +100,7 @@ function withoutRepeats(events: CalendarEvent[]): CalendarEvent[] {
   for (const event of events) {
     const key = event.isDue ? `${event.course} ${event.title}` : event.id;
     const other = kept.get(key);
-    if (!other || event.due < other.due) kept.set(key, event);
+    if (!other || dueAt(event) < dueAt(other)) kept.set(key, event);
   }
   return [...kept.values()];
 }

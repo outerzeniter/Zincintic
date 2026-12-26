@@ -10,7 +10,7 @@ import { focusBlocker } from './modules/focus-blocker';
 import { bountiesFor } from './src/game/bounties.ts';
 import { dayOf } from './src/game/dates.ts';
 import { EVOLVED_ITEMS } from './src/game/items.ts';
-import { canMerge, canUpgradeAny, type Save } from './src/game/save.ts';
+import { type Action, canMerge, canUpgradeAny, type Save } from './src/game/save.ts';
 import { BlockingScreen } from './src/screens/BlockingScreen';
 import { CodexScreen } from './src/screens/CodexScreen';
 import { FightScreen } from './src/screens/FightScreen';
@@ -24,6 +24,11 @@ import { type TabId, Tabs } from './src/ui/Tabs';
 import { colors } from './src/ui/theme';
 import { useCalendar } from './src/useCalendar';
 import { useSave } from './src/useSave';
+
+// Dev Mode is left out of the normal app when it is built, together with everything in src/dev.
+const DevMenu = process.env.EXPO_PUBLIC_DEV_MODE
+  ? (require('./src/dev/DevMenu') as typeof import('./src/dev/DevMenu')).DevMenu
+  : null;
 
 export default function App() {
   const [fontsLoaded, fontError] = useFonts({
@@ -46,10 +51,21 @@ export default function App() {
 }
 
 function Game() {
-  const { save, dispatch } = useSave();
+  const { save, dispatch, replace } = useSave();
+  if (!save) return null;
+  return (
+    <>
+      <Screens save={save} dispatch={dispatch} />
+      {DevMenu && <DevMenu save={save} replace={replace} />}
+    </>
+  );
+}
+
+type ScreensProps = { save: Save; dispatch: (action: Action) => Save };
+
+function Screens({ save, dispatch }: ScreensProps) {
   const [tab, setTab] = useState<TabId>('circuit');
   const [choosingApps, setChoosingApps] = useState(false);
-  const loaded = save !== null;
   const calendar = useCalendar(save, dispatch);
 
   const checkTimer = useCallback(() => {
@@ -58,19 +74,16 @@ function Game() {
 
   // The timer may have ended, or Android may have stopped the blocker, while the game was closed.
   useEffect(() => {
-    if (!loaded) return;
     const resume = () => {
       const { session, blockedApps } = dispatch({ type: 'checkTimer', now: Date.now() });
-      if (session) focusBlocker?.startSession(session.startedAt, session.endsAt, blockedApps);
+      if (session && !session.pausedAt) focusBlocker?.startSession(session.startedAt, session.endsAt, blockedApps);
     };
     resume();
     const subscription = AppState.addEventListener('change', (state) => {
       if (state === 'active') resume();
     });
     return () => subscription.remove();
-  }, [loaded, dispatch]);
-
-  if (!save) return null;
+  }, [dispatch]);
 
   const startStudying = async (minutes: number, pulses: number) => {
     // Studying still works if this is refused; only the "door charged" alert is lost.
@@ -86,6 +99,15 @@ function Game() {
     if (session) focusBlocker?.startSession(session.startedAt, session.endsAt, blockedApps);
   };
 
+  const pause = () => {
+    if (dispatch({ type: 'pause', now: Date.now() }).session?.pausedAt) focusBlocker?.stopSession();
+  };
+
+  const resume = () => {
+    const { session, blockedApps } = dispatch({ type: 'resume', now: Date.now() });
+    if (session) focusBlocker?.startSession(session.startedAt, session.endsAt, blockedApps);
+  };
+
   const stopEarly = () => {
     dispatch({ type: 'stopEarly' });
     focusBlocker?.stopSession();
@@ -97,14 +119,16 @@ function Game() {
         save={save}
         session={save.session}
         onTimeUp={checkTimer}
+        onPause={pause}
+        onResume={resume}
         onStopEarly={stopEarly}
       />
     );
   }
   if (save.door.state === 'open') {
-    const { class: classId } = save.door;
-    // The key starts a new fight when the player picks an easier class.
-    return <FightScreen key={classId} classId={classId} save={save} dispatch={dispatch} />;
+    const { class: classId, seed } = save.door;
+    // The key starts a new fight when the player picks an easier class or enters another room.
+    return <FightScreen key={`${save.circuit} ${save.room} ${classId} ${seed}`} classId={classId} save={save} dispatch={dispatch} />;
   }
   if (save.door.state === 'cleared') {
     return <RewardScreen save={save} reward={save.door.reward} dispatch={dispatch} />;

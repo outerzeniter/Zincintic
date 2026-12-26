@@ -250,6 +250,8 @@ const styles = StyleSheet.create({
   input: {
     position: 'relative',
     flex: 1,
+    // Browsers make text fields wide unless told otherwise.
+    minWidth: 0,
     minHeight: 48,
     padding: 0,
     color: colors.text,

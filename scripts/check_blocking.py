@@ -4,6 +4,7 @@ Blocks one app, starts a 1-minute session, and checks that the app is covered du
 session and usable again after it, even with the game in the background.
 """
 
+import base64
 import re
 import subprocess
 import sys
@@ -198,6 +199,8 @@ def main():
     open_app(package)
     wait_for_overlay(True, 10)
     screenshot("4-blocked")
+    # Printed so the page can be looked at from the log alone.
+    print("IMAGE", base64.b64encode((SHOTS / "4-blocked.png").read_bytes()).decode())
     print("PASS: the blocked app is covered during the session")
 
     shell("input keyevent KEYCODE_HOME")
@@ -231,6 +234,45 @@ def main():
     if GAME in crashes():
         fail("The game crashed")
     print("PASS: a card and a turn can be played")
+
+
+    check_animations()
+    if len(sys.argv) > 2:
+        check_dev_mode(sys.argv[2])
+
+
+def check_animations():
+    """Everything above ran without animations, so the screen could be read. Now play a turn with them."""
+    card = find(", costs ")
+    end_turn = find("End turn")
+    for scale in ("transition_animation_scale", "animator_duration_scale", "window_animation_scale"):
+        shell(f"settings put global {scale} 1")
+    time.sleep(3)
+    for spot in (card, end_turn):
+        if spot:
+            shell(f"input tap {spot[0]} {spot[1]}")
+        time.sleep(0.3)
+        screenshot(f"8-animated-{'card' if spot is card else 'turn'}")
+        time.sleep(4)
+    for scale in ("transition_animation_scale", "animator_duration_scale", "window_animation_scale"):
+        shell(f"settings put global {scale} 0")
+    if GAME in crashes():
+        fail("The game crashed while animations were playing")
+    print("PASS: a turn plays with animations on")
+
+
+def check_dev_mode(apk):
+    adb("install", "-r", apk)
+    open_app(f"{GAME}.dev")
+    wait_for("Room 1 is locked", 90)
+    tap("Dev menu")
+    tap("Unlock everything")
+    wait_for("99999 parts")
+    screenshot("9-dev-mode")
+    scroll_to("Fight here")
+    tap("Fight here")
+    wait_for("Scan the enemies")
+    print("PASS: Dev Mode is a separate app and unlocks everything")
 
 
 if __name__ == "__main__":

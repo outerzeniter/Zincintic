@@ -1,59 +1,69 @@
 import { useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
-import { formatMinutes, MAX_MINUTES, MIN_MINUTES, MINUTE_STEP, snapMinutes } from '../game/duration.ts';
+import { formatMinutes } from '../game/duration.ts';
 import { Button } from './components';
 import { Frame } from './Frame';
 import { colors, fonts } from './theme';
 
 type Props = {
+  label: string;
   minutes: number;
-  /** What the chosen time earns, such as "90 parts". */
-  earns: string;
+  min: number;
+  max: number;
+  /** Every stop on the bar is a multiple of this. */
+  step: number;
+  /** Shown next to the time, such as "90 parts". */
+  note?: string;
+  /** A smaller one for inside panels. */
+  small?: boolean;
   onChange: (minutes: number) => void;
 };
 
 const HANDLE = 26;
-const LABEL = 'Study time';
 
-/** A bar to drag for the study time, with buttons at both ends for one step at a time. */
-export function TimeSlider({ minutes, earns, onChange }: Props) {
+/** A bar to drag for an amount of time, with buttons at both ends for one step at a time. */
+export function TimeSlider({ label, minutes, min, max, step, note, small = false, onChange }: Props) {
   const [width, setWidth] = useState(0);
   /** Where the finger went down, on the screen and on the bar. */
   const grabbed = useRef({ screen: 0, bar: 0 });
   const length = Math.max(1, width - HANDLE);
-  const share = (minutes - MIN_MINUTES) / (MAX_MINUTES - MIN_MINUTES);
+  const share = (Math.min(max, minutes) - min) / (max - min);
 
+  const change = (wanted: number) => {
+    const next = Math.min(max, Math.max(min, Math.round(wanted / step) * step));
+    if (next !== minutes) onChange(next);
+  };
   const moveTo = (x: number) => {
     const at = Math.min(1, Math.max(0, (x - HANDLE / 2) / length));
-    onChange(snapMinutes(MIN_MINUTES + at * (MAX_MINUTES - MIN_MINUTES)));
+    change(min + at * (max - min));
   };
-  const step = (by: 1 | -1) => onChange(snapMinutes(minutes + by * MINUTE_STEP));
 
   return (
     <View style={styles.root}>
       <View style={styles.top}>
-        <Text style={styles.time}>{formatMinutes(minutes)}</Text>
-        <Text style={styles.earns}>{earns}</Text>
+        {small && <Text style={styles.label}>{label}</Text>}
+        <Text style={[styles.time, small && styles.smallTime]}>{formatMinutes(minutes)}</Text>
+        {note && <Text style={styles.note}>{note}</Text>}
       </View>
       <View style={styles.row}>
         <Button
           small
           kind="secondary"
           label="−"
-          accessibilityLabel={`${LABEL}: less`}
-          disabled={minutes === MIN_MINUTES}
-          onPress={() => step(-1)}
+          accessibilityLabel={`${label}: less`}
+          disabled={minutes <= min}
+          onPress={() => change(minutes - step)}
         />
         <View
           style={styles.bar}
           accessible
           accessibilityRole="adjustable"
-          accessibilityLabel={LABEL}
-          accessibilityValue={{ min: MIN_MINUTES, max: MAX_MINUTES, now: minutes, text: formatMinutes(minutes) }}
+          accessibilityLabel={label}
+          accessibilityValue={{ min, max, now: minutes, text: formatMinutes(minutes) }}
           accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
           onAccessibilityAction={({ nativeEvent }) =>
-            step(nativeEvent.actionName === 'increment' ? 1 : -1)
+            change(minutes + (nativeEvent.actionName === 'increment' ? step : -step))
           }
           onLayout={({ nativeEvent }) => setWidth(nativeEvent.layout.width)}
           onStartShouldSetResponder={() => true}
@@ -82,14 +92,14 @@ export function TimeSlider({ minutes, earns, onChange }: Props) {
           small
           kind="secondary"
           label="+"
-          accessibilityLabel={`${LABEL}: more`}
-          disabled={minutes === MAX_MINUTES}
-          onPress={() => step(1)}
+          accessibilityLabel={`${label}: more`}
+          disabled={minutes >= max}
+          onPress={() => change(minutes + step)}
         />
       </View>
       <View style={styles.ends}>
-        <Text style={styles.end}>{formatMinutes(MIN_MINUTES)}</Text>
-        <Text style={styles.end}>{formatMinutes(MAX_MINUTES)}</Text>
+        <Text style={styles.end}>{formatMinutes(min)}</Text>
+        <Text style={styles.end}>{formatMinutes(max)}</Text>
       </View>
     </View>
   );
@@ -99,7 +109,9 @@ const styles = StyleSheet.create({
   root: { gap: 4 },
   time: { color: colors.accent, fontFamily: fonts.heading, fontSize: 34 },
   top: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', justifyContent: 'space-between' },
-  earns: { color: colors.heading, fontFamily: fonts.heading, fontSize: 24 },
+  smallTime: { fontSize: 22 },
+  label: { color: colors.text, fontFamily: fonts.body, fontSize: 16 },
+  note: { color: colors.heading, fontFamily: fonts.heading, fontSize: 24 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   bar: { flex: 1, height: 52 },
   // Touches are measured from the bar itself, not from the pieces drawn on it.

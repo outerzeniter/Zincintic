@@ -26,7 +26,14 @@ import { suggestOrder, type Task } from './navigator.ts';
 import type { Reward } from './rewards.ts';
 import type { LogEntry } from './studyLog.ts';
 
-export type Session = { startedAt: number; endsAt: number };
+export type Session = {
+  startedAt: number;
+  /** Moves later when a pause ends. */
+  endsAt: number;
+  minutes: number;
+  pausedAt: number | null;
+  pausesLeft: number;
+};
 
 /** Several sessions in a row, with a room to fight in after each. */
 export type PulseRun = { minutes: number; total: number; done: number };
@@ -94,13 +101,15 @@ export type Calendar = {
   others: CalendarEvent[];
 };
 
-export type NewTask = Pick<Task, 'id' | 'title' | 'subject' | 'due' | 'minutes'>;
+export type NewTask = Pick<Task, 'id' | 'title' | 'subject' | 'due' | 'dueTime' | 'minutes'>;
 
 export type Action =
   | { type: 'chooseCircuit'; circuit: CircuitId }
   | { type: 'chooseRoom'; room: number }
   | { type: 'startSession'; now: number; minutes: number; pulses: number }
   | { type: 'checkTimer'; now: number }
+  | { type: 'pause'; now: number }
+  | { type: 'resume'; now: number }
   | { type: 'stopEarly' }
   | { type: 'endPulseRun' }
   | { type: 'makeEasier' }
@@ -159,8 +168,12 @@ export const NEW_SAVE: Save = {
 
 const MINUTE = 60_000;
 
-/** Task times are set in steps of this many minutes. */
+/** How often a session can be paused: once, and once more for every full hour. */
+export const pausesFor = (minutes: number) => 1 + Math.floor(minutes / 60);
+
+/** The time a task needs is set in steps of 15 minutes, up to 10 hours. */
 export const TIME_STEP = 15;
+export const MOST_TASK_MINUTES = 600;
 
 /** Fills in anything added to the game since the save was written. */
 export function loadSave(stored: string): Save {
@@ -173,10 +186,22 @@ export function loadSave(stored: string): Save {
     ...NEW_SAVE,
     ...save,
     items,
+    session: save.session ? readSession(save.session) : null,
     pulse: save.pulse ? { ...save.pulse, minutes: snapMinutes(save.pulse.minutes) } : null,
     door: readDoor(save.door ?? NEW_SAVE.door),
     beaten: (save.beaten ?? []).map((id) => RENAMED_ENEMIES[id] ?? id),
     progress: { ...NEW_SAVE.progress, ...save.progress },
+  };
+}
+
+/** Sessions started before pauses were added only have a start and an end. */
+function readSession(session: Session): Session {
+  const minutes = session.minutes ?? Math.round((session.endsAt - session.startedAt) / MINUTE);
+  return {
+    ...session,
+    minutes,
+    pausedAt: session.pausedAt ?? null,
+    pausesLeft: session.pausesLeft ?? pausesFor(minutes),
   };
 }
 
@@ -271,15 +296,35 @@ export function update(save: Save, action: Action): Save {
     case 'startSession': {
       if (!isIdle(save)) return save;
       const minutes = snapMinutes(action.minutes);
-      const session = { startedAt: action.now, endsAt: action.now + minutes * MINUTE };
+      const session: Session = {
+        startedAt: action.now,
+        endsAt: action.now + minutes * MINUTE,
+        minutes,
+        pausedAt: null,
+        pausesLeft: pausesFor(minutes),
+      };
       const newPulse =
         action.pulses > 1 ? { minutes, total: action.pulses, done: 0 } : null;
       return { ...save, session, pulse: save.pulse ?? newPulse, breakEndsAt: null };
     }
     case 'checkTimer':
-      return save.session && action.now >= save.session.endsAt
+      return save.session && !save.session.pausedAt && action.now >= save.session.endsAt
         ? finishSession(save, save.session, action.now)
         : save;
+    case 'pause': {
+      const { session } = save;
+      if (!session || session.pausedAt || session.pausesLeft === 0 || action.now >= session.endsAt) return save;
+      return {
+        ...save,
+        session: { ...session, pausedAt: action.now, pausesLeft: session.pausesLeft - 1 },
+      };
+    }
+    case 'resume': {
+      const { session } = save;
+      if (!session?.pausedAt) return save;
+      const paused = Math.max(0, action.now - session.pausedAt);
+      return { ...save, session: { ...session, pausedAt: null, endsAt: session.endsAt + paused } };
+    }
     case 'stopEarly':
       return save.session ? { ...save, session: null } : save;
     case 'endPulseRun':
@@ -359,12 +404,12 @@ export function update(save: Save, action: Action): Save {
       return { ...save, tasks };
     }
     case 'suggestOrder':
-      return { ...save, tasks: suggestOrder(save.tasks, dayOf(action.now)) };
+      return { ...save, tasks: suggestOrder(save.tasks, action.now) };
     case 'setTaskMinutes':
       return {
         ...save,
         tasks: save.tasks.map((task) =>
-          task.id === action.id ? { ...task, minutes: Math.max(TIME_STEP, action.minutes) } : task,
+          task.id === action.id ? { ...task, minutes: Math.min(MOST_TASK_MINUTES, Math.max(TIME_STEP, action.minutes)) } : task,
         ),
       };
     case 'finishTask': {
@@ -421,7 +466,7 @@ function merge(save: Save, into: ItemId): Save {
 const isIdle = (save: Save) => save.door.state === 'locked' && !save.session;
 
 function finishSession(save: Save, session: Session, now: number): Save {
-  const minutes = Math.round((session.endsAt - session.startedAt) / MINUTE);
+  const { minutes } = session;
   const task = save.tasks.find(({ id }) => id === save.taskId);
   const entry: LogEntry = {
     endedAt: session.endsAt,
@@ -511,7 +556,7 @@ function readCalendar(save: Save, url: string, events: CalendarEvent[], now: num
   const byId = new Map(events.map((event) => [event.id, event]));
   const tasks = save.tasks.map((task) => {
     const event = task.event && byId.get(task.event);
-    return event ? { ...task, title: event.title, due: event.due } : task;
+    return event ? { ...task, title: event.title, due: event.due, dueTime: event.dueTime } : task;
   });
   const known = new Set([...save.dismissed, ...tasks.map(({ event }) => event)]);
   const coming = events
@@ -524,9 +569,9 @@ function readCalendar(save: Save, url: string, events: CalendarEvent[], now: num
 
 function addEvents(save: Save, events: CalendarEvent[], now: number): Save {
   let { tasks } = save;
-  for (const { id, title, course, due } of events) {
+  for (const { id, title, course, due, dueTime } of events) {
     const minutes = guessMinutes(title);
-    const task: Task = { id: `event ${id}`, title, subject: course, due, minutes, studied: 0, done: false, event: id };
+    const task: Task = { id: `event ${id}`, title, subject: course, due, dueTime, minutes, studied: 0, done: false, event: id };
     tasks = placeTask(tasks, task, now);
   }
   const added = events.map(({ id }) => id);
@@ -544,8 +589,7 @@ function addEvents(save: Save, events: CalendarEvent[], now: number): Save {
 
 /** Slots a new task in where the navigator would put it, without moving the others. */
 function placeTask(tasks: Task[], task: Task, now: number): Task[] {
-  const today = dayOf(now);
-  const before = tasks.findIndex((other) => suggestOrder([other, task], today)[0] === task);
+  const before = tasks.findIndex((other) => suggestOrder([other, task], now)[0] === task);
   if (before < 0) return [...tasks, task];
   return [...tasks.slice(0, before), task, ...tasks.slice(before)];
 }

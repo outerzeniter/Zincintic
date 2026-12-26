@@ -88,7 +88,11 @@ class FocusService : Service() {
   private fun updateOverlay(current: FocusSession) {
     readForegroundApp()
     val app = foregroundApp
-    if (app != null && app in current.blocked) overlay.show(app, current.endsAt) else overlay.hide()
+    if (app != null && app in current.blocked) {
+      overlay.show(app, current.startedAt, current.endsAt)
+    } else {
+      overlay.hide()
+    }
   }
 
   /** Usage events can arrive a moment late, so always read on from the last event seen. */
