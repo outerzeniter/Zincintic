@@ -77,12 +77,21 @@ def find(text):
     return box and ((box[0] + box[2]) // 2, (box[1] + box[3]) // 2)
 
 
+def dismiss_launcher_error():
+    """Closes the message that the emulator's own home screen is slow. One about the game stays, and fails the check."""
+    if find("Pixel Launcher isn't responding"):
+        spot = find("Wait")
+        if spot:
+            shell(f"input tap {spot[0]} {spot[1]}")
+
+
 def wait_for(text, seconds=30):
     deadline = time.time() + seconds
     while time.time() < deadline:
         spot = find(text)
         if spot:
             return spot
+        dismiss_launcher_error()
         time.sleep(1)
     fail(f'"{text}" did not appear within {seconds} seconds')
 
