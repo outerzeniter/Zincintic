@@ -152,11 +152,12 @@ export function canUpgrade(save: Save, item: ItemId, kind: UpgradeKind): boolean
 export const canUpgradeAny = (save: Save, item: ItemId) =>
   canUpgrade(save, item, 'enhance') || canUpgrade(save, item, 'add');
 
-/** An evolved item can be made once both of the items it needs are upgraded far enough. */
+/** An evolved item can be made once both of the items it needs are upgraded far enough, unless you have it already. */
 export function canMerge(save: Save, into: ItemId): boolean {
   const { from } = ITEMS[into];
   return (
     isIdle(save) &&
+    !(into in save.items) &&
     save.cogs >= MERGE_COST &&
     !!from?.every((id) => save.items[id] && levelOf(save.items[id]) >= MERGE_LEVEL)
   );

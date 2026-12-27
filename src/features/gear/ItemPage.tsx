@@ -184,7 +184,8 @@ function Evolution({ into, save, dispatch, onMerge }: EvolutionProps) {
             {ITEMS[part].name}: {save.items[part] ? `level ${levelOf(save.items[part])}` : 'not found yet'}
           </Body>
         ))}
-        {dispatch && (
+        {into in save.items && <Note>You already have {name}, with its upgrades.</Note>}
+        {dispatch && !(into in save.items) && (
           <Button
             small
             sound="upgrade"

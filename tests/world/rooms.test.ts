@@ -85,6 +85,8 @@ describe('rooms and gear', () => {
     assert.ok(!('arc-blade' in merged.items) && !('fuse-saber' in merged.items));
     assert.deepEqual(merged.merged, ['arc-blade', 'fuse-saber']);
     assert.equal(equipment(merged.items, merged.loadout).deck.length > 0, true);
+    const again: Save = { ...ready, items: { ...ready.items, 'plasma-edge': { enhanced: 2, added: 1 } } };
+    assert.equal(update(again, merge), again, 'a second merge would wipe the upgrades of the first');
     const early: Save = { ...ready, items: { ...ready.items, 'fuse-saber': NOT_UPGRADED } };
     assert.equal(update(early, merge), early);
     const [starter] = CIRCUITS;
