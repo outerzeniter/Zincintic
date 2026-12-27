@@ -54,7 +54,7 @@ const LIST: Enemy[] = [
     moves: [
       { name: 'Jolt', damage: 13 },
       { name: 'Raise firewall', damage: 8, block: 5, reach: 2 },
-      { name: 'Overload', damage: 31, reach: 2 },
+      { name: 'Overload', damage: 28, reach: 2 },
     ],
   },
   {
@@ -115,7 +115,7 @@ const LIST: Enemy[] = [
       { name: 'Packet slam', damage: 20 },
       { name: 'Deny access', damage: 13, block: 10, area: 'row', from: 'far' },
       { name: 'Port scan', damage: 17, area: 'line', from: 'far' },
-      { name: 'Lockdown', damage: 39, area: 'room' },
+      { name: 'Lockdown', damage: 28, area: 'room' },
     ],
   },
   {
@@ -212,8 +212,8 @@ const LIST: Enemy[] = [
     health: 76,
     moves: [
       { name: 'Deep freeze', block: 10 },
-      { name: 'Cold boot', damage: 31, area: 'row', from: 'far' },
-      { name: 'System freeze', damage: 45, area: 'room' },
+      { name: 'Cold boot', damage: 28, area: 'row', from: 'far' },
+      { name: 'System freeze', damage: 32, area: 'room' },
     ],
   },
   {
@@ -223,10 +223,10 @@ const LIST: Enemy[] = [
     type: 'cryo',
     health: 130,
     moves: [
-      { name: 'Cold front', damage: 29, area: 'row', from: 'far' },
+      { name: 'Cold front', damage: 28, area: 'row', from: 'far' },
       { name: 'Ice wall', block: 14, heal: 4 },
-      { name: 'Shatter', damage: 36, reach: 2 },
-      { name: 'Zero kelvin', damage: 52, area: 'room' },
+      { name: 'Shatter', damage: 28, reach: 2 },
+      { name: 'Zero kelvin', damage: 41, area: 'room' },
     ],
   },
   {
@@ -238,7 +238,7 @@ const LIST: Enemy[] = [
     moves: [
       { name: 'Leak', damage: 15, inflicts: { chill: 2 } },
       { name: 'Recirculate', heal: 7, block: 5 },
-      { name: 'Flood', damage: 32, reach: 2 },
+      { name: 'Flood', damage: 28, reach: 2 },
     ],
   },
   {
@@ -249,7 +249,7 @@ const LIST: Enemy[] = [
     health: 55,
     moves: [
       { name: 'Insulate', block: 6, gains: { power: 2 } },
-      { name: 'Discharge', damage: 27, area: 'line', from: 'far' },
+      { name: 'Discharge', damage: 21, area: 'line', from: 'far' },
       { name: 'Cable whip', damage: 18, inflicts: { shock: 2 }, reach: 2 },
     ],
   },
@@ -311,7 +311,7 @@ const LIST: Enemy[] = [
     moves: [
       { name: 'Compress', block: 6 },
       { name: 'Sandbox', block: 6 },
-      { name: 'Payload', damage: 30, area: 'square' },
+      { name: 'Payload', damage: 28, area: 'square' },
     ],
   },
   {
@@ -323,7 +323,7 @@ const LIST: Enemy[] = [
     moves: [
       { name: 'Rack slam', damage: 18 },
       { name: 'Restore backup', heal: 8, block: 6 },
-      { name: 'Server crash', damage: 35, reach: 2 },
+      { name: 'Server crash', damage: 28, reach: 2 },
     ],
   },
   {
@@ -336,7 +336,7 @@ const LIST: Enemy[] = [
       { name: 'Fork', damage: 19, heal: 5, area: 'line', from: 'far' },
       { name: 'Hijack thread', damage: 24, area: 'row', from: 'far' },
       { name: 'Root access', heal: 10, block: 10 },
-      { name: 'Kill all', damage: 40, area: 'room' },
+      { name: 'Kill all', damage: 32, area: 'room' },
     ],
   },
   {
@@ -348,7 +348,7 @@ const LIST: Enemy[] = [
     moves: [
       { name: 'Raise pins', block: 8, gains: { thorns: 2 } },
       { name: 'Bend pins', damage: 24 },
-      { name: 'Press fit', damage: 31, reach: 2 },
+      { name: 'Press fit', damage: 28, reach: 2 },
     ],
   },
   {
@@ -410,7 +410,7 @@ const LIST: Enemy[] = [
     moves: [
       { name: 'Sleep mode', block: 5 },
       { name: 'Listen', block: 5 },
-      { name: 'Wake on LAN', damage: 45, reach: 2 },
+      { name: 'Wake on LAN', damage: 32, reach: 2 },
     ],
   },
   {
@@ -434,8 +434,8 @@ const LIST: Enemy[] = [
     moves: [
       { name: 'Erase', damage: 25 },
       { name: 'Undefined', block: 14, heal: 6 },
-      { name: 'Segfault', damage: 31, area: 'row', from: 'far' },
-      { name: 'Dereference', damage: 45, area: 'room' },
+      { name: 'Segfault', damage: 28, area: 'row', from: 'far' },
+      { name: 'Dereference', damage: 32, area: 'room' },
     ],
   },
   {
@@ -460,7 +460,7 @@ const LIST: Enemy[] = [
     moves: [
       { name: 'Spin up', block: 10, gains: { power: 3 } },
       { name: 'Head crash', damage: 24 },
-      { name: 'Bad sector', damage: 34, reach: 2 },
+      { name: 'Bad sector', damage: 28, reach: 2 },
     ],
   },
   {
