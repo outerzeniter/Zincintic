@@ -4,6 +4,7 @@ import { type Settings, VOLUMES } from '../../game/save/settings.ts';
 import { ChoiceRow, Heading, Note, Title } from '../shared/components';
 import { IconButton } from '../shared/IconButton';
 import { Sheet } from '../shared/Sheet';
+import { ComputerCode } from './ComputerCode';
 
 const ICON = 'M4 7h9M17 7h3M4 17h3M11 17h9M15 4.5v5M9 14.5v5';
 
@@ -22,6 +23,8 @@ export function SettingsButton({ settings, onChange }: Props) {
       <IconButton icon={ICON} label="Settings" onPress={() => setOpen(true)} />
       <Sheet open={open} onClose={() => setOpen(false)} closeLabel="Close settings">
         <Title>Settings</Title>
+
+        <ComputerCode code={settings.computer} onChange={(computer) => onChange({ computer })} />
 
         <Heading>Prop effect colors</Heading>
         <ChoiceRow

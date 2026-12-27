@@ -1,0 +1,70 @@
+name: Desktop
+
+on:
+  push:
+    paths:
+      - desktop/**
+      - src/game/study/**
+      - src/ui/shared/jagged.ts
+      - src/ui/shared/theme.ts
+      - .github/workflows/desktop.yml
+  workflow_dispatch:
+
+concurrency:
+  group: desktop-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: desktop
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            desktop/package-lock.json
+      # Only for the fonts, which are shared with the game.
+      - run: npm ci --ignore-scripts
+        working-directory: .
+      - run: npm ci
+      - run: npm run typecheck
+      # Not signed, so Windows warns about it the first time.
+      - run: npm run installer
+      - run: node check/check.mjs "dist/win-unpacked/Zincintic Timer.exe"
+        env:
+          CHECK_REAL_RELAY: '1'
+      # Installs it the way a player would, and checks that it starts.
+      - name: Try the installer
+        shell: pwsh
+        run: |
+          Start-Process dist/Zincintic-Timer-Setup.exe -ArgumentList '/S' -Wait
+          $exe = Get-ChildItem "$env:LOCALAPPDATA/Programs" -Recurse -Filter 'Zincintic Timer.exe' | Select-Object -First 1
+          if (-not $exe) { throw 'It was not installed' }
+          Start-Process $exe.FullName
+          Start-Sleep 8
+          if (-not (Get-Process 'Zincintic Timer' -ErrorAction SilentlyContinue)) { throw 'It did not start' }
+          Write-Output "PASS it installs and starts from $($exe.FullName)"
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          $screen = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+          $picture = New-Object System.Drawing.Bitmap $screen.Width, $screen.Height
+          [System.Drawing.Graphics]::FromImage($picture).CopyFromScreen(0, 0, 0, 0, $picture.Size)
+          $picture.Save("$PWD/screenshots/desktop.png")
+      - uses: actions/upload-artifact@v4
+        with:
+          name: zincintic-timer-windows
+          path: desktop/dist/Zincintic-Timer-Setup.exe
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: desktop-screenshots
+          path: desktop/screenshots

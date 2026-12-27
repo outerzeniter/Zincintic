@@ -1,0 +1,44 @@
+{
+  "name": "zincintic-timer",
+  "productName": "Zincintic Timer",
+  "version": "1.0.0",
+  "description": "Shows the timer of Zincintic on your phone in the corner of your screen.",
+  "author": "Zincintic",
+  "main": "build/main.js",
+  "private": true,
+  "scripts": {
+    "build": "node build.mjs",
+    "start": "npm run build && electron .",
+    "typecheck": "tsc",
+    "installer": "npm run build && electron-builder --publish never"
+  },
+  "build": {
+    "appId": "com.outerzeniter.zincintic.timer",
+    "files": [
+      "build/**"
+    ],
+    "electronLanguages": [
+      "en-US"
+    ],
+    "directories": {
+      "output": "dist",
+      "buildResources": "resources"
+    },
+    "win": {
+      "target": "nsis",
+      "icon": "../assets/icon.png"
+    },
+    "nsis": {
+      "oneClick": true,
+      "artifactName": "Zincintic-Timer-Setup.${ext}"
+    }
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0",
+    "esbuild": "^0.28.2",
+    "playwright-core": "^1.66.1",
+    "typescript": "~6.0.3"
+  }
+}

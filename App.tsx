@@ -13,6 +13,7 @@ import type { Action } from './src/game/save/update.ts';
 import { bountiesFor } from './src/game/study/bounties.ts';
 import { dayOf } from './src/game/study/dates.ts';
 import { useCalendar } from './src/hooks/useCalendar';
+import { LinkStateContext, useComputerLink } from './src/hooks/useComputerLink';
 import { useSave } from './src/hooks/useSave';
 import { BlockingScreen } from './src/screens/BlockingScreen';
 import { CodexScreen } from './src/screens/CodexScreen';
@@ -54,10 +55,13 @@ export default function App() {
 
 function Game() {
   const { save, dispatch, replace } = useSave();
+  const linkState = useComputerLink(save);
   if (!save) return null;
   return (
     <>
-      <Screens save={save} dispatch={dispatch} />
+      <LinkStateContext.Provider value={linkState}>
+        <Screens save={save} dispatch={dispatch} />
+      </LinkStateContext.Provider>
       {DevMenu && <DevMenu save={save} replace={replace} />}
     </>
   );

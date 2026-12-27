@@ -2,12 +2,13 @@
 
 A sci-fi study game. Study to charge a locked door, win a short card fight behind it, upgrade your gear, and do it again. The full design is on the [planning site](https://outerzeniter.github.io/Zinc/).
 
-This is a test version. The enemies, creatures and rooms are ASCII art, there is no sound yet, and app blocking only works on Android.
+This is a test version. App blocking only works on Android, and the timer for your computer only on Windows.
 
 ## Try it
 
 - **Android phone:** open the newest green run under **Actions > Android**, download `zincintic-apk`, unzip it and install the APK.
 - **Dev Mode:** `zincintic-dev-apk` from the same run is a second app, Zincintic Dev, with its own save and a DEV button that unlocks everything. In a browser: `EXPO_PUBLIC_DEV_MODE=1 npm run web`.
+- **Timer on a Windows computer:** `zincintic-timer-windows` from the newest green run under **Actions > Desktop**. Type the code it shows into Settings in the game. For development: `npm install` here and in `desktop/`, then `npm start` there.
 - **Browser, without app blocking:** `npm install`, then `npm run web`.
 
 ## Where things are
@@ -27,6 +28,7 @@ src/ui/               What screens are made of
   shared/             Frames, buttons, sheets, ASCII art and colors
 src/hooks/            The save, the calendar and the blocker's permissions
 src/dev/              Dev Mode
+desktop/              The app that shows the timer on a computer
 modules/focus-blocker/  The Android app blocker
 tests/                Sorted like src/
 scripts/              The check that runs on an Android emulator
@@ -50,6 +52,8 @@ scripts/              The check that runs on an Android emulator
 | A boss or mini-boss, and what it does below half health | `src/game/fight/enemyList/bosses.ts` and `miniBosses.ts` |
 | Which rooms have a boss | `guard` in `src/game/world/circuits.ts` |
 | Any sound | Replace its file in `assets/sounds/`, or change `scripts/make_sounds.py`. What plays when is in `src/sound/` |
+| What the phone tells the computer, and the codes | `src/game/study/computerLink.ts` |
+| How the box on the computer looks | `box.ts` and `box.css` in `desktop/src/` |
 | Settings | `src/game/save/settings.ts` and `src/ui/settings/` |
 | An item, its cards and upgrades | `src/game/items/list/`, explained in its `index.ts` |
 | What cards and items can do | `src/game/fight/effects.ts` |
@@ -67,6 +71,6 @@ It is never part of the normal app. To delete it for good, remove `src/dev/`, `a
 
 ## Checks
 
-`npm test` checks the game rules and `npm run typecheck` checks the types. Every push also builds the APK and tries app blocking on an Android emulator.
+`npm test` checks the game rules and `npm run typecheck` checks the types. Every push also builds the APK and tries app blocking on an Android emulator. Changes to the desktop app are built and tried on Windows.
 
 The `android/` folder is generated from `app.json`, so don't edit it by hand.

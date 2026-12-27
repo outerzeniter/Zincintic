@@ -20,6 +20,8 @@ export type Settings = {
   music: Volume;
   /** The due times a player can pick with one tap, next to the end of the day. */
   dueTimes: Time[];
+  /** The code of the desktop app that shows the timer. */
+  computer: string | null;
 };
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -28,4 +30,5 @@ export const DEFAULT_SETTINGS: Settings = {
   sounds: 'medium',
   music: 'medium',
   dueTimes: ['08:00', '12:00', '17:00'],
+  computer: null,
 };

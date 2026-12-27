@@ -1,0 +1,89 @@
+@font-face {
+  font-family: Heading;
+  src: url(heading.ttf);
+}
+@font-face {
+  font-family: Body;
+  src: url(body.ttf);
+}
+
+/* The colors come from src/ui/shared/theme.ts, through box.ts. */
+body {
+  margin: 0;
+  height: 100vh;
+  overflow: hidden;
+  background: transparent;
+  color: var(--text);
+  font-family: Body, sans-serif;
+  text-align: center;
+  user-select: none;
+  cursor: default;
+}
+
+svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+#outline {
+  fill: var(--background);
+  fill-opacity: 0.9;
+  stroke: var(--edge);
+  stroke-width: 1.5;
+}
+#ghost {
+  fill: none;
+  stroke: var(--heading);
+  stroke-opacity: 0.6;
+}
+
+main {
+  position: relative;
+  box-sizing: border-box;
+  height: 100%;
+  padding: 14px 22px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+p {
+  margin: 0;
+}
+#label {
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 18px;
+}
+#time {
+  color: var(--edge);
+  font-family: Heading, sans-serif;
+  font-size: 42px;
+  line-height: 46px;
+  font-variant-numeric: tabular-nums;
+}
+#time.words {
+  font-size: 25px;
+}
+#time.code {
+  color: var(--accent);
+  font-size: 32px;
+}
+#note {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 16px;
+}
+#bar {
+  height: 4px;
+  margin-top: 4px;
+  background: var(--panel);
+}
+#filled {
+  height: 100%;
+  background: var(--heading);
+}
+:empty:not(#filled, path),
+[hidden] {
+  display: none;
+}

@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'" />
+    <title>Zincintic Timer</title>
+    <link rel="stylesheet" href="box.css" />
+  </head>
+  <body>
+    <svg aria-hidden="true">
+      <path id="ghost" />
+      <path id="outline" />
+    </svg>
+    <main>
+      <p id="label"></p>
+      <p id="time" role="timer"></p>
+      <p id="note"></p>
+      <div id="bar"><div id="filled"></div></div>
+    </main>
+    <script src="box.js"></script>
+  </body>
+</html>
