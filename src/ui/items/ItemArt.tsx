@@ -31,6 +31,9 @@ export function tintOf(id: ItemId): Tint | undefined {
   return types.map((type) => EFFECT_TINTS[type]).find(Boolean);
 }
 
+/** Rifles are too long for a small tile. */
+export const isWide = (id: ItemId) => ITEMS[id].itemClass === 'Blasters';
+
 const pictures = new Map<ItemId, Art>();
 
 /** Made once for each item, because the pictures never change. */

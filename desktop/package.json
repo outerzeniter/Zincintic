@@ -30,8 +30,10 @@
     },
     "nsis": {
       "oneClick": true,
-      "artifactName": "Zincintic-Timer-Setup.${ext}"
-    }
+      "artifactName": "Zincintic-Timer-Setup.${ext}",
+      "packElevateHelper": false
+    },
+    "copyright": "Zincintic"
   },
   "devDependencies": {
     "@types/node": "^22.20.8",

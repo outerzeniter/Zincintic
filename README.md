@@ -8,7 +8,7 @@ This is a test version. App blocking only works on Android, and the timer for yo
 
 - **Android phone:** open the newest green run under **Actions > Android**, download `Zincintic Version X.X`, unzip it and install the APK.
 - **Dev Mode:** `Zincintic Dev Version X.X` from the same run is a second app, Zincintic Dev, with its own save and a DEV button that unlocks everything. In a browser: `EXPO_PUBLIC_DEV_MODE=1 npm run web`.
-- **Timer on a Windows computer:** `Zincintic Timer Version X.X` from the newest green run under **Actions > Desktop**. Type the code it shows into Settings in the game. For development: `npm install` here and in `desktop/`, then `npm start` there.
+- **Timer on a Windows computer:** `Zincintic Timer Version X.X` from the newest green run under **Actions > Desktop**. If Windows doesn't let the installer run, use the one named "no installer" and open `Zincintic Timer.exe` in it. Type the code it shows into Settings in the game. For development: `npm install` here and in `desktop/`, then `npm start` there.
 - **Browser, without app blocking:** `npm install`, then `npm run web`.
 
 ## Where things are
@@ -39,6 +39,8 @@ scripts/              The check that runs on an Android emulator
 | What | Where |
 | --- | --- |
 | The version | `version` in `app.json`, 0.1 higher for every new build |
+| How long it takes to finish the game | Costs in `src/game/items/materials.ts` and `MERGE_COST` in `items.ts`. `tests/world/completion.test.ts` measures it |
+| Daily and weekly missions | The two lists in `src/game/study/bounties.ts` |
 | Any picture | `src/art/`, explained in `src/art/README.md` |
 | Colors and fonts | `src/ui/shared/theme.ts`, and `src/art/art.ts` for the effects |
 | The shape and outline colors of characters in a fight | `BODIES` in `src/ui/fight/Battlefield.tsx` |

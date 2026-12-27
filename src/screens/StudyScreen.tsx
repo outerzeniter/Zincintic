@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { StyleSheet, View } from 'react-native';
 
 import { expectedReward } from '../game/items/rewards.ts';
 import { isUnlocked, pausesFor, type Save } from '../game/save/save.ts';
@@ -98,6 +99,8 @@ function StudyControls({ save, dispatch, onStart, onChooseApps }: Props) {
   const [mode, setMode] = useState<'deep' | 'pulse'>('deep');
   const [pulses, setPulses] = useState(4);
   const [newSubject, setNewSubject] = useState('');
+  /** Asked before a subject is deleted. */
+  const [deleting, setDeleting] = useState<string | null>(null);
   const permissions = useBlockerPermissions();
 
   const { pulse } = save;
@@ -196,6 +199,18 @@ function StudyControls({ save, dispatch, onStart, onChooseApps }: Props) {
         selected={save.subject ?? ''}
         onSelect={(subject) => dispatch({ type: 'chooseSubject', subject: subject || null })}
       />
+      {save.subject && save.subject !== deleting && (
+        <Button small kind="secondary" label={`Delete ${save.subject}`} onPress={() => setDeleting(save.subject)} />
+      )}
+      {save.subject && save.subject === deleting && (
+        <>
+          <Body>Delete {save.subject}? Tasks lose this subject, but your study log keeps it.</Body>
+          <View style={styles.choices}>
+            <Button small kind="secondary" label="Keep it" onPress={() => setDeleting(null)} />
+            <Button small label="Delete" onPress={() => dispatch({ type: 'deleteSubject', subject: deleting })} />
+          </View>
+        </>
+      )}
       <Field
         label="Add a subject"
         value={newSubject}
@@ -260,3 +275,7 @@ function blockingSummary(count: number, permissions: { overlay: boolean; usage: 
   }
   return `${apps} blocked while you study.`;
 }
+
+const styles = StyleSheet.create({
+  choices: { flexDirection: 'row', gap: 8 },
+});

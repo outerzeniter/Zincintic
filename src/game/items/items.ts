@@ -139,7 +139,7 @@ export const EVOLVED_ITEMS = ITEM_LIST.filter((item) => item.from);
 
 /** Level both items need, and the parts it costs, to merge them. */
 export const MERGE_LEVEL = 3;
-export const MERGE_COST = 40;
+export const MERGE_COST = 250;
 
 export const BASE_HEALTH = 32;
 

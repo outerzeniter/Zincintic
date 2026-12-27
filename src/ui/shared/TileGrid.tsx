@@ -11,6 +11,8 @@ export type Tile = {
   /** One more line, such as "Equipped". */
   note?: string;
   highlight?: boolean;
+  /** Takes a whole row, for a wide picture. */
+  wide?: boolean;
   /** Leave out for something that hasn't been found yet. */
   onPress?: () => void;
 };
@@ -19,7 +21,7 @@ export type Tile = {
 export function TileGrid({ tiles }: { tiles: Tile[] }) {
   return (
     <View style={styles.grid}>
-      {tiles.map(({ id, name, picture, note, highlight, onPress }) => (
+      {tiles.map(({ id, name, picture, note, highlight, wide, onPress }) => (
         <Press
           key={id}
           outlined
@@ -28,7 +30,7 @@ export function TileGrid({ tiles }: { tiles: Tile[] }) {
           accessibilityState={{ disabled: !onPress }}
           disabled={!onPress}
           onPress={onPress}
-          style={({ pressed }) => [styles.tile, highlight && styles.highlight, !onPress && styles.unknown, pressed && styles.pressed]}
+          style={({ pressed }) => [styles.tile, wide && styles.wide, highlight && styles.highlight, !onPress && styles.unknown, pressed && styles.pressed]}
         >
           <View style={styles.picture}>{picture}</View>
           <Text style={styles.name} numberOfLines={2}>
@@ -55,6 +57,7 @@ const styles = StyleSheet.create({
     borderColor: colors.heading,
     backgroundColor: colors.panel,
   },
+  wide: { width: '100%' },
   highlight: { borderColor: colors.accent, backgroundColor: colors.accentFill },
   unknown: { borderColor: colors.line, borderStyle: 'dashed', opacity: 0.7 },
   pressed: { backgroundColor: colors.accentFill },

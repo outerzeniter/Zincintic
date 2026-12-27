@@ -48,7 +48,7 @@ function choices<T extends string>(id: string, options: [T, string][], onChoose:
   };
 }
 
-const { change, openSettings, close, openMenu, onView } = window.zincintic;
+const { change, openSettings, close, openMenu, onView, setNarrow } = window.zincintic;
 const markTheme = choices<Settings['theme']>(
   'themes',
   [['auto', 'Auto'], ...Object.entries(THEMES).map(([id, { name }]) => [id, name] as [keyof typeof THEMES, string])],
@@ -57,34 +57,47 @@ const markTheme = choices<Settings['theme']>(
 const markLock = choices<'lock' | 'unlock'>('locks', [['lock', 'Lock'], ['unlock', 'Unlock']], (id) =>
   change({ locked: id === 'lock' }),
 );
+const markSize = choices<Settings['size']>('sizes', [['normal', 'Normal'], ['small', 'Small']], (size) => change({ size }));
+find('lock').addEventListener('click', () => change({ locked: !view?.settings.locked }));
 find('corner').addEventListener('click', () => change({ corner: null }));
 find('gear').addEventListener('click', () => openSettings(!view?.settingsOpen));
 find('close').addEventListener('click', close);
 
 let view: View | null = null;
+let narrow = false;
 
 function draw() {
   if (!view) return;
   const { code, connected, heard, settings, settingsOpen } = view;
-  const { locked, theme } = settings;
+  const { locked, theme, size } = settings;
+  const small = size === 'small' && !settingsOpen;
   const themed = theme === 'auto' ? (heard?.message.circuit ?? 'starter') : theme;
   for (const [name, color] of Object.entries(colorsOf(themed))) page.style.setProperty(`--${name}`, color);
   markTheme(theme);
   markLock(locked ? 'lock' : 'unlock');
+  markSize(size);
+  find('lock').ariaLabel = find('lock').title = locked ? 'Unlock' : 'Lock';
+  find('shackle').setAttribute('d', locked ? 'M8 11V7a4 4 0 0 1 8 0v4' : 'M8 11V7a4 4 0 0 1 7.5-2');
   find('settings').hidden = !settingsOpen;
   find('timer').hidden = settingsOpen;
   find('corner').hidden = !settings.corner;
   find('gear').ariaExpanded = String(settingsOpen);
   page.classList.toggle('unlocked', !locked);
+  page.classList.toggle('small', small);
 
   const shown = heard && shownAt(heard.message, heard.since, Date.now());
   const pairing = view.showCode || !shown || shown.state === 'off';
   const look = pairing ? null : LOOKS[shown.state];
   const offline = connected ? '' : 'No connection. Trying again.';
+  // The small box has no room to say this.
+  page.title = small && offline ? offline : '';
+  page.classList.toggle('offline', !connected);
 
-  set(label, look ? look.label : 'Your code for the Zincintic app');
+  set(label, look ? look.label : small ? 'Zincintic code' : 'Your code for the Zincintic app');
   set(time, look ? (look.words ?? formatClock(shown!.left)) : showCode(code));
   time.className = look ? (look.words ? 'words' : '') : 'code';
+  const fits = /^\d\d?:\d\d$/.test(time.textContent!);
+  if (fits !== narrow) setNarrow((narrow = fits));
   set(note, offline || (look ? (locked ? '' : 'Drag to move') : 'On your phone: in Zincintic Settings'));
   const total = look?.clock ? shown!.total : 0;
   bar.hidden = total === 0;
@@ -106,6 +119,8 @@ const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const outline = find('outline');
 const ghost = find('ghost');
 
+let next: ReturnType<typeof setTimeout>;
+
 function glitch(framesLeft: number) {
   const { clientWidth: width, clientHeight: height } = page;
   const path = (jag: number) => jaggedOutline(width, height, jag, Math.random);
@@ -114,7 +129,11 @@ function glitch(framesLeft: number) {
   ghost.setAttribute('d', calm ? '' : path(GLITCH_JAG));
   ghost.setAttribute('transform', `translate(${Math.random() < 0.5 ? -3 : 3})`);
   if (still) return;
-  if (calm) setTimeout(glitch, 700 + Math.random() * 1800, 5);
-  else setTimeout(glitch, 70, framesLeft - 1);
+  if (calm) next = setTimeout(glitch, 700 + Math.random() * 1800, 5);
+  else next = setTimeout(glitch, 70, framesLeft - 1);
 }
 glitch(0);
+addEventListener('resize', () => {
+  clearTimeout(next);
+  glitch(0);
+});

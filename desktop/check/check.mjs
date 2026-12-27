@@ -213,6 +213,36 @@ await page.waitForTimeout(300);
 assert.deepEqual(await boundsNow(), closed);
 pass('it can go back to the corner');
 
+await click('Settings');
+await click('Small', 'radio');
+await click('Settings');
+await page.waitForTimeout(400);
+const small = await boundsNow();
+assert.ok(small.width < 180 && small.height < 85);
+assert.deepEqual([small.x + small.width, small.y + small.height], [closed.x + closed.width, closed.y + closed.height]);
+for (const [state, left, name] of [['studying', 5000, 'hours'], ['studying', 1500, 'minutes'], ['charged', 0, 'charged'], ['off', 0, 'code']]) {
+  await say(relay, code, state, left, 6000, 'coolant');
+  await page.waitForTimeout(400);
+  await shot(`9-small-${name}`);
+  // Nothing is cut off, and the buttons don't cover the time.
+  const [time, lock] = await Promise.all(['time', 'lock'].map((id) => page.evaluate((each) => {
+    const range = document.createRange();
+    range.selectNodeContents(document.getElementById(each));
+    const { left: from, right: to } = range.getBoundingClientRect();
+    return { from, to };
+  }, id)));
+  assert.ok(time.from > 5 && time.to <= lock.from, JSON.stringify({ name, time, lock }));
+}
+await click('Unlock');
+await page.waitForTimeout(300);
+await shot('9-small-unlocked');
+assert.equal(await page.getByRole('button', { name: 'Lock', exact: true }).count(), 1);
+await click('Lock');
+assert.equal(await page.getByRole('button').count(), 3);
+await say(relay, code, 'studying', 1500, 1500);
+await until('time', /^2[45]:/);
+pass('the small box has the time and three buttons, and nothing overlaps');
+
 const ended = app.waitForEvent('close');
 await click('Disconnect and close');
 await ended;

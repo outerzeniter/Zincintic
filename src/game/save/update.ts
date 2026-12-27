@@ -21,6 +21,7 @@ import {
   canUpgrade,
   canMerge,
   isIdle,
+  type SectionPage,
 } from './save.ts';
 import type { Settings } from './settings.ts';
 import { readCalendar, addEvents, placeTask } from './tasks.ts';
@@ -49,6 +50,7 @@ export type Action =
   | { type: 'unequip'; item: ItemId }
   | { type: 'addSubject'; name: string }
   | { type: 'chooseSubject'; subject: string | null }
+  | { type: 'deleteSubject'; subject: string }
   | { type: 'addTask'; task: NewTask; now: number }
   | { type: 'chooseTask'; id: string | null }
   | { type: 'moveTask'; id: string; by: 1 | -1 }
@@ -59,6 +61,7 @@ export type Action =
   | { type: 'addEvent'; id: string; now: number }
   | { type: 'forgetCalendar' }
   | { type: 'claimBounty'; id: string; now: number }
+  | { type: 'visit'; page: SectionPage }
   | { type: 'setBlockedApps'; ids: string[] }
   | { type: 'changeSettings'; changes: Partial<Settings> };
 
@@ -171,6 +174,17 @@ export function update(save: Save, action: Action): Save {
     case 'chooseSubject':
       return { ...save, subject: action.subject, taskId: null };
 
+    case 'deleteSubject': {
+      const { subject } = action;
+      // The study log keeps it, because that time was still studied.
+      return {
+        ...save,
+        subjects: save.subjects.filter((other) => other !== subject),
+        subject: save.subject === subject ? null : save.subject,
+        tasks: save.tasks.map((task) => (task.subject === subject ? { ...task, subject: null } : task)),
+      };
+    }
+
     case 'addTask': {
       const task: Task = { ...action.task, studied: 0, done: false };
       return { ...save, tasks: placeTask(save.tasks, task, action.now) };
@@ -221,6 +235,8 @@ export function update(save: Save, action: Action): Save {
       if (!bounty || bounty.progress < bounty.goal || save.claimed.includes(bounty.id)) return save;
       return { ...save, parts: save.parts + bounty.reward, claimed: [...save.claimed, bounty.id] };
     }
+    case 'visit':
+      return save.visited.includes(action.page) ? save : { ...save, visited: [...save.visited, action.page] };
     case 'changeSettings':
       return { ...save, settings: { ...save.settings, ...action.changes } };
     case 'setBlockedApps':

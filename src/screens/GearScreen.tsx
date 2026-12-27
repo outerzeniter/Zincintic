@@ -1,18 +1,21 @@
 import { useState } from 'react';
-import { ScrollView, StyleSheet } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { CLASS_ART } from '../art/items/index.ts';
 import { EVOLVED_ITEMS, type ItemId, ITEMS, type Slot, SLOTS } from '../game/items/items.ts';
 import { canMerge, canUpgradeAny, type Save } from '../game/save/save.ts';
 import type { Action } from '../game/save/update.ts';
-import { ItemArt } from '../ui/items/ItemArt';
+import { useFirstVisit } from '../hooks/useFirstVisit';
+import { isWide, ItemArt } from '../ui/items/ItemArt';
 import { ItemPage } from '../ui/items/ItemPage';
 import { PartsBox } from '../ui/items/PartsBox';
 import { AsciiArt } from '../ui/shared/AsciiArt';
-import { Body, ChoiceRow, Heading, Title } from '../ui/shared/components';
+import { Body, ChoiceRow, Heading, Note, Title } from '../ui/shared/components';
 import { DropDown } from '../ui/shared/DropDown';
+import { Frame } from '../ui/shared/Frame';
 import { Sheet } from '../ui/shared/Sheet';
 import { type Tile, TileGrid, UnknownPicture } from '../ui/shared/TileGrid';
+import { colors, fonts } from '../ui/shared/theme';
 
 const PAGES: { id: Page; name: string; slots: Slot[] }[] = [
   { id: 'weapons', name: 'Weapons', slots: ['weapon'] },
@@ -30,6 +33,7 @@ type Props = { save: Save; dispatch: (action: Action) => void };
 export function GearScreen({ save, dispatch }: Props) {
   const [page, setPage] = useState<Page>('weapons');
   const [viewed, setViewed] = useState<ItemId | null>(null);
+  const firstOpens = useFirstVisit(`gear ${page}`, save, dispatch);
 
   const tileOf = (id: ItemId, note?: string): Tile => ({
     id,
@@ -41,8 +45,16 @@ export function GearScreen({ save, dispatch }: Props) {
 
   return (
     <ScrollView contentContainerStyle={styles.content}>
-      <Title>Gear</Title>
-      <Body>You have {save.parts} parts. Tap an item to equip or upgrade it.</Body>
+      <View style={styles.top}>
+        <View style={styles.grow}>
+          <Title>Gear</Title>
+        </View>
+        <Frame color={colors.accent} fill={colors.accentFill} glitching={false} style={styles.parts}>
+          <Text style={styles.partsName}>Parts</Text>
+          <Text style={styles.partsCount}>{save.parts}</Text>
+        </Frame>
+      </View>
+      <Note>Tap an item to equip or upgrade it.</Note>
       <PartsBox owned={save.materials} />
       <Heading>Equipped</Heading>
       <TileGrid
@@ -53,8 +65,14 @@ export function GearScreen({ save, dispatch }: Props) {
       />
       <Heading>Everything you own</Heading>
       <ChoiceRow label="Gear page" options={PAGES} selected={page} onSelect={setPage} />
-      {/* The key opens the right section again when another page is chosen. */}
-      <Sections key={page} slots={PAGES.find(({ id }) => id === page)!.slots} save={save} tileOf={tileOf} />
+      {/* The key closes the sections again when another page is chosen. */}
+      <Sections
+        key={page}
+        slots={PAGES.find(({ id }) => id === page)!.slots}
+        save={save}
+        tileOf={tileOf}
+        startsOpen={firstOpens}
+      />
       <Sheet
         // A merge shows the new item from the top.
         key={viewed}
@@ -68,19 +86,18 @@ export function GearScreen({ save, dispatch }: Props) {
   );
 }
 
-type SectionsProps = { slots: Slot[]; save: Save; tileOf: (id: ItemId, note?: string) => Tile };
+type SectionsProps = { slots: Slot[]; save: Save; tileOf: (id: ItemId, note?: string) => Tile; startsOpen: boolean };
 
-/** The items for these slots, by class. The class of what you wear starts open. */
-function Sections({ slots, save, tileOf }: SectionsProps) {
+/** The items for these slots, by class. */
+function Sections({ slots, save, tileOf, startsOpen }: SectionsProps) {
   const owned = Object.keys(save.items).filter((id) => slots.includes(ITEMS[id].slot));
   const isWorn = (id: ItemId) => save.loadout[ITEMS[id].slot] === id;
   const classes = [...new Set(Object.values(ITEMS).map(({ itemClass }) => itemClass))].filter((itemClass) =>
     owned.some((id) => ITEMS[id].itemClass === itemClass),
   );
-  const [open] = useState(() => ITEMS[owned.find(isWorn) ?? owned[0]]?.itemClass);
   if (owned.length === 0) return <Body>You haven't found anything like this yet.</Body>;
 
-  return classes.map((itemClass) => {
+  return classes.map((itemClass, index) => {
     const items = owned.filter((id) => ITEMS[id].itemClass === itemClass);
     const ready = items.filter((id) => chanceFor(save, id)).length;
     return (
@@ -89,12 +106,13 @@ function Sections({ slots, save, tileOf }: SectionsProps) {
         title={itemClass}
         note={`${items.length} owned${ready > 0 ? `, ${ready} to upgrade` : ''}`}
         icon={<AsciiArt art={CLASS_ART[itemClass].picture} maxFontSize={6} style={styles.icon} />}
-        startsOpen={itemClass === open}
+        startsOpen={startsOpen && index === 0}
       >
         <TileGrid
           tiles={items.map((id) => ({
             ...tileOf(id, isWorn(id) ? 'Equipped' : chanceFor(save, id)),
             highlight: isWorn(id),
+            wide: isWide(id),
           }))}
         />
       </DropDown>
@@ -110,6 +128,11 @@ function chanceFor(save: Save, id: ItemId): string | undefined {
 
 const styles = StyleSheet.create({
   content: { padding: 20, gap: 14 },
+  top: { flexDirection: 'row', alignItems: 'center' },
+  grow: { flex: 1 },
+  parts: { flexDirection: 'row', alignItems: 'baseline', gap: 8, paddingHorizontal: 16, paddingVertical: 10 },
+  partsName: { color: colors.muted, fontFamily: fonts.body, fontSize: 14 },
+  partsCount: { color: colors.accent, fontFamily: fonts.heading, fontSize: 18 },
   picture: { flex: 1 },
   icon: { width: 56, height: 44 },
 });

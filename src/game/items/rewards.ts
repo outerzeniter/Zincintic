@@ -48,8 +48,8 @@ export function expectedReward({ circuit, room, minutes, eased = 0 }: Opened, to
   };
 }
 
-/** A session worth this many parts always finds an item. */
-const WORTH_AN_ITEM = 14;
+/** A session worth this many parts, about 40 minutes, always finds an item. */
+const WORTH_AN_ITEM = 18;
 const MOST_ITEMS = 2;
 const CREATURE_CHANCE = 0.45;
 

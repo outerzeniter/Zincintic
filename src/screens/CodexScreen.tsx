@@ -11,11 +11,13 @@ import { roleById, ROLES } from '../game/fight/roles.ts';
 import { STATUSES } from '../game/fight/statuses.ts';
 import { type Item, type ItemId, ITEMS } from '../game/items/items.ts';
 import { MATERIALS } from '../game/items/materials.ts';
-import type { Save } from '../game/save/save.ts';
+import { type Save, SECTION_PAGES } from '../game/save/save.ts';
+import type { Action } from '../game/save/update.ts';
 import { CIRCUITS, circuitById } from '../game/world/circuits.ts';
 import { type Creature, CREATURES } from '../game/world/creatures.ts';
+import { useFirstVisit } from '../hooks/useFirstVisit';
 import { Reactions } from '../ui/fight/Reactions';
-import { ItemArt } from '../ui/items/ItemArt';
+import { isWide, ItemArt } from '../ui/items/ItemArt';
 import { ItemPage } from '../ui/items/ItemPage';
 import { AsciiArt } from '../ui/shared/AsciiArt';
 import { coloredText } from '../ui/shared/coloredText';
@@ -37,24 +39,32 @@ const PAGES = [
 
 type Page = (typeof PAGES)[number]['id'];
 
-export function CodexScreen({ save }: { save: Save }) {
+type Props = { save: Save; dispatch: (action: Action) => void };
+
+export function CodexScreen({ save, dispatch }: Props) {
   const [page, setPage] = useState<Page>('weapons');
+  const firstOpens = useFirstVisit(SECTION_PAGES.find((id) => id === `codex ${page}`), save, dispatch);
 
   return (
     <ScrollView contentContainerStyle={styles.content}>
       <Title>Codex</Title>
       <ChoiceRow label="Codex page" options={[...PAGES]} selected={page} onSelect={setPage} />
       {page === 'creatures' ? (
-        <Creatures found={save.creatures} />
+        <Creatures found={save.creatures} startsOpen={firstOpens} />
       ) : page === 'enemies' ? (
-        <Enemies beaten={save.beaten} />
+        <Enemies beaten={save.beaten} startsOpen={firstOpens} />
       ) : page === 'parts' ? (
         <Parts save={save} />
       ) : page === 'synthesis' ? (
         <Synthesis />
       ) : (
         // The key closes the sections again when another page is opened.
-        <Items key={page} items={Object.values(ITEMS).filter((item) => pageOf(item) === page)} save={save} />
+        <Items
+          key={page}
+          items={Object.values(ITEMS).filter((item) => pageOf(item) === page)}
+          save={save}
+          startsOpen={firstOpens}
+        />
       )}
     </ScrollView>
   );
@@ -65,7 +75,7 @@ function pageOf({ slot }: Item): Page {
   return slot === 'tool' ? 'tools' : 'armor';
 }
 
-function Items({ items, save }: { items: Item[]; save: Save }) {
+function Items({ items, save, startsOpen }: { items: Item[]; save: Save; startsOpen: boolean }) {
   const classes = [...new Set(items.map(({ itemClass }) => itemClass))];
   const [viewed, setViewed] = useState<ItemId | null>(null);
   // Items used up in a merge still count as found.
@@ -83,7 +93,7 @@ function Items({ items, save }: { items: Item[]; save: Save }) {
             title={itemClass}
             note={`${members.filter(isFound).length} of ${members.length}`}
             icon={<AsciiArt art={CLASS_ART[itemClass].picture} maxFontSize={6} style={styles.icon} />}
-            startsOpen={index === 0}
+            startsOpen={startsOpen && index === 0}
           >
             <TileGrid
               tiles={members.map((item) =>
@@ -91,6 +101,7 @@ function Items({ items, save }: { items: Item[]; save: Save }) {
                   ? {
                       id: item.id,
                       name: item.name,
+                      wide: isWide(item.id),
                       picture: <ItemArt id={item.id} animated={false} maxFontSize={9} style={styles.tile} />,
                       onPress: () => setViewed(item.id),
                     }
@@ -137,7 +148,7 @@ function Parts({ save }: { save: Save }) {
   );
 }
 
-function Creatures({ found }: { found: string[] }) {
+function Creatures({ found, startsOpen }: { found: string[]; startsOpen: boolean }) {
   const [viewed, setViewed] = useState<Creature | null>(null);
   return (
     <>
@@ -152,7 +163,7 @@ function Creatures({ found }: { found: string[] }) {
             title={circuit.name}
             icon={<CircuitIcon id={circuit.id} size={30} />}
             note={`${members.filter(({ id }) => found.includes(id)).length} of ${members.length}`}
-            startsOpen={index === 0}
+            startsOpen={startsOpen && index === 0}
           >
             <TileGrid
               tiles={members.map((creature) =>
@@ -189,7 +200,7 @@ const ENEMY_GROUPS: { id: string; name: string; has: (enemy: Enemy) => boolean }
   { id: 'boss', name: 'Bosses', has: ({ rank }) => rank === 'boss' },
 ];
 
-function Enemies({ beaten }: { beaten: string[] }) {
+function Enemies({ beaten, startsOpen }: { beaten: string[]; startsOpen: boolean }) {
   const [viewed, setViewed] = useState<Enemy | null>(null);
   const enemies = Object.values(ENEMIES);
   return (
@@ -204,7 +215,7 @@ function Enemies({ beaten }: { beaten: string[] }) {
             key={id}
             title={name}
             note={`${members.filter((enemy) => beaten.includes(enemy.id)).length} of ${members.length}`}
-            startsOpen={index === 0}
+            startsOpen={startsOpen && index === 0}
           >
             <TileGrid
               tiles={members.map((enemy) =>

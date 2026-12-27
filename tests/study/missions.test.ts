@@ -4,7 +4,7 @@ import { describe, test } from 'node:test';
 import { sessionWorth } from '../../src/game/items/rewards.ts';
 import { NEW_SAVE } from '../../src/game/save/save.ts';
 import type { Action } from '../../src/game/save/update.ts';
-import { bountiesFor, TIERS } from '../../src/game/study/bounties.ts';
+import { bountiesFor, DAILY, TIERS, WEEKLY } from '../../src/game/study/bounties.ts';
 import {
   addDays, dayName, dayOf, daysBetween, monthName, readTime, startOfMonth, timeName, weekOf, weeksOf,
 } from '../../src/game/study/dates.ts';
@@ -108,7 +108,7 @@ describe('mission board', () => {
 
   test('bounties pay at least 10 parts, and at least what their sessions earn', () => {
     const seen = new Map<string, number[]>();
-    for (let i = 0; i < 90; i++) {
+    for (let i = 0; i < 7 * WEEKLY.length; i++) {
       const day = addDays(TODAY, i);
       const [first] = [bountiesFor([], day, [])];
       for (const { id } of first) {
@@ -121,7 +121,7 @@ describe('mission board', () => {
         }));
       }
     }
-    assert.equal(seen.size, 9);
+    assert.equal(seen.size, DAILY.length + WEEKLY.length);
     for (const [key, rewards] of seen) {
       assert.ok(rewards[0] >= 10, key);
       assert.ok(rewards.every((reward, i) => i === 0 || reward > rewards[i - 1]), key);
@@ -136,6 +136,50 @@ describe('mission board', () => {
       const log = [{ ...quick, endedAt: NOW + i * 24 * 60 * MINUTE }];
       assert.ok(bountiesFor(log, day, []).every(({ progress, goal }) => progress < goal), day);
     }
+  });
+
+  test('at least 25 daily and 25 weekly bounties take turns, and none returns before all have been there', () => {
+    for (const [kinds, period, days] of [[DAILY, 'daily', 1], [WEEKLY, 'weekly', 7]] as const) {
+      assert.ok(kinds.length >= 25);
+      const keys = Array.from({ length: kinds.length / 2 }, (_, turn) =>
+        bountiesFor([], addDays(TODAY, turn * days), []).filter((b) => b.period === period).map(({ id }) => id.split(' ')[2]),
+      ).flat();
+      assert.deepEqual([...keys].sort(), kinds.map(({ key }) => key).sort());
+      assert.equal(new Set(kinds.map(({ text }) => text('x'))).size, kinds.length);
+    }
+  });
+
+  test('bounties count the right sessions', () => {
+    const at = (hours: number, minutes: number, rest: Partial<LogEntry> = {}): LogEntry => ({
+      ...entry(0, minutes), endedAt: new Date(2026, 11, 26, hours).getTime(), ...rest,
+    });
+    const log = [
+      at(9, 30, { subject: 'Math', task: 'Quiz', beaten: ['a', 'b'] }),
+      at(13, 60, { subject: 'Art', beaten: ['a'] }),
+      at(17, 20, { beaten: ['a', 'b', 'c'] }),
+      at(20, 90, { subject: 'Math' }),
+    ];
+    const count = (kinds: typeof DAILY, key: string) => kinds.find((kind) => kind.key === key)!.count(log);
+    const daily = {
+      'sessions-50': 2, 'before-noon': 30, early: 30, afternoon: 80, evening: 90, 'after-school': 110, enemies: 3, 'one-subject': 120,
+      'two-subjects': 2, tasks: 1, 'two-longest': 150, 'three-longest': 180, 'parts-of-day': 3, 'tagged-sessions': 3, 'focus-time': 150, 'rooms-50': 1,
+    };
+    for (const [key, expected] of Object.entries(daily)) assert.equal(count(DAILY, key), expected, key);
+    // It was a Saturday.
+    const weekly = { weekend: 200, weekdays: 0, 'best-day': 200, 'morning-days': 1, 'evening-days': 1, 'double-days': 1, 'days-90': 1 };
+    for (const [key, expected] of Object.entries(weekly)) assert.equal(count(WEEKLY, key), expected, key);
+  });
+
+  test('a deleted subject leaves tasks, but stays in the log', () => {
+    const save = run(
+      NEW_SAVE,
+      { type: 'addSubject', name: 'Math' },
+      { type: 'addSubject', name: 'Art' },
+      { type: 'addTask', now: NOW, task: { id: 'q', title: 'Quiz', subject: 'Art', due: TODAY, minutes: 60 } },
+      ...study(25),
+      { type: 'deleteSubject', subject: 'Art' },
+    );
+    assert.deepEqual([save.subjects, save.subject, save.tasks[0].subject, save.log[0].subject], [['Math'], null, null, 'Art']);
   });
 
   test('there are always two different daily and two different weekly bounties', () => {

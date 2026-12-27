@@ -62,6 +62,15 @@ jobs:
           Start-Sleep 8
           if (-not (Get-Process 'Zincintic Timer' -ErrorAction SilentlyContinue)) { throw 'It did not start' }
           Write-Output "PASS it installs and starts from $($exe.FullName)"
+          # Installing a new version while the old one runs has to leave an app that opens.
+          Start-Process "dist/Zincintic Timer Version $env:VERSION.exe" -ArgumentList '/S' -Wait
+          Get-Process 'Zincintic Timer' -ErrorAction SilentlyContinue | Stop-Process -Force
+          Start-Sleep 2
+          $link = Get-ChildItem "$env:APPDATA/Microsoft/Windows/Start Menu" -Recurse -Filter 'Zincintic Timer.lnk' | Select-Object -First 1
+          Start-Process $link.FullName
+          Start-Sleep 8
+          if (-not (Get-Process 'Zincintic Timer' -ErrorAction SilentlyContinue)) { throw 'It did not start after installing twice' }
+          Write-Output 'PASS it opens from the Start menu after installing over a running copy'
           Add-Type -AssemblyName System.Windows.Forms, System.Drawing
           $screen = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
           $picture = New-Object System.Drawing.Bitmap $screen.Width, $screen.Height
@@ -71,6 +80,20 @@ jobs:
         with:
           name: Zincintic Timer Version ${{ env.VERSION }}
           path: desktop/dist/Zincintic Timer Version ${{ env.VERSION }}.exe
+      # The same app as a folder, for computers that don't let the installer run.
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Zincintic Timer Version ${{ env.VERSION }} (no installer)
+          path: desktop/dist/win-unpacked
+      - name: What Windows Security thinks of it
+        shell: pwsh
+        continue-on-error: true
+        run: |
+          $scanner = "$env:ProgramFiles/Windows Defender/MpCmdRun.exe"
+          & $scanner -SignatureUpdate | Select-Object -Last 2
+          foreach ($what in "dist/Zincintic Timer Version $env:VERSION.exe", 'dist/win-unpacked') {
+            & $scanner -Scan -ScanType 3 -File (Resolve-Path $what) -DisableRemediation
+          }
       - uses: actions/upload-artifact@v4
         if: always()
         with:

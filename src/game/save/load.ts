@@ -3,7 +3,7 @@
 import type { Upgrades } from '../items/items.ts';
 import { snapMinutes } from '../study/duration.ts';
 import { classById } from '../world/classes.ts';
-import { type Session, type Door, type Save, NEW_SAVE, pausesFor } from './save.ts';
+import { type Session, type Door, type Save, NEW_SAVE, pausesFor, SECTION_PAGES } from './save.ts';
 
 const MINUTE = 60_000;
 
@@ -23,6 +23,8 @@ export function loadSave(stored: string): Save {
     door: readDoor(save.door ?? NEW_SAVE.door),
     beaten: (save.beaten ?? []).map((id) => RENAMED_ENEMIES[id] ?? id),
     progress: { ...NEW_SAVE.progress, ...save.progress },
+    // Whoever played before this was added has seen them all.
+    visited: save.visited ?? [...SECTION_PAGES],
     settings: { ...NEW_SAVE.settings, ...save.settings },
   };
 }

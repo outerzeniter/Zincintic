@@ -88,7 +88,15 @@ export type Save = {
   /** Ids of the apps to block while studying. */
   blockedApps: string[];
   settings: Settings;
+  /** Pages with sections that were opened before. */
+  visited: SectionPage[];
 };
+
+/** The pages whose first section is open the first time you see them, to show that sections open. */
+export const SECTION_PAGES = [
+  'gear weapons', 'gear armor', 'gear tools', 'codex weapons', 'codex armor', 'codex tools', 'codex creatures', 'codex enemies',
+] as const;
+export type SectionPage = (typeof SECTION_PAGES)[number];
 
 /** A school calendar that tasks are read from. */
 export type Calendar = {
@@ -129,6 +137,7 @@ export const NEW_SAVE: Save = {
   claimed: [],
   blockedApps: [],
   settings: DEFAULT_SETTINGS,
+  visited: [],
 };
 
 /** How often a session can be paused: once, and once more for every full hour. */

@@ -4,7 +4,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { type Material, MATERIALS } from '../../game/items/materials.ts';
 import type { Save } from '../../game/save/save.ts';
 import { CIRCUITS, type CircuitId } from '../../game/world/circuits.ts';
-import { Name, Panel } from '../shared/components';
+import { Note } from '../shared/components';
 import { Frame } from '../shared/Frame';
 import { Press } from '../shared/Press';
 import { colors, fonts } from '../shared/theme';
@@ -17,6 +17,7 @@ export function PartsBox({ owned }: { owned: Save['materials'] }) {
   const countOf = ({ id }: Material) => owned[id] ?? 0;
   const grid = (materials: Material[]) => (
     <MaterialGrid
+      slim
       entries={materials.map((material) => ({ material, text: `× ${countOf(material)}`, dim: countOf(material) === 0 }))}
     />
   );
@@ -24,10 +25,10 @@ export function PartsBox({ owned }: { owned: Save['materials'] }) {
 
   return (
     <>
-      <Panel>
-        <Name>Parts for every item</Name>
+      <Frame glitching={false} style={styles.panel}>
+        <Text style={styles.title}>For every item</Text>
         {grid(MATERIALS.filter(({ circuit }) => !circuit))}
-      </Panel>
+      </Frame>
       <View style={styles.row}>
         {CIRCUITS.map(({ id, name }) => {
           const isOpen = id === open;
@@ -48,7 +49,7 @@ export function PartsBox({ owned }: { owned: Save['materials'] }) {
                 glitching={isOpen}
                 style={styles.box}
               >
-                <CircuitIcon id={id} size={34} />
+                <CircuitIcon id={id} size={24} />
                 <Text style={[styles.count, total === 0 && styles.none]}>× {total}</Text>
               </Frame>
             </Press>
@@ -56,11 +57,12 @@ export function PartsBox({ owned }: { owned: Save['materials'] }) {
         })}
       </View>
       {open && (
-        <Panel highlight>
-          <Name>Only from the {CIRCUITS.find(({ id }) => id === open)!.name}</Name>
+        <Frame color={colors.accent} style={styles.panel}>
+          <Text style={styles.title}>Only from the {CIRCUITS.find(({ id }) => id === open)!.name}</Text>
           {grid(partsOf(open))}
-        </Panel>
+        </Frame>
       )}
+      {!open && <Note>Tip: tap a Circuit's icon to see the parts you only find there.</Note>}
     </>
   );
 }
@@ -68,7 +70,9 @@ export function PartsBox({ owned }: { owned: Save['materials'] }) {
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', gap: 6 },
   circuit: { flex: 1 },
-  box: { alignItems: 'center', gap: 4, paddingVertical: 14 },
+  panel: { paddingHorizontal: 14, paddingVertical: 11, gap: 6 },
+  title: { color: colors.text, fontFamily: fonts.bold, fontSize: 14 },
+  box: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, minHeight: 48 },
   count: { color: colors.accent, fontFamily: fonts.bold, fontSize: 15 },
   none: { color: colors.muted },
 });

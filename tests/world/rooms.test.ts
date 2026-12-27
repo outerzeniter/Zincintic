@@ -58,16 +58,16 @@ describe('rooms and gear', () => {
   });
 
   test('each upgrade either strengthens an item or adds something to it', () => {
-    const rich: Save = { ...NEW_SAVE, parts: 30, materials: { wire: 1, capacitor: 2 } };
+    const rich: Save = { ...NEW_SAVE, parts: 100, materials: { wire: 1, capacitor: 5 } };
     const deckOf = (save: Save) => equipment(save.items, save.loadout).deck.map(describeCard);
     const stronger = update(rich, { type: 'upgrade', item: 'arc-blade', kind: 'enhance' });
-    assert.equal(stronger.parts, 20);
+    assert.equal(stronger.parts, 80);
     assert.equal(stronger.materials.wire, 0);
     assert.ok(deckOf(stronger).includes('7 damage') && !deckOf(rich).includes('7 damage'));
     const wider = update(stronger, { type: 'upgrade', item: 'arc-blade', kind: 'add' });
     assert.equal(wider.parts, 0, 'the second upgrade costs more');
     assert.equal(deckOf(wider).length, deckOf(rich).length + 1);
-    for (const poor of [{ ...rich, parts: 9 }, { ...rich, materials: { wire: 5 } }]) {
+    for (const poor of [{ ...rich, parts: 19 }, { ...rich, materials: { wire: 5 } }]) {
       assert.equal(update(poor, { type: 'upgrade', item: 'arc-blade', kind: 'add' }), poor);
     }
   });
@@ -75,7 +75,7 @@ describe('rooms and gear', () => {
   test('two upgraded items merge into an evolved one that replaces them', () => {
     const ready: Save = {
       ...NEW_SAVE,
-      parts: 45,
+      parts: 255,
       items: { ...STARTING_ITEMS, 'arc-blade': { enhanced: 1, added: 1 }, 'fuse-saber': { enhanced: 2, added: 0 } },
     };
     const merge: Action = { type: 'merge', into: 'plasma-edge' };

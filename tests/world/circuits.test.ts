@@ -192,11 +192,11 @@ describe('circuits', () => {
 
   test('later upgrades need a material from the Circuit an item was found in', () => {
     const first = upgradeCost('ice-drone', NOT_UPGRADED, 'enhance');
-    assert.deepEqual(first, { parts: 10, materials: { wire: 1 } });
+    assert.deepEqual(first, { parts: 20, materials: { wire: 1 } });
     const third = upgradeCost('ice-drone', { enhanced: 1, added: 1 }, 'enhance');
-    assert.deepEqual(third, { parts: 30, materials: { wire: 3, coolant: 1 } });
-    assert.ok(!canAfford({ parts: 99, materials: { wire: 9 } }, third));
-    assert.deepEqual(upgradeCost('ice-drone', { enhanced: 1, added: 1 }, 'add').materials, { capacitor: 3, 'thermal-paste': 1 });
+    assert.deepEqual(third, { parts: 180, materials: { wire: 12, coolant: 2 } });
+    assert.ok(!canAfford({ parts: 999, materials: { wire: 99 } }, third));
+    assert.deepEqual(upgradeCost('ice-drone', { enhanced: 1, added: 1 }, 'add').materials, { capacitor: 12, 'thermal-paste': 2 });
   });
 
   test('rewards only hold new things, and bosses always drop an item', () => {

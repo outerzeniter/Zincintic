@@ -178,7 +178,7 @@ function Screens({ save, dispatch }: ScreensProps) {
           />
         )}
         {tab === 'gear' && <GearScreen save={save} dispatch={dispatch} />}
-        {tab === 'codex' && <CodexScreen save={save} />}
+        {tab === 'codex' && <CodexScreen save={save} dispatch={dispatch} />}
       </View>
       <Tabs selected={tab} onSelect={setTab} marked={tabsToCheck(save)} />
     </>

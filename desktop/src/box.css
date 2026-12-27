@@ -184,6 +184,49 @@ button {
   text-decoration: underline;
 }
 
+/* The small box: the time, with the buttons in a column next to it. */
+.small body {
+  flex-direction: row-reverse;
+}
+.small header {
+  flex-direction: column-reverse;
+  justify-content: center;
+  padding: 0 9px 0 0;
+}
+.small header button {
+  height: 20px;
+  padding: 2px 5px;
+}
+.small h1,
+.small #bar,
+.small #note,
+.small #label {
+  display: none;
+}
+.small main {
+  padding: 0 0 0 12px;
+}
+.small #time {
+  font-size: 32px;
+  line-height: 36px;
+}
+.small #time.words {
+  font-size: 17px;
+  line-height: 20px;
+}
+.small #time.code {
+  font-size: 20px;
+  line-height: 24px;
+}
+.small #label:has(+ .code) {
+  display: block;
+  font-size: 11px;
+  line-height: 14px;
+}
+.small.offline #time {
+  opacity: 0.55;
+}
+
 p:empty,
 [hidden] {
   display: none !important;

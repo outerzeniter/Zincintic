@@ -11,6 +11,8 @@ const bridge = {
   openMenu: () => ipcRenderer.send('menu'),
   openSettings: (open: boolean) => ipcRenderer.send('openSettings', open),
   change: (changes: Partial<Settings>) => ipcRenderer.send('change', changes),
+  /** Whether the time is short enough for a narrow box, when it is small. */
+  setNarrow: (narrow: boolean) => ipcRenderer.send('narrow', narrow),
   /** Disconnects the phone and quits. */
   close: () => ipcRenderer.send('close'),
 };

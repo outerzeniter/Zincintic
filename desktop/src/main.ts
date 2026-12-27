@@ -10,9 +10,10 @@ import { channelOf, GOODBYE, newCode, readCode, RELAY, showCode } from '../../sr
 import { listen } from './relay.ts';
 import { DEFAULT_SETTINGS, type Settings, type View } from './view.ts';
 
-const WIDTH = 280;
-const HEIGHT = 136;
-const SETTINGS_HEIGHT = 262;
+const SIZES = { normal: { width: 280, height: 136 }, small: { width: 172, height: 72 } };
+/** The small box when it only shows minutes and seconds. */
+const NARROW = 134;
+const SETTINGS_SIZE = { width: 280, height: 326 };
 /** Space between the box and the edges of the screen. */
 const MARGIN = 10;
 /** How long closing waits for the relay. */
@@ -21,6 +22,7 @@ const GOODBYE_MS = 3000;
 const relay = process.env.ZINCINTIC_RELAY || RELAY;
 
 let view: View;
+let narrow = false;
 let box: BrowserWindow;
 let tray: Tray;
 let link: ReturnType<typeof listen>;
@@ -86,17 +88,17 @@ function connect(code: string) {
 
 /** Puts the box where it belongs: where it was dragged to, or the corner of the main screen above the taskbar. */
 function place() {
-  const { corner, locked } = view.settings;
+  const { corner, locked, size } = view.settings;
   const { workArea: area } = corner ? screen.getDisplayNearestPoint(corner) : screen.getPrimaryDisplay();
   const right = corner?.x ?? area.x + area.width - MARGIN;
   const bottom = corner?.y ?? area.y + area.height - MARGIN;
-  const height = view.settingsOpen ? SETTINGS_HEIGHT : HEIGHT;
+  const { width, height } = view.settingsOpen ? SETTINGS_SIZE : size === 'small' && narrow ? { ...SIZES.small, width: NARROW } : SIZES[size];
   // Never off the screen, even when a screen was unplugged or the settings need more room.
   const within = (value: number, from: number, to: number) => Math.round(Math.max(from, Math.min(value, to)));
   box.setBounds({
-    width: WIDTH,
+    width,
     height,
-    x: within(right - WIDTH, area.x, area.x + area.width - WIDTH),
+    x: within(right - width, area.x, area.x + area.width - width),
     y: within(bottom - height, area.y, area.y + area.height - height),
   });
   // While it is locked, clicking the box doesn't take the keyboard away from what you are typing in.
@@ -153,8 +155,7 @@ function start() {
   };
 
   box = new BrowserWindow({
-    width: WIDTH,
-    height: HEIGHT,
+    ...SIZES[view.settings.size],
     show: false,
     frame: false,
     transparent: true,
@@ -195,6 +196,10 @@ function start() {
     place();
   });
   ipcMain.on('change', (_event, changes: Partial<Settings>) => changeSettings(changes));
+  ipcMain.on('narrow', (_event, fits: boolean) => {
+    narrow = fits;
+    place();
+  });
   ipcMain.on('close', closeForGood);
   powerMonitor.on('resume', () => link.reconnect());
   connect(view.code);

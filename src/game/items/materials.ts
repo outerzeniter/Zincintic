@@ -21,16 +21,16 @@ export type Material = {
 };
 
 export const MATERIALS: Material[] = [
-  { id: 'wire', name: 'Wire', text: 'Copper, mostly untangled.', usedFor: 'enhance', rate: 0.1 },
-  { id: 'capacitor', name: 'Capacitor', text: 'Holds a charge and a grudge.', usedFor: 'add', rate: 0.07 },
-  { id: 'solder', name: 'Solder', text: 'Melts, sets, and never lets go.', circuit: 'starter', usedFor: 'enhance', rate: 0.05 },
-  { id: 'resistor', name: 'Resistor', text: 'It would rather not.', circuit: 'starter', usedFor: 'add', rate: 0.035 },
-  { id: 'coolant', name: 'Coolant', text: 'Blue, cold, and not a drink.', circuit: 'coolant', usedFor: 'enhance', rate: 0.05 },
-  { id: 'thermal-paste', name: 'Thermal paste', text: 'A pea-sized amount is plenty.', circuit: 'coolant', usedFor: 'add', rate: 0.035 },
-  { id: 'bio-gel', name: 'Bio-gel', text: 'Grows its own connections.', circuit: 'garden', usedFor: 'enhance', rate: 0.05 },
-  { id: 'photodiode', name: 'Photodiode', text: 'Turns toward the light, like a leaf.', circuit: 'garden', usedFor: 'add', rate: 0.035 },
-  { id: 'dark-fiber', name: 'Dark fiber', text: 'Laid years ago and never lit.', circuit: 'dark', usedFor: 'enhance', rate: 0.05 },
-  { id: 'flash-chip', name: 'Flash chip', text: 'It remembers what you forgot.', circuit: 'dark', usedFor: 'add', rate: 0.035 },
+  { id: 'wire', name: 'Wire', text: 'Copper, mostly untangled.', usedFor: 'enhance', rate: 0.09 },
+  { id: 'capacitor', name: 'Capacitor', text: 'Holds a charge and a grudge.', usedFor: 'add', rate: 0.09 },
+  { id: 'solder', name: 'Solder', text: 'Melts, sets, and never lets go.', circuit: 'starter', usedFor: 'enhance', rate: 0.045 },
+  { id: 'resistor', name: 'Resistor', text: 'It would rather not.', circuit: 'starter', usedFor: 'add', rate: 0.04 },
+  { id: 'coolant', name: 'Coolant', text: 'Blue, cold, and not a drink.', circuit: 'coolant', usedFor: 'enhance', rate: 0.045 },
+  { id: 'thermal-paste', name: 'Thermal paste', text: 'A pea-sized amount is plenty.', circuit: 'coolant', usedFor: 'add', rate: 0.04 },
+  { id: 'bio-gel', name: 'Bio-gel', text: 'Grows its own connections.', circuit: 'garden', usedFor: 'enhance', rate: 0.045 },
+  { id: 'photodiode', name: 'Photodiode', text: 'Turns toward the light, like a leaf.', circuit: 'garden', usedFor: 'add', rate: 0.04 },
+  { id: 'dark-fiber', name: 'Dark fiber', text: 'Laid years ago and never lit.', circuit: 'dark', usedFor: 'enhance', rate: 0.045 },
+  { id: 'flash-chip', name: 'Flash chip', text: 'It remembers what you forgot.', circuit: 'dark', usedFor: 'add', rate: 0.04 },
 ];
 
 /** How many of each material someone has, or something costs. */
@@ -64,20 +64,26 @@ export function homeOf(id: ItemId): CircuitId {
 
 export type Cost = { parts: number; materials: Materials };
 
-const PARTS_PER_LEVEL = 10;
-/** From this level on, upgrades also need a material from the item's own Circuit. */
+// With these costs, 'npm test' checks that finishing the game takes more than 65 hours of studying.
+// Upgrades cost 20, 80, 180, 320 and 500 parts.
+const FIRST_UPGRADE = 20;
+/** One wire or capacitor for this many parts. */
+const PARTS_PER_MATERIAL = 15;
+/** From this level on, upgrades also need a material from the item's own Circuit, 2 more each time. */
 const CIRCUIT_MATERIAL_FROM = 3;
+const CIRCUIT_MATERIALS = 2;
 
 /** What the next upgrade of this kind costs. */
 export function upgradeCost(id: ItemId, upgrades: Upgrades, kind: UpgradeKind): Cost {
   const level = levelOf(upgrades);
+  const parts = FIRST_UPGRADE * level ** 2;
   const materials: Materials = {};
   for (const { id: material, circuit, usedFor } of foundIn(homeOf(id))) {
     if (usedFor !== kind) continue;
-    const count = circuit ? level - CIRCUIT_MATERIAL_FROM + 1 : level;
+    const count = circuit ? CIRCUIT_MATERIALS * (level - CIRCUIT_MATERIAL_FROM + 1) : Math.floor(parts / PARTS_PER_MATERIAL);
     if (count > 0) materials[material] = count;
   }
-  return { parts: level * PARTS_PER_LEVEL, materials };
+  return { parts, materials };
 }
 
 export const canAfford = (owned: Cost, cost: Cost) =>
