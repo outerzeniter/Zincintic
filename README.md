@@ -6,7 +6,7 @@ App blocking only works on Android, and the timer for your computer only on Wind
 
 ## Try it
 
-The newest version for everyone is under [Releases](https://github.com/outerzeniter/Zincintic/releases). Newer builds for testing:
+The game isn't released yet. The Windows timer is under [Releases](https://github.com/outerzeniter/Zincintic/releases). Builds for testing:
 
 - **Android phone:** open the newest green run under **Actions > Android**, download `Zincintic Version X.X`, unzip it and install the APK.
 - **Dev Mode:** `Zincintic Dev Version X.X` from the same run is a second app, Zincintic Dev, with its own save and a DEV button that unlocks everything. In a browser: `EXPO_PUBLIC_DEV_MODE=1 npm run web`.
@@ -47,7 +47,7 @@ scripts/              Makes the sounds and icons, and the check that runs on an 
 | What | Where |
 | --- | --- |
 | The version | `version` in `app.json`, 0.1 higher for every new build |
-| Publishing a version | Every green Android run prepares a draft under Releases. Publish it there, then set `version` in `src/content/site.ts` of the website. Its words are in `.github/release-notes.md` |
+| Publishing a version | For the Windows timer: **Actions > Release draft > Run workflow** prepares a draft. Publish it under Releases, then set `version` in `src/content/site.ts` of the website. Its words are in `.github/release-notes.md` |
 | How long it takes to finish the game | Costs in `src/game/items/materials.ts` and `MERGE_COST` in `items.ts`. `tests/world/completion.test.ts` measures it |
 | Daily and weekly missions | The two lists in `src/game/study/bounties.ts` |
 | Any picture | `src/art/`, explained in `src/art/README.md` |

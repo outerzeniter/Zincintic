@@ -1,11 +1,10 @@
-# After every green Android run, prepares a release with the game and the timer. It stays a draft that only
-# the owner sees, until they open it under Releases and choose Publish. A published version isn't touched again.
+# Prepares a release with the newest green build of the Windows timer. The game isn't in it: that comes out later.
+# Start it by hand under Actions > Release draft > Run workflow. The release stays a draft that only the owner
+# sees, until they open it under Releases and choose Publish. A published version isn't touched again.
 name: Release draft
 
 on:
-  workflow_run:
-    workflows: [Android]
-    types: [completed]
+  workflow_dispatch:
 
 concurrency:
   group: release
@@ -16,19 +15,15 @@ permissions:
 
 jobs:
   draft:
-    if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push' && github.event.workflow_run.head_branch == github.event.repository.default_branch
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
-      ANDROID_RUN: ${{ github.event.workflow_run.id }}
-      COMMIT: ${{ github.event.workflow_run.head_sha }}
+      COMMIT: ${{ github.sha }}
       BRANCH: ${{ github.event.repository.default_branch }}
     steps:
       - uses: actions/checkout@v4
-        with:
-          ref: ${{ github.event.workflow_run.head_sha }}
       - run: |
           VERSION=$(node -p "require('./app.json').expo.version")
           TAG="v$VERSION"
@@ -37,8 +32,7 @@ jobs:
             exit 0
           fi
           DESKTOP_RUN=$(gh run list --workflow desktop.yml --branch "$BRANCH" --status success --limit 1 --json databaseId --jq '.[0].databaseId')
-          gh run download "$ANDROID_RUN" --name "Zincintic Version $VERSION" --dir files
           gh run download "$DESKTOP_RUN" --name "Zincintic Timer Version $VERSION" --dir files
           gh release delete "$TAG" --yes 2>/dev/null || true
-          gh release create "$TAG" files/* --draft --target "$COMMIT" --title "Zincintic $VERSION" --notes-file .github/release-notes.md
+          gh release create "$TAG" files/* --draft --target "$COMMIT" --title "Zincintic Timer $VERSION" --notes-file .github/release-notes.md
           echo "PASS draft $TAG has: $(gh release view "$TAG" --json assets --jq '[.assets[].name] | join(", ")')"
