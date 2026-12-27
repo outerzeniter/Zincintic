@@ -7,10 +7,13 @@ import { AppState, PermissionsAndroid, Platform, StyleSheet, View } from 'react-
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 
 import { focusBlocker } from './modules/focus-blocker';
-import { bountiesFor } from './src/game/bounties.ts';
-import { dayOf } from './src/game/dates.ts';
-import { EVOLVED_ITEMS } from './src/game/items.ts';
-import { type Action, canMerge, canUpgradeAny, type Save } from './src/game/save.ts';
+import { EVOLVED_ITEMS } from './src/game/items/items.ts';
+import { canMerge, canUpgradeAny, type Save } from './src/game/save/save.ts';
+import type { Action } from './src/game/save/update.ts';
+import { bountiesFor } from './src/game/study/bounties.ts';
+import { dayOf } from './src/game/study/dates.ts';
+import { useCalendar } from './src/hooks/useCalendar';
+import { useSave } from './src/hooks/useSave';
 import { BlockingScreen } from './src/screens/BlockingScreen';
 import { CodexScreen } from './src/screens/CodexScreen';
 import { FightScreen } from './src/screens/FightScreen';
@@ -19,11 +22,9 @@ import { MissionsScreen } from './src/screens/MissionsScreen';
 import { RewardScreen } from './src/screens/RewardScreen';
 import { StudyScreen } from './src/screens/StudyScreen';
 import { TimerScreen } from './src/screens/TimerScreen';
-import { CodeRain } from './src/ui/CodeRain';
-import { type TabId, Tabs } from './src/ui/Tabs';
-import { colors } from './src/ui/theme';
-import { useCalendar } from './src/useCalendar';
-import { useSave } from './src/useSave';
+import { CodeRain } from './src/ui/shared/CodeRain';
+import { type TabId, Tabs } from './src/ui/shared/Tabs';
+import { colors } from './src/ui/shared/theme';
 
 // Dev Mode is left out of the normal app when it is built, together with everything in src/dev.
 const DevMenu = process.env.EXPO_PUBLIC_DEV_MODE

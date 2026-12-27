@@ -1,7 +1,7 @@
 // The small icon of each effect, shown on cards and item pages. Each is a grid of 9 by 9 dots: a # is
-// filled in, anything else is empty. The colors come from EFFECT_TINTS in src/ui/coloredText.tsx.
+// filled in, anything else is empty. The colors come from EFFECT_TINTS in src/ui/shared/coloredText.tsx.
 
-import type { EffectId } from '../game/effects.ts';
+import type { EffectId } from '../game/fight/effects.ts';
 
 export const EFFECT_ICONS: Record<EffectId, string> = {
   // A sword

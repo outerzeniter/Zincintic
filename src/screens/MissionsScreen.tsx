@@ -1,18 +1,19 @@
 import { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
-import { bountiesFor, TIERS } from '../game/bounties.ts';
-import { circuitById } from '../game/circuits.ts';
-import { addDays, type Day, dayName, dayOf, END_OF_DAY, timeName, weekdayName } from '../game/dates.ts';
-import { formatMinutes } from '../game/duration.ts';
-import { whyNow } from '../game/navigator.ts';
-import { type Action, MOST_TASK_MINUTES, type Save, TIME_STEP } from '../game/save.ts';
-import { dueForReview, subjectMinutes, totalMinutes, weekMinutes } from '../game/studyLog.ts';
-import { Body, Button, ChoiceRow, Field, Heading, Meter, Name, Note, Panel, Title } from '../ui/components';
-import { DayPicker, DueText, timeFrom, TimePicker, typedTime } from '../ui/DuePicker';
-import { SchoolCalendar } from '../ui/SchoolCalendar';
-import { TimeSlider } from '../ui/TimeSlider';
-import type { CalendarSync } from '../useCalendar';
+import { MOST_TASK_MINUTES, type Save, TIME_STEP } from '../game/save/save.ts';
+import type { Action } from '../game/save/update.ts';
+import { bountiesFor, TIERS } from '../game/study/bounties.ts';
+import { addDays, type Day, dayName, dayOf, END_OF_DAY, timeName, weekdayName } from '../game/study/dates.ts';
+import { formatMinutes } from '../game/study/duration.ts';
+import { whyNow } from '../game/study/navigator.ts';
+import { dueForReview, subjectMinutes, totalMinutes, weekMinutes } from '../game/study/studyLog.ts';
+import { circuitById } from '../game/world/circuits.ts';
+import type { CalendarSync } from '../hooks/useCalendar';
+import { Body, Button, ChoiceRow, Field, Heading, Meter, Name, Note, Panel, Title } from '../ui/shared/components';
+import { DayPicker, DueText, timeFrom, TimePicker, typedTime } from '../ui/study/DuePicker';
+import { SchoolCalendar } from '../ui/study/SchoolCalendar';
+import { TimeSlider } from '../ui/study/TimeSlider';
 
 const PAGES = [
   { id: 'route', name: 'Navigator' },

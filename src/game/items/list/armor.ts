@@ -1,0 +1,166 @@
+import {
+  block, burn, charge, chill, cleanse, damage, draw, echo, heal, keep, poison, power, shock, thorns,
+  weaken,
+} from '../../fight/effects.ts';
+import type { Item } from '../items.ts';
+import { cards, perk, armor, ALL } from './make.ts';
+
+export const ARMOR_ITEMS: Item[] = [
+  armor(
+    'helmet', 'Visor Helm', 'Shows you a little more than your eyes would.',
+    cards(1, 'Focus Lens', 0, draw(1), block(2)),
+    perk('Clear View', 'fightStart', [draw(1)]),
+    cards(1, 'Zoom', 0, shock(4)),
+    perk('Target Lock', 'turnStart', [shock(2)], 2),
+  ),
+  armor(
+    'helmet', 'Antenna Helm', 'Picks up three stations and one warning.',
+    cards(1, 'Good Signal', 1, draw(3)),
+    perk('Five Bars', 'turnStart', [draw(2)], 3),
+    cards(1, 'Broadcast', 1, weaken(4, ALL)),
+    perk('Boosted', 'fightStart', [charge(1)]),
+  ),
+  armor(
+    'helmet', 'Scout Hood', 'Soft, dark and very quiet.',
+    cards(1, 'Lie Low', 0, block(4)),
+    perk('Unseen', 'fightStart', [weaken(3, ALL)]),
+    cards(1, 'Ambush', 1, damage(10)),
+    perk('Slip Away', 'hurt', [block(3)]),
+  ),
+  armor(
+    'helmet', 'Mirror Visor', 'They see themselves coming.',
+    cards(1, 'Reflect', 1, block(4), thorns(1)),
+    perk('Glare', 'hurt', [weaken(2, ALL)]),
+    cards(1, 'Double Image', 1, echo(1)),
+    perk('Polished', 'fightStart', [thorns(1)]),
+  ),
+  armor(
+    'helmet', 'Static Crown', 'Heavy is the head, and so is the hair standing on end.',
+    cards(1, 'Static', 0, shock(2, ALL)),
+    perk('Crackle', 'turnEnd', [damage(1, ALL)]),
+    cards(1, 'Thunderhead', 2, damage(9, ALL), shock(3, ALL)),
+    perk('Built Up', 'turnStart', [charge(1)], 3),
+  ),
+
+  armor(
+    'chest', 'Plated Vest', 'Four plates, eleven rivets, one previous owner.',
+    cards(4, 'Brace', 1, block(5)),
+    perk('Riveted', 'turnEnd', [block(1)]),
+    cards(1, 'Bulwark', 2, block(13)),
+    perk('Layered', 'fightStart', [keep(5)]),
+  ),
+  armor(
+    'chest', 'Coil Harness', 'Push it and it pushes back.',
+    cards(4, 'Recoil', 1, block(4), damage(2)),
+    perk('Kickback', 'hurt', [damage(4)]),
+    cards(1, 'Spring Back', 1, block(5), power(1)),
+    perk('Tension', 'attack', [power(1)], 5),
+  ),
+  armor(
+    'chest', 'Fiber Cloak', 'Light runs along every thread.',
+    cards(3, 'Fold', 1, block(4), draw(1)),
+    perk('Weave', 'support', [draw(1)], 3),
+    cards(1, 'Wrap', 0, block(4)),
+    perk('Insulated', 'turnStart', [cleanse(2)]),
+  ),
+  armor(
+    'chest', 'Bark Plate', 'It grew into the shape of someone. Close enough.',
+    cards(3, 'Harden', 1, block(6), heal(1)),
+    perk('Sap', 'turnStart', [heal(2)], 2),
+    cards(1, 'Overgrow', 2, block(10), heal(4)),
+    perk('Rough Bark', 'fightStart', [thorns(2)]),
+  ),
+  armor(
+    'chest', 'Thorn Mail', 'Hugs are out of the question.',
+    cards(3, 'Bristle', 1, block(4), thorns(1)),
+    perk('Needles', 'fightStart', [thorns(2)]),
+    cards(1, 'Quills', 1, damage(4, ALL), poison(2, ALL)),
+    perk('Regrow', 'hurt', [heal(1)]),
+  ),
+  armor(
+    'chest', 'Battery Vest', 'Do not get it wet. Do not ask what happens.',
+    cards(4, 'Bank Power', 1, block(5)),
+    perk('Reserve', 'fightStart', [charge(2)]),
+    cards(1, 'Discharge', 0, charge(1), damage(3)),
+    perk('Trickle', 'turnStart', [charge(1)], 3),
+  ),
+
+  armor(
+    'gauntlets', 'Grip Glove', 'Lets go when you do, and not before.',
+    cards(1, 'Firm Grip', 1, block(4), damage(4)),
+    perk('Hold On', 'fightStart', [keep(3)]),
+    cards(1, 'Crush', 2, damage(14)),
+    perk('Steady', 'attack', [block(5)], 4),
+  ),
+  armor(
+    'gauntlets', 'Knuckle Guard', 'Four small opinions, delivered at once.',
+    cards(1, 'Backhand', 1, damage(8)),
+    perk('Hit Harder', 'fightStart', [power(1)]),
+    cards(1, 'One Two', 1, damage(5, { times: 2 })),
+    perk('Momentum', 'attack', [power(1)], 5),
+  ),
+  armor(
+    'gauntlets', 'Wrist Coil', 'Warm on cold days. Too warm on others.',
+    cards(1, 'Overcharge', 0, charge(1)),
+    perk('Spare Loop', 'turnStart', [charge(1)], 4),
+    cards(1, 'Zap', 0, damage(4)),
+    perk('Hot Wires', 'attack', [burn(3)], 3),
+  ),
+  armor(
+    'gauntlets', 'Spike Cuffs', 'For people who talk with their hands.',
+    cards(1, 'Rake', 1, damage(3, { times: 3 })),
+    perk('Catch', 'hurt', [thorns(1)]),
+    cards(1, 'Impale', 2, damage(15, { pierce: true })),
+    perk('Rusty Tips', 'attack', [poison(3)], 4),
+  ),
+  armor(
+    'gauntlets', 'Relay Glove', 'The left one knows what the right one is doing.',
+    cards(1, 'Hand Off', 0, damage(3), draw(1)),
+    perk('Follow Up', 'attack', [draw(1)], 4),
+    cards(1, 'Repeat That', 1, echo(1), draw(1)),
+    perk('In Sync', 'support', [charge(1)], 4),
+  ),
+
+  armor(
+    'boots', 'Ground Boots', 'Thick soles. Lightning finds someone else.',
+    cards(1, 'Stand Firm', 1, block(8)),
+    perk('Planted', 'turnEnd', [block(4)], 2),
+    cards(1, 'Stomp', 1, damage(6, ALL)),
+    perk('Rooted', 'fightStart', [keep(5)]),
+  ),
+  armor(
+    'boots', 'Spring Boots', 'The first step is always further than you think.',
+    cards(1, 'Leap', 0, draw(1), block(2)),
+    perk('Bounce', 'turnStart', [draw(1)], 3),
+    cards(1, 'Drop Kick', 1, damage(9)),
+    perk('Running Start', 'fightStart', [charge(1)]),
+  ),
+  armor(
+    'boots', 'Quiet Boots', 'Nobody has ever reviewed them, because nobody heard.',
+    cards(1, 'Sidestep', 1, weaken(7)),
+    perk('Soft Steps', 'turnStart', [weaken(2)], 2),
+    cards(1, 'Sneak Attack', 1, damage(8, { pierce: true })),
+    perk('Vanishing Act', 'beaten', [block(5)]),
+  ),
+  armor(
+    'boots', 'Shadow Boots', 'They leave before you do.',
+    cards(1, 'Vanish', 1, weaken(6), draw(1)),
+    perk('Long Shadow', 'fightStart', [weaken(4, ALL)]),
+    cards(1, 'Shadow Strike', 1, damage(6), poison(3)),
+    perk('Umbra', 'support', [echo(1)], 5),
+  ),
+  armor(
+    'boots', 'Magnet Boots', 'Walk on walls, if the walls are steel.',
+    cards(1, 'Lock Down', 1, block(6), keep(2)),
+    perk('Stuck Fast', 'hurt', [block(4)]),
+    cards(1, 'Polarize', 1, shock(4, ALL)),
+    perk('Steel Floor', 'turnEnd', [block(1)]),
+  ),
+  armor(
+    'boots', 'Skid Boots', 'All speed, no brakes.',
+    cards(1, 'Slide', 0, weaken(3)),
+    perk('Black Ice', 'turnStart', [chill(2)], 2),
+    cards(1, 'Slide Tackle', 1, damage(6), chill(3)),
+    perk('Drift', 'support', [draw(1)], 3),
+  ),
+];

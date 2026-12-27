@@ -1,4 +1,4 @@
-// The pictures of creatures in the codex. They work the same way as src/art/enemies.ts.
+// The pictures of creatures in the codex. How to edit them: README.md in this folder.
 
 export const CREATURE_ART: Record<string, string> = {
   'copper-moth': String.raw`

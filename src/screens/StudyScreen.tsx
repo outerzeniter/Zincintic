@@ -1,18 +1,19 @@
 import { useState } from 'react';
 
-import { BREAK_STYLES } from '../game/breaks.ts';
-import { CIRCUITS, circuitById, openableRooms } from '../game/circuits.ts';
-import { classFor } from '../game/classes.ts';
-import { dailyChange } from '../game/daily.ts';
-import { dayOf } from '../game/dates.ts';
-import { formatMinutes, MAX_MINUTES, MIN_MINUTES, MINUTE_STEP } from '../game/duration.ts';
-import { expectedReward } from '../game/rewards.ts';
-import { type Action, isUnlocked, pausesFor, type Save } from '../game/save.ts';
-import { CircuitScreen } from '../ui/CircuitScreen';
-import { Body, Button, ChoiceRow, Field, Heading, Note, Stepper, Title } from '../ui/components';
-import { MaterialGrid } from '../ui/MaterialGrid';
-import { TimeSlider } from '../ui/TimeSlider';
-import { useBlockerPermissions } from '../useBlockerPermissions';
+import { expectedReward } from '../game/items/rewards.ts';
+import { isUnlocked, pausesFor, type Save } from '../game/save/save.ts';
+import type { Action } from '../game/save/update.ts';
+import { BREAK_STYLES } from '../game/study/breaks.ts';
+import { dayOf } from '../game/study/dates.ts';
+import { formatMinutes, MAX_MINUTES, MIN_MINUTES, MINUTE_STEP } from '../game/study/duration.ts';
+import { CIRCUITS, circuitById, openableRooms } from '../game/world/circuits.ts';
+import { classFor } from '../game/world/classes.ts';
+import { dailyChange } from '../game/world/daily.ts';
+import { useBlockerPermissions } from '../hooks/useBlockerPermissions';
+import { MaterialGrid } from '../ui/items/MaterialGrid';
+import { Body, Button, ChoiceRow, Field, Heading, Note, Stepper, Title } from '../ui/shared/components';
+import { CircuitScreen } from '../ui/study/CircuitScreen';
+import { TimeSlider } from '../ui/study/TimeSlider';
 
 type Props = {
   save: Save;

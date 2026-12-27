@@ -1,8 +1,8 @@
-import type { CircuitId } from '../game/circuits.ts';
+import type { CircuitId } from '../game/world/circuits.ts';
 
 // Room backgrounds. Every fight picks one of its Circuit's at random, so add as many as you like.
-// Edited like src/art/enemies.ts. They stretch to the width of the screen, so draw them about 48
-// characters wide. Enemies stand in the middle, so put the details near the top and the sides.
+// They stretch to the width of the screen, so draw them about 48 characters wide. Enemies stand in the
+// middle, so put the details near the top and the sides.
 
 export const ROOM_ART: Record<CircuitId, string[]> = {
   starter: [

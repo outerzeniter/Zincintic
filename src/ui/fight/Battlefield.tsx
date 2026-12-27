@@ -1,0 +1,249 @@
+import { type ComponentProps, useState } from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import Svg from 'react-native-svg';
+
+import { ENEMY_ART } from '../../art/enemies/index.ts';
+import { PLAYER_ART } from '../../art/player.ts';
+import { PROP_ART } from '../../art/props.ts';
+import { canSee, isSame, keyOf, type Tile, tilesOf } from '../../game/fight/board.ts';
+import type { Move } from '../../game/fight/enemies.ts';
+import { type Fight, isSeen, nextMove, reachableTiles, stepCost } from '../../game/fight/fight.ts';
+import { enemyOrder, isWaiting } from '../../game/fight/order.ts';
+import { isInDanger, isNearBlast } from '../../game/fight/positions.ts';
+import { type PlacedProp, propById } from '../../game/fight/props.ts';
+import { AsciiArt } from '../shared/AsciiArt';
+import { colors, fonts } from '../shared/theme';
+import { useArtFrame } from '../shared/useArtFrame';
+import { Effect, Fighter } from './BattleEffect';
+import { FloorTile, FOG_SHADES, type Look } from './FloorTile';
+import { cornerFor, cornersOf, type Floor, isOnScreen, viewOf } from './perspective';
+import { Standing } from './Standing';
+import { useGlide } from './useGlide';
+
+/** Room above the floor for the heads of whoever stands at the back. */
+const HEADROOM = 62;
+const MIN_HEIGHT = 224;
+/** How large a picture is at the front edge, compared to the width of a tile there. */
+const ENEMY_SIZE = { width: 1.6, height: 1.5 };
+const BOSS_SIZE = { width: 2.3, height: 1.9 };
+const PLAYER_SIZE = { width: 1.1, height: 1.25 };
+const PROP_SIZE = { width: 0.95, height: 0.8 };
+/** The smallest button that is easy to tap. */
+const LEAST_TAP = 44;
+/** An artillery blast covers three tiles. */
+const BLAST_SIZE = { width: 3.4, height: 1.9 };
+
+/** What fills everyone's shape, and the line around it. */
+const BODIES = {
+  you: { fill: '#1f3b46', edge: '#e8fbff' },
+  enemy: { fill: '#0d3a19', edge: '#2fe044' },
+  target: { fill: '#3a430d', edge: '#c5e02d' },
+  prop: { fill: '#12241a', edge: '#4d7a58' },
+};
+
+type Props = {
+  fight: Fight;
+  playing: ComponentProps<typeof Fighter>['playing'];
+  /** The enemy move that plays right now. */
+  move: Move | null;
+  boss: boolean;
+  selected: PlacedProp | null;
+  disabled: boolean;
+  onStep: (tile: Tile) => void;
+  onTarget: (index: number) => void;
+  onSelect: (prop: PlacedProp) => void;
+};
+
+/** The room's floor in perspective, with flat pictures standing on it. */
+export function Battlefield({
+  fight, playing, move, boss, selected, disabled, onStep, onTarget, onSelect,
+}: Props) {
+  const [size, setSize] = useState({ width: 0, height: 0 });
+  const corner = cornerFor(fight.size, fight.tile);
+  const floor: Floor = {
+    width: size.width,
+    top: HEADROOM,
+    height: size.height - HEADROOM,
+    corner,
+    view: viewOf(fight.size),
+  };
+  // Pictures glide to their new place by themselves, and the floor under them goes along.
+  const movingFloor = { ...floor, corner: useGlide(corner) };
+  const drift = useArtFrame(FOG_SHADES.length, fight.sight !== null);
+  const reachable = disabled ? [] : reachableTiles(fight);
+  const cost = stepCost(fight);
+  const order = enemyOrder(fight);
+  const threatening = order.filter((index) => !isWaiting(fight, index)).map((index) => fight.opponents[index]);
+  const isShown = (tile: Tile) => canSee(fight, tile) && isOnScreen(floor, tile);
+  const props = fight.props.filter(({ tile }) => isShown(tile));
+  const target = fight.opponents[fight.target];
+
+  const actor = playing?.scene.actor;
+  const attacker = typeof actor === 'number' ? fight.opponents[actor] : undefined;
+
+  const lookOf = (tile: Tile): Look => {
+    const threats = threatening.filter((opponent) => isInDanger(fight, opponent, nextMove(fight, opponent), tile));
+    return {
+      fog: canSee(fight, tile) ? null : FOG_SHADES[(tile.column * 2 + tile.row * 3 + drift) % FOG_SHADES.length],
+      danger: threats.length > 0,
+      struck: !!move && !!attacker && isInDanger(fight, attacker, move, tile),
+      blast: !!selected && propById(selected.id).blast !== undefined && isNearBlast(selected, tile),
+      edge: reachable.some((other) => isSame(other, tile))
+        ? 'step'
+        : isSame(tile, fight.tile)
+          ? 'you'
+          : isSeen(fight, target) && isSame(tile, target.tile)
+            ? 'target'
+            : null,
+    };
+  };
+
+  return (
+    <View
+      style={styles.root}
+      onLayout={({ nativeEvent: { layout } }) => setSize({ width: layout.width, height: layout.height })}
+    >
+      {size.width > 0 && (
+        <>
+          <Svg width={size.width} height={size.height} style={StyleSheet.absoluteFill}>
+            {tilesOf(fight.size)
+              .filter((tile) => isOnScreen(movingFloor, tile))
+              .map((tile) => (
+                <FloorTile key={keyOf(tile)} floor={movingFloor} tile={tile} look={lookOf(tile)} />
+              ))}
+          </Svg>
+
+          {props.map((prop) => {
+            const { art, worn } = PROP_ART[prop.id];
+            return (
+              <Standing key={`${prop.id} ${keyOf(prop.tile)}`} floor={floor} tile={prop.tile} size={PROP_SIZE}>
+                <Pressable accessible={false} style={styles.fill} onPress={() => onSelect(prop)}>
+                  <AsciiArt
+                    art={worn && prop.hitsLeft < propById(prop.id).hits! ? worn : art}
+                    color={prop === selected ? colors.accent : colors.muted}
+                    body={BODIES.prop}
+                    style={styles.fill}
+                  />
+                </Pressable>
+              </Standing>
+            );
+          })}
+
+          {fight.opponents.map(({ enemy, health, tile }, index) => {
+            if (!isShown(tile)) return null;
+            const big = boss && index === 0;
+            return (
+              <Standing key={index} floor={floor} tile={tile} size={big ? BOSS_SIZE : ENEMY_SIZE}>
+                <Pressable
+                  accessible={false}
+                  disabled={health === 0}
+                  style={[styles.fill, health === 0 && styles.beaten]}
+                  onPress={() => onTarget(index)}
+                >
+                  <Fighter body={index} playing={playing} style={styles.fill}>
+                    <AsciiArt
+                      art={ENEMY_ART[enemy.id]}
+                      animated={health > 0}
+                      color={index === fight.target ? colors.accent : colors.heading}
+                      body={index === fight.target ? BODIES.target : BODIES.enemy}
+                      style={styles.fill}
+                    />
+                  </Fighter>
+                  {health > 0 && order.length > 1 && (
+                    <Text style={styles.place}>{order.indexOf(index) + 1}</Text>
+                  )}
+                </Pressable>
+              </Standing>
+            );
+          })}
+
+          <Standing floor={floor} tile={fight.tile} size={PLAYER_SIZE} untouchable>
+            <Fighter body="you" playing={playing} style={styles.fill}>
+              <AsciiArt art={PLAYER_ART} color={colors.text} body={BODIES.you} style={styles.fill} />
+            </Fighter>
+          </Standing>
+
+          {playing?.scene.ground && (
+            <Standing key={`blast ${playing.id}`} floor={floor} tile={fight.aimedAt} size={BLAST_SIZE} untouchable>
+              <Effect hit={{ effect: playing.scene.ground, change: 0 }} />
+            </Standing>
+          )}
+
+          {/* On top of the pictures, so a tile can be tapped even when someone stands in front of it. */}
+          {props.map((prop) => {
+            const { name, text } = propById(prop.id);
+            return (
+              <TileButton
+                key={`${prop.id} ${keyOf(prop.tile)}`}
+                floor={floor}
+                tile={prop.tile}
+                label={`${name}, ${placeOf(prop.tile)}. ${text}`}
+                selected={prop === selected}
+                onPress={() => onSelect(prop)}
+              />
+            );
+          })}
+          {reachable.map((tile) => (
+            <TileButton
+              key={keyOf(tile)}
+              floor={floor}
+              tile={tile}
+              label={`Step to ${placeOf(tile)}, ${cost ? `for ${cost} charge` : 'free'}`}
+              onPress={() => onStep(tile)}
+            />
+          ))}
+        </>
+      )}
+    </View>
+  );
+}
+
+const placeOf = ({ column, row }: Tile) => `row ${row + 1}, column ${column + 1}`;
+
+type TileButtonProps = {
+  floor: Floor;
+  tile: Tile;
+  label: string;
+  selected?: boolean;
+  onPress: () => void;
+};
+
+/** An invisible button over a tile. */
+function TileButton({ floor, tile, label, selected, onPress }: TileButtonProps) {
+  const [backLeft, backRight, frontRight, frontLeft] = cornersOf(floor, tile, 0);
+  // A slide can end outside the view, so the button stays at the edge where it can be tapped.
+  const left = Math.max(0, Math.min(backLeft.x, frontLeft.x, floor.width - LEAST_TAP));
+  const right = Math.min(floor.width, Math.max(backRight.x, frontRight.x, LEAST_TAP));
+  const bottom = Math.min(floor.top + floor.height, frontLeft.y);
+  const top = Math.min(backLeft.y, bottom - LEAST_TAP / 2);
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ selected }}
+      onPress={onPress}
+      style={[
+        styles.tileButton,
+        { left, top, width: right - left, height: bottom - top },
+      ]}
+    />
+  );
+}
+
+const styles = StyleSheet.create({
+  root: { flexGrow: 1, minHeight: MIN_HEIGHT, overflow: 'hidden' },
+  fill: { flex: 1 },
+  beaten: { opacity: 0.25 },
+  place: {
+    position: 'absolute',
+    top: -4,
+    alignSelf: 'center',
+    paddingHorizontal: 5,
+    color: colors.background,
+    backgroundColor: colors.muted,
+    fontFamily: fonts.bold,
+    fontSize: 13,
+    lineHeight: 16,
+  },
+  tileButton: { position: 'absolute', zIndex: 10 },
+});

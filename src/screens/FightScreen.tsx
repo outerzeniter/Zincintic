@@ -1,14 +1,9 @@
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import { TINTS } from '../art/art.ts';
 import { ROOM_ART } from '../art/rooms.ts';
-import { cardAt, isInReach } from '../game/actions.ts';
-import { circuitById } from '../game/circuits.ts';
-import { classById, type ClassId, easierClass } from '../game/classes.ts';
-import { dayOf } from '../game/dates.ts';
-import { openRoom, rewardFor } from '../game/encounter.ts';
-import { describeMove, type Move } from '../game/enemies.ts';
+import { cardAt, isInReach } from '../game/fight/actions.ts';
+import { openRoom, rewardFor } from '../game/fight/encounter.ts';
 import {
   canPlay,
   canShoot,
@@ -17,32 +12,35 @@ import {
   CHARGE_PER_TURN,
   isSeen,
   nextMove,
-  type Opponent,
   SHOT_COST,
   step,
-} from '../game/fight.ts';
-import { gearById } from '../game/enemyGear.ts';
-import { stackCards } from '../game/items.ts';
-import { enemyOrder, isWaiting } from '../game/order.ts';
-import { hasYou } from '../game/positions.ts';
-import { type PlacedProp, propById } from '../game/props.ts';
-import type { Action, Save } from '../game/save.ts';
-import { statusLabels, type Statuses } from '../game/statuses.ts';
-import { type EnemyType, typeById } from '../game/types.ts';
-import { AsciiArt } from '../ui/AsciiArt';
-import { Backpack } from '../ui/Backpack';
-import { Battlefield } from '../ui/Battlefield';
-import { BreakTimer } from '../ui/BreakTimer';
-import { coloredText } from '../ui/coloredText';
-import { Body, Button, Title } from '../ui/components';
-import { EnemyInfo } from '../ui/EnemyInfo';
-import { FadeToBlack } from '../ui/FadeToBlack';
-import { Frame } from '../ui/Frame';
-import { GameCard } from '../ui/GameCard';
-import { HealthBar } from '../ui/HealthBar';
-import { offScreen } from '../ui/perspective';
-import { colors, fonts } from '../ui/theme';
-import { useBattle } from '../ui/useBattle';
+  stepCost,
+} from '../game/fight/fight.ts';
+import { enemyOrder, isWaiting } from '../game/fight/order.ts';
+import { hasYou } from '../game/fight/positions.ts';
+import { type PlacedProp, propById } from '../game/fight/props.ts';
+import { stackCards } from '../game/items/items.ts';
+import type { Save } from '../game/save/save.ts';
+import type { Action } from '../game/save/update.ts';
+import { dayOf } from '../game/study/dates.ts';
+import { circuitById } from '../game/world/circuits.ts';
+import { classById, type ClassId, easierClass } from '../game/world/classes.ts';
+import { Backpack } from '../ui/fight/Backpack';
+import { Battlefield } from '../ui/fight/Battlefield';
+import { EnemyBox } from '../ui/fight/EnemyBox';
+import { EnemyInfo } from '../ui/fight/EnemyInfo';
+import { HealthBar } from '../ui/fight/HealthBar';
+import { HowToFight } from '../ui/fight/HowToFight';
+import { offScreen } from '../ui/fight/perspective';
+import { StatusLine } from '../ui/fight/StatusLine';
+import { useBattle } from '../ui/fight/useBattle';
+import { GameCard } from '../ui/items/GameCard';
+import { AsciiArt } from '../ui/shared/AsciiArt';
+import { coloredText } from '../ui/shared/coloredText';
+import { Body, Button, Title } from '../ui/shared/components';
+import { FadeToBlack } from '../ui/shared/FadeToBlack';
+import { colors, fonts } from '../ui/shared/theme';
+import { BreakTimer } from '../ui/study/BreakTimer';
 
 type Props = { save: Save; classId: ClassId; dispatch: (action: Action) => void };
 
@@ -113,6 +111,7 @@ export function FightScreen({ save, classId, dispatch }: Props) {
             <BreakTimer endsAt={save.breakEndsAt} />
           </View>
           <View style={styles.topRight}>
+            <HowToFight />
             <EnemyInfo opponents={fight.opponents} />
             <Backpack items={save.items} loadout={save.loadout} />
           </View>
@@ -186,11 +185,14 @@ export function FightScreen({ save, classId, dispatch }: Props) {
           ))}
         </ScrollView>
         <View style={styles.actions}>
-          <View accessible accessibilityLabel={`Charge ${fight.charge} of ${CHARGE_PER_TURN}`}>
-            <Text style={styles.chargeName}>Charge</Text>
-            <Text style={styles.charge}>
-              {fight.charge} / {CHARGE_PER_TURN}
+          <View accessible accessibilityLabel={`Charge ${fight.charge} of ${CHARGE_PER_TURN}, ${stepCost(fight) === 0 ? 'free step' : `a step costs ${stepCost(fight)}`}`}>
+            <Text style={styles.chargeName}>
+              Charge{' '}
+              <Text style={styles.charge}>
+                {fight.charge}/{CHARGE_PER_TURN}
+              </Text>
             </Text>
+            <Text style={styles.stepCost}>{stepCost(fight) === 0 ? 'Free step' : `Step costs ${stepCost(fight)}`}</Text>
           </View>
           {selected && propById(selected.id).blast && (
             <View style={styles.grow}>
@@ -223,108 +225,11 @@ function tipFor({ turn, slick, sight }: Fight) {
 }
 
 const FOG_TIP = "Enemies in the fog can't attack you, unless they are artillery.";
-const STEP_TIP = 'Red tiles get hit next. Tap a dashed tile to step.';
+const STEP_TIP = 'Red tiles get hit next. New here? Tap the ? above.';
 const SLICK_TIP = 'Slick floor: a step slides until something stops you.';
 
 /** Bright enough to see the room, dim enough that the enemies stand out. */
-const BACKGROUND = '#1d8f3a';
-
-/** Each type has the color of what it does. Machines are plain metal. */
-const TYPE_COLORS: Record<EnemyType, string> = {
-  machine: '#b9c7c0',
-  thermal: TINTS.hot,
-  cryo: TINTS.cold,
-  toxic: TINTS.poison,
-  volt: TINTS.shock,
-  void: TINTS.void,
-  artillery: TINTS.power,
-};
-
-type EnemyProps = {
-  opponent: Opponent;
-  move: Move;
-  /** When it acts, such as "1" for first. */
-  place: string;
-  /** It fires from the fog, so you only know it is there. */
-  hidden: boolean;
-  /** Where to look for it when it isn't on the screen. */
-  away: string | null;
-  targeted: boolean;
-  onPress: () => void;
-};
-
-/** An enemy's name, health and next move. */
-function EnemyBox({ opponent, move, place, hidden, away, targeted, onPress }: EnemyProps) {
-  const { enemy, health, block, statuses, reactions } = opponent;
-  const beaten = health === 0;
-  const typeColor = TYPE_COLORS[enemy.type];
-  const kind = [typeById(enemy.type).name, gearById(enemy.gear)?.name].filter(Boolean).join(' + ');
-
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={[
-        hidden ? 'Hidden enemy' : enemy.name,
-        kind,
-        !hidden && `${health} of ${enemy.health} health`,
-        beaten ? 'beaten' : `next ${describeMove(move)}`,
-        place && (place === 'Waits' ? 'acts after your next turn' : `acts in place ${place}`),
-        hidden ? 'in the fog' : away,
-        ...statusLabels(statuses),
-      ]
-        .filter(Boolean)
-        .join(', ')}
-      accessibilityState={{ selected: targeted, disabled: beaten || hidden }}
-      disabled={beaten || hidden}
-      onPress={onPress}
-      style={[styles.enemy, beaten && styles.faded]}
-    >
-      <Frame color={typeColor} glitching={targeted} style={styles.box}>
-        <View style={[styles.kindBar, { backgroundColor: typeColor }]}>
-          <Text style={[styles.kind, styles.grow]}>{kind}</Text>
-          <Text style={styles.kind}>{place}</Text>
-        </View>
-        {hidden ? (
-          <Text style={styles.hidden}>In the fog</Text>
-        ) : (
-          <HealthBar name={enemy.name} health={health} max={enemy.health} block={block} />
-        )}
-        <Text style={styles.move}>
-          {beaten ? 'Beaten' : <MoveText move={move} />}
-        </Text>
-        {away && !hidden && <Text style={styles.away}>{away}</Text>}
-        {!beaten && !hidden && <StatusLine statuses={statuses} reactions={reactions} />}
-      </Frame>
-    </Pressable>
-  );
-}
-
-/** Only the effects are colored. A move's name can have words such as "heat" in it that do nothing. */
-function MoveText({ move }: { move: Move }) {
-  const [name, ...effects] = describeMove(move).split(': ');
-  return (
-    <>
-      {name}
-      {effects.length > 0 && ': '}
-      {coloredText(effects.join(': '))}
-    </>
-  );
-}
-
-/** What someone is under right now, and what just reacted. */
-function StatusLine({ statuses, reactions }: { statuses: Statuses; reactions: string[] }) {
-  const labels = statusLabels(statuses);
-  return (
-    <>
-      {labels.length > 0 && <Text style={styles.effects}>{coloredText(labels.join(', '))}</Text>}
-      {reactions.length > 0 && (
-        <Text style={styles.reaction} accessibilityLiveRegion="polite">
-          {reactions.join('! ')}!
-        </Text>
-      )}
-    </>
-  );
-}
+const BACKGROUND = '#176e2d';
 
 const styles = StyleSheet.create({
   screen: { flexGrow: 1 },
@@ -339,7 +244,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     paddingTop: 12,
   },
-  topRight: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  topRight: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   class: { color: colors.muted, fontFamily: fonts.body, fontSize: 14 },
   enemyRow: { flexGrow: 0, minHeight: 112 },
   enemies: {
@@ -351,16 +256,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingTop: 4,
   },
-  enemy: { flexGrow: 1, flexBasis: 0, minWidth: 116, maxWidth: 260 },
   inFog: { alignSelf: 'center', color: colors.muted, fontFamily: fonts.body, fontSize: 14 },
-  hidden: { color: colors.muted, fontFamily: fonts.body, fontSize: 15 },
-  away: { color: colors.muted, fontFamily: fonts.body, fontSize: 14 },
-  box: { paddingHorizontal: 8, paddingBottom: 8, paddingTop: 6, gap: 4 },
-  kindBar: { flexDirection: 'row', gap: 6, paddingHorizontal: 6, paddingVertical: 1 },
-  kind: { color: colors.background, fontFamily: fonts.bold, fontSize: 13 },
-  move: { color: colors.text, fontFamily: fonts.bold, fontSize: 14 },
-  effects: { color: colors.accent, fontFamily: fonts.bold, fontSize: 14 },
-  reaction: { color: colors.text, fontFamily: fonts.bold, fontSize: 14 },
   controls: {
     backgroundColor: colors.background,
     paddingHorizontal: 20,
@@ -371,9 +267,9 @@ const styles = StyleSheet.create({
   player: { gap: 6 },
   chargeName: { color: colors.muted, fontFamily: fonts.body, fontSize: 14 },
   charge: { color: colors.accent, fontFamily: fonts.heading, fontSize: 20 },
+  stepCost: { color: colors.muted, fontFamily: fonts.body, fontSize: 13 },
   handRow: { flexGrow: 0, marginHorizontal: -20 },
   hand: { gap: 10, paddingHorizontal: 20 },
-  faded: { opacity: 0.4 },
   actions: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   grow: { flex: 1 },
 });

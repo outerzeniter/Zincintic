@@ -1,17 +1,18 @@
 import { ScrollView, StyleSheet } from 'react-native';
 
 import { CREATURE_ART } from '../art/creatures.ts';
-import { circuitById } from '../game/circuits.ts';
-import { CREATURES } from '../game/creatures.ts';
-import { ITEMS, NOT_UPGRADED } from '../game/items.ts';
-import { listMaterials } from '../game/materials.ts';
-import type { Reward } from '../game/rewards.ts';
-import type { Action, Save } from '../game/save.ts';
-import { AsciiArt } from '../ui/AsciiArt';
-import { BreakTimer } from '../ui/BreakTimer';
-import { Body, Button, Name, Note, Panel, Title } from '../ui/components';
-import { ItemSummary } from '../ui/ItemSummary';
-import { MaterialGrid } from '../ui/MaterialGrid';
+import { ITEMS, NOT_UPGRADED } from '../game/items/items.ts';
+import { listMaterials } from '../game/items/materials.ts';
+import type { Reward } from '../game/items/rewards.ts';
+import type { Save } from '../game/save/save.ts';
+import type { Action } from '../game/save/update.ts';
+import { circuitById } from '../game/world/circuits.ts';
+import { CREATURES } from '../game/world/creatures.ts';
+import { ItemSummary } from '../ui/items/ItemSummary';
+import { MaterialGrid } from '../ui/items/MaterialGrid';
+import { AsciiArt } from '../ui/shared/AsciiArt';
+import { Body, Button, Name, Note, Panel, Title } from '../ui/shared/components';
+import { BreakTimer } from '../ui/study/BreakTimer';
 
 type Props = { save: Save; reward: Reward; dispatch: (action: Action) => void };
 

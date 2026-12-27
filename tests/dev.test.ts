@@ -2,11 +2,12 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import { finishTimer, openRoomNow, unlockEverything, upgradeEverything } from '../src/dev/cheats.ts';
-import { CIRCUITS } from '../src/game/circuits.ts';
-import { openRoom } from '../src/game/encounter.ts';
-import { ITEMS, levelOf, maxLevel } from '../src/game/items.ts';
-import { isUnlocked, NEW_SAVE, update } from '../src/game/save.ts';
-import { seeded } from './seeded.ts';
+import { openRoom } from '../src/game/fight/encounter.ts';
+import { ITEMS, levelOf, maxLevel } from '../src/game/items/items.ts';
+import { isUnlocked, NEW_SAVE } from '../src/game/save/save.ts';
+import { update } from '../src/game/save/update.ts';
+import { CIRCUITS } from '../src/game/world/circuits.ts';
+import { seeded } from './helpers/seeded.ts';
 
 test('everything can be unlocked and fully upgraded', () => {
   const save = upgradeEverything(unlockEverything(NEW_SAVE));

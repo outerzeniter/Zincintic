@@ -1,12 +1,12 @@
 // What the Dev Mode menu can do to a save. None of this is in the normal app.
 
-import { CIRCUITS, type CircuitId } from '../game/circuits.ts';
-import { classById, type ClassId } from '../game/classes.ts';
-import { CREATURES } from '../game/creatures.ts';
-import { ENEMIES } from '../game/enemies.ts';
-import { ITEMS, maxLevel, NOT_UPGRADED, upgraded, type Upgrades } from '../game/items.ts';
-import { MATERIALS } from '../game/materials.ts';
-import type { Save } from '../game/save.ts';
+import { ENEMIES } from '../game/fight/enemies.ts';
+import { ITEMS, maxLevel, NOT_UPGRADED, upgraded, type Upgrades } from '../game/items/items.ts';
+import { MATERIALS } from '../game/items/materials.ts';
+import type { Save } from '../game/save/save.ts';
+import { CIRCUITS, type CircuitId } from '../game/world/circuits.ts';
+import { classById, type ClassId } from '../game/world/classes.ts';
+import { CREATURES } from '../game/world/creatures.ts';
 
 const MANY_PARTS = 99_999;
 const MANY_MATERIALS = 999;

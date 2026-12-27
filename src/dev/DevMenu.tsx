@@ -2,15 +2,16 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { CIRCUITS, circuitById, type CircuitId, guards } from '../game/circuits.ts';
-import { CLASSES, type ClassId } from '../game/classes.ts';
-import { dayOf } from '../game/dates.ts';
-import { rewardFor } from '../game/encounter.ts';
-import { ENEMIES } from '../game/enemies.ts';
-import { NEW_SAVE, type Save, update } from '../game/save.ts';
-import { Body, Button, ChoiceRow, Heading, Note, Stepper, Title } from '../ui/components';
-import { Sheet } from '../ui/Sheet';
-import { fonts } from '../ui/theme';
+import { rewardFor } from '../game/fight/encounter.ts';
+import { ENEMIES } from '../game/fight/enemies.ts';
+import { NEW_SAVE, type Save } from '../game/save/save.ts';
+import { update } from '../game/save/update.ts';
+import { dayOf } from '../game/study/dates.ts';
+import { CIRCUITS, circuitById, type CircuitId, guards } from '../game/world/circuits.ts';
+import { CLASSES, type ClassId } from '../game/world/classes.ts';
+import { Body, Button, ChoiceRow, Heading, Note, Stepper, Title } from '../ui/shared/components';
+import { Sheet } from '../ui/shared/Sheet';
+import { fonts } from '../ui/shared/theme';
 import {
   finishTimer, giveParts, leaveFight, logSession, openRoomNow, resetBounties, unlockEverything, upgradeEverything,
 } from './cheats.ts';

@@ -2,10 +2,10 @@ import { useEffect, useState } from 'react';
 import { BackHandler, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { type BlockableApp, focusBlocker } from '../../modules/focus-blocker';
-import { Body, Button, Panel, Title } from '../ui/components';
-import { Frame } from '../ui/Frame';
-import { colors, fonts } from '../ui/theme';
-import { useBlockerPermissions } from '../useBlockerPermissions';
+import { useBlockerPermissions } from '../hooks/useBlockerPermissions';
+import { Body, Button, Panel, Title } from '../ui/shared/components';
+import { Frame } from '../ui/shared/Frame';
+import { colors, fonts } from '../ui/shared/theme';
 
 type Props = {
   blockedApps: string[];

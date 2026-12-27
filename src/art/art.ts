@@ -46,3 +46,9 @@ export function flicker(picture: string, characters: string): string[] {
       .join('\n');
   return [picture, change(0), change(1)];
 }
+
+/** Three frames from one picture, where the given characters flicker. */
+export const flickering = (picture: string, characters: string, tints: Tints): Art => ({
+  frames: flicker(picture, characters),
+  tints,
+});

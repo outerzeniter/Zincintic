@@ -1,14 +1,15 @@
 import { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
-import { EVOLVED_ITEMS, type ItemId, ITEMS, type Slot, SLOTS } from '../game/items.ts';
-import { MATERIALS } from '../game/materials.ts';
-import { type Action, canMerge, canUpgradeAny, type Save } from '../game/save.ts';
-import { Body, Button, ChoiceRow, Note, Panel, Title } from '../ui/components';
-import { ItemPage } from '../ui/ItemPage';
-import { ItemSummary } from '../ui/ItemSummary';
-import { MaterialGrid } from '../ui/MaterialGrid';
-import { Sheet } from '../ui/Sheet';
+import { EVOLVED_ITEMS, type ItemId, ITEMS, type Slot, SLOTS } from '../game/items/items.ts';
+import { MATERIALS } from '../game/items/materials.ts';
+import { canMerge, canUpgradeAny, type Save } from '../game/save/save.ts';
+import type { Action } from '../game/save/update.ts';
+import { ItemPage } from '../ui/items/ItemPage';
+import { ItemSummary } from '../ui/items/ItemSummary';
+import { MaterialGrid } from '../ui/items/MaterialGrid';
+import { Body, Button, ChoiceRow, Note, Panel, Title } from '../ui/shared/components';
+import { Sheet } from '../ui/shared/Sheet';
 
 type Props = { save: Save; dispatch: (action: Action) => void };
 

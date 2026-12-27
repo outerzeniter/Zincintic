@@ -4,6 +4,7 @@ Blocks one app, starts a 1-minute session, and checks that the app is covered du
 session and usable again after it, even with the game in the background.
 """
 
+import base64
 import re
 import subprocess
 import sys
@@ -221,11 +222,17 @@ def main():
     wait_for("Enemies here")
     screenshot("6-enemies")
     tap("Back to the fight")
+    tap("How to play")
+    wait_for("The tiles")
+    screenshot("6-help")
+    tap("Back to the fight")
     # The emulator's screen is short, so the fight has to be scrolled to reach the buttons.
     scroll_to("Step to row")
     tap("Step to row")
     wait_for("for 1 charge")
     screenshot("7-stepped")
+    # Printed so the room can be looked at from the log alone.
+    print("IMAGE", base64.b64encode((SHOTS / "7-stepped.png").read_bytes()).decode())
     print("PASS: you can step across the room")
     scroll_to(", costs ")
     tap(", costs ")

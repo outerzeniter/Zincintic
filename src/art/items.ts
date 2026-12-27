@@ -1,7 +1,6 @@
 // The pictures on cards and item pages. To give an item its own picture, add it to ITEM_ART under
-// the item's id. Until then the picture of its class is used. Edited like src/art/enemies.ts, but one
-// picture is enough: the characters listed under `glow` or `tints` flicker by themselves.
-// About 15 characters wide and 7 lines tall looks best.
+// the item's id. Until then the picture of its class is used. The characters
+// listed under `glow` or `tints` flicker by themselves. How to edit them: README.md in this folder.
 
 import type { Tints } from './art.ts';
 

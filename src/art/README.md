@@ -1,0 +1,21 @@
+# Changing the art
+
+Every picture is text between backticks. Edit the text and the game shows it.
+
+- **Frames** play in a loop. Keep every frame of a picture the same size.
+- **`tints`** says which characters get a color, such as `{ hot: '*' }` for red stars. The colors are in `art.ts`.
+- **`flickering(picture, characters, tints)`** makes three frames from one picture. The characters you list flicker.
+- Keep `String.raw` in front, so backslashes work, and don't use backticks or `${` in the art.
+- Any size works: the game shrinks wide art until it fits. Ordinary keyboard characters line up on every phone. Other symbols may not.
+
+| File | Pictures | Good size |
+| --- | --- | --- |
+| `enemies/` | Enemies, one file for each Circuit. The name is the enemy's id from `src/game/fight/enemies.ts`. | 14 to 22 wide, 8 to 12 tall |
+| `items.ts` | Items, by id. An item without a picture uses the one of its class. One picture is enough: the characters under `glow` or `tints` flicker by themselves. | 15 wide, 7 tall |
+| `props.ts` | Things that stand in a room, by the ids in `src/game/fight/props.ts`. `worn` shows once something took a hit. | 12 wide, 6 tall |
+| `player.ts` | You, seen from behind. | 13 wide, 9 tall |
+| `rooms.ts` | Room backgrounds, five for each Circuit. | 48 wide |
+| `creatures.ts` | Creatures in the codex, by the ids in `src/game/world/creatures.ts`. | 16 wide, 7 tall |
+| `materials.ts` | Special parts, by the ids in `src/game/items/materials.ts`. | 9 wide, 4 tall |
+| `effects.ts` | Attack animations. Each plays once. Pick when one plays in `src/ui/fight/scenes.ts`. | 20 wide, 8 tall |
+| `icons.ts` | The small icon of each effect, on a grid of 9 by 9 dots. A `#` is filled in. | 9 by 9 |

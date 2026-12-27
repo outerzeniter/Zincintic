@@ -2,26 +2,27 @@ import { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
 import { CREATURE_ART } from '../art/creatures.ts';
-import { ENEMY_ART } from '../art/enemies.ts';
+import { ENEMY_ART } from '../art/enemies/index.ts';
 import { CLASS_ART } from '../art/items.ts';
 import { MATERIAL_ART } from '../art/materials.ts';
-import { CIRCUITS, circuitById } from '../game/circuits.ts';
-import { type Creature, CREATURES } from '../game/creatures.ts';
-import { describeMove, ENEMIES, type Enemy } from '../game/enemies.ts';
-import { type Item, type ItemId, ITEMS } from '../game/items.ts';
-import { MATERIALS } from '../game/materials.ts';
-import type { Save } from '../game/save.ts';
-import { STATUSES } from '../game/statuses.ts';
-import { ENEMY_TYPES, typeById } from '../game/types.ts';
-import { AsciiArt } from '../ui/AsciiArt';
-import { coloredText } from '../ui/coloredText';
-import { Body, ChoiceRow, Heading, Name, Note, Panel, Title } from '../ui/components';
-import { DropDown } from '../ui/DropDown';
-import { ItemArt } from '../ui/ItemArt';
-import { ItemPage } from '../ui/ItemPage';
-import { Reactions } from '../ui/Reactions';
-import { Sheet } from '../ui/Sheet';
-import { TileGrid, UnknownPicture } from '../ui/TileGrid';
+import { describeMove, ENEMIES, type Enemy } from '../game/fight/enemies.ts';
+import { ENEMY_TYPES, typeById } from '../game/fight/enemyTypes.ts';
+import { roleById, ROLES } from '../game/fight/roles.ts';
+import { STATUSES } from '../game/fight/statuses.ts';
+import { type Item, type ItemId, ITEMS } from '../game/items/items.ts';
+import { MATERIALS } from '../game/items/materials.ts';
+import type { Save } from '../game/save/save.ts';
+import { CIRCUITS, circuitById } from '../game/world/circuits.ts';
+import { type Creature, CREATURES } from '../game/world/creatures.ts';
+import { Reactions } from '../ui/fight/Reactions';
+import { ItemArt } from '../ui/items/ItemArt';
+import { ItemPage } from '../ui/items/ItemPage';
+import { AsciiArt } from '../ui/shared/AsciiArt';
+import { coloredText } from '../ui/shared/coloredText';
+import { Body, ChoiceRow, Heading, Name, Note, Panel, Title } from '../ui/shared/components';
+import { DropDown } from '../ui/shared/DropDown';
+import { Sheet } from '../ui/shared/Sheet';
+import { TileGrid, UnknownPicture } from '../ui/shared/TileGrid';
 
 const PAGES = [
   { id: 'weapons', name: 'Weapons' },
@@ -218,8 +219,10 @@ function Enemies({ beaten }: { beaten: string[] }) {
             <AsciiArt art={ENEMY_ART[viewed.id]} style={styles.large} />
             <Title>{viewed.name}</Title>
             <Body>
-              {typeById(viewed.type).name}, {viewed.health} health. {coloredText(typeById(viewed.type).text)}
+              {roleById(viewed.role).name}, {typeById(viewed.type).name}, {viewed.health} health.
             </Body>
+            <Body>{roleById(viewed.role).text}</Body>
+            <Body>{coloredText(typeById(viewed.type).text)}</Body>
             <Heading>Moves</Heading>
             {viewed.moves.map((move) => (
               <Body key={move.name}>{describeMove(move)}</Body>
@@ -234,6 +237,13 @@ function Enemies({ beaten }: { beaten: string[] }) {
 function Synthesis() {
   return (
     <>
+      <Heading>Enemy roles</Heading>
+      {ROLES.map(({ id, name, text }) => (
+        <Panel key={id}>
+          <Name>{name}</Name>
+          <Body>{text}</Body>
+        </Panel>
+      ))}
       <Heading>Enemy types</Heading>
       {ENEMY_TYPES.map(({ id, name, text, weakTo, immune }) => (
         <Panel key={id}>

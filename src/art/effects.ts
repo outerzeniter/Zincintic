@@ -1,5 +1,5 @@
 // The animations played over whoever gets hit, healed or shielded. Each plays once, frame by frame.
-// Edited like src/art/enemies.ts. To add one, add it here and pick it in src/ui/scenes.ts.
+// To add one, add it here and pick it in src/ui/fight/scenes.ts. How to edit them: README.md in this folder.
 
 import { TINTS, type Tint } from './art.ts';
 

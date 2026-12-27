@@ -1,4 +1,4 @@
-// You, seen from behind. Edited like src/art/enemies.ts.
+// You, seen from behind. How to edit it: README.md in this folder.
 
 import type { Art } from './art.ts';
 

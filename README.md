@@ -12,33 +12,49 @@ This is a test version. The enemies, creatures and rooms are ASCII art, there is
 
 ## Where things are
 
-| Path | What it holds |
+```
+App.tsx               Which screen shows, and what they share
+src/art/              Every picture. Start with src/art/README.md
+src/game/             The rules, with no screens in them
+  fight/              Enemies, cards' effects, the grid and turns
+  items/              Items, special parts and rewards
+  study/              Timer lengths, bounties, tasks and the school calendar
+  world/              Circuits, difficulties and codex creatures
+  save/               What the game remembers and every action that changes it
+src/screens/          One file for each screen
+src/ui/               What screens are made of
+  fight/ items/ study/  Parts for one kind of screen
+  shared/             Frames, buttons, sheets, ASCII art and colors
+src/hooks/            The save, the calendar and the blocker's permissions
+src/dev/              Dev Mode
+modules/focus-blocker/  The Android app blocker
+tests/                Sorted like src/
+scripts/              The check that runs on an Android emulator
+```
+
+### To change something
+
+| What | Where |
 | --- | --- |
-| `src/art/` | The ASCII art for enemies, items, special parts, creatures, rooms, props, you and attack effects, and the small effect icons. Each file starts with how to edit it. Colors are in `art.ts`. |
-| `src/game/itemList.ts` | Every item, its cards, its own effect and what upgrades add. Add new items here. |
-| `src/game/effects.ts` | What cards and items can do, and the moments that set off an item's own effect. |
-| `src/game/rewards.ts` | What a session is worth, and what a cleared room holds. |
-| `src/game/bounties.ts` | Daily and weekly bounties and what each tier pays. |
-| `src/game/materials.ts` | Special parts such as wire and coolant, how often they turn up and what upgrades cost. |
-| `src/game/statuses.ts` | Effects that last, such as burn, poison, shock and chill. |
-| `src/game/synthesis.ts` | What happens when two statuses meet on the same body. |
-| `src/game/enemies.ts` | Every enemy, its type and its moves. |
-| `src/game/types.ts` | Enemy types, such as Thermal and Volt. |
-| `src/game/props.ts` | Crates, batteries, tanks and other things that stand in a room, and what they do. |
-| `src/game/board.ts`, `src/game/positions.ts` | The grid you fight on: its size, the shapes of attacks, stepping and cover. |
-| `src/game/order.ts` | Who acts when, and what delay and rush do to it. |
-| `src/game/classes.ts` | The four difficulties: how big their rooms are, how many enemies join and how far you see in the fog. |
-| `src/game/enemyGear.ts` | Extra gear that enemies can carry. |
-| `src/game/circuits.ts` | The four Circuits, their rooms and which enemies wait in them. |
-| `src/game/calendar.ts` | Reads due dates from a Brightspace calendar link. |
-| `src/game/creatures.ts` | The creatures to scan for the codex. |
-| `src/game/fight.ts` | Fight rules. |
-| `src/game/save.ts` | Everything the game remembers, and every action that changes it. |
-| `src/screens/` | One file for each screen. |
-| `src/ui/scenes.ts` | Which effect plays for each attack. |
-| `src/ui/coloredText.tsx` | Which words are colored in descriptions. |
-| `src/ui/HealthBar.tsx` | The look of every health bar. |
-| `modules/focus-blocker/` | The Android app blocker. |
+| Any picture | `src/art/`, explained in `src/art/README.md` |
+| Colors and fonts | `src/ui/shared/theme.ts`, and `src/art/art.ts` for the effects |
+| The shape and outline colors of characters in a fight | `BODIES` in `src/ui/fight/Battlefield.tsx` |
+| What the "?" in a fight says | `src/ui/fight/HowToFight.tsx` |
+| Health bars | `src/ui/fight/HealthBar.tsx` |
+| Which animation plays for an attack | `src/ui/fight/scenes.ts` |
+| An enemy: role, type, health and moves | `src/game/fight/enemies.ts` |
+| Roles, types and gear of enemies | `roles.ts`, `enemyTypes.ts` and `enemyGear.ts` in `src/game/fight/` |
+| How enemies move and what they can reach | `src/game/fight/positions.ts` |
+| Who is in a room | `src/game/world/circuits.ts` |
+| Difficulties: room size, fog, number of enemies | `src/game/world/classes.ts` |
+| An item, its cards and upgrades | `src/game/items/list/`, explained in its `index.ts` |
+| What cards and items can do | `src/game/fight/effects.ts` |
+| Effects that last, such as burn, and how they react | `statuses.ts` and `synthesis.ts` in `src/game/fight/` |
+| Crates, tanks and other props | `src/game/fight/props.ts` |
+| Shapes of attacks | `src/game/fight/board.ts` |
+| Who acts when | `src/game/fight/order.ts` |
+| What a session or a bounty pays | `src/game/items/rewards.ts` and `src/game/study/bounties.ts` |
+| Upgrade costs and special parts | `src/game/items/materials.ts` |
 
 ## Removing Dev Mode
 

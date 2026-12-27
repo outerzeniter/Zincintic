@@ -1,7 +1,7 @@
-// Small pictures of the special parts, one for each entry in src/game/materials.ts. Edited like
-// src/art/enemies.ts. About 9 characters wide and 4 lines tall looks best.
+// Small pictures of the special parts, one for each entry in src/game/items/materials.ts.
+// How to edit them: README.md in this folder.
 
-import type { MaterialId } from '../game/materials.ts';
+import type { MaterialId } from '../game/items/materials.ts';
 import type { Art } from './art.ts';
 
 export const MATERIAL_ART: Record<MaterialId, Art> = {

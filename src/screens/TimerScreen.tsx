@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
-import { circuitById } from '../game/circuits.ts';
-import { formatClock } from '../game/duration.ts';
-import type { Save, Session } from '../game/save.ts';
-import { CircuitScreen } from '../ui/CircuitScreen';
-import { Body, Button, Title } from '../ui/components';
-import { colors, fonts } from '../ui/theme';
+import type { Save, Session } from '../game/save/save.ts';
+import { formatClock } from '../game/study/duration.ts';
+import { circuitById } from '../game/world/circuits.ts';
+import { Body, Button, Title } from '../ui/shared/components';
+import { colors, fonts } from '../ui/shared/theme';
+import { CircuitScreen } from '../ui/study/CircuitScreen';
 
 type Props = {
   save: Save;

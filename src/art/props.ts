@@ -1,15 +1,10 @@
-// The pictures of everything that stands in a room, by the ids in src/game/props.ts. Edited like
-// src/art/enemies.ts. `worn` is shown once something took a hit but still stands.
+// The pictures of everything that stands in a room, by the ids in src/game/fight/props.ts.
+// `worn` is shown once something took a hit but still stands. How to edit them: README.md in this folder.
 
-import type { PropId } from '../game/props.ts';
-import { type Art, flicker, type Tints } from './art.ts';
+import type { PropId } from '../game/fight/props.ts';
+import { type Art, flickering, type Tints } from './art.ts';
 
 type PropArt = { art: Art; worn?: Art };
-
-const flickering = (picture: string, characters: string, tints: Tints): Art => ({
-  frames: flicker(picture, characters),
-  tints,
-});
 
 const tank = (mark: string, tints: Tints): Art =>
   flickering(
