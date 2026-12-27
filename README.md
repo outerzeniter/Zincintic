@@ -53,7 +53,7 @@ scripts/              The check that runs on an Android emulator
 | Which rooms have a boss | `guard` in `src/game/world/circuits.ts` |
 | Any sound | Replace its file in `assets/sounds/`, or change `scripts/make_sounds.py`. What plays when is in `src/sound/` |
 | What the phone tells the computer, and the codes | `src/game/study/computerLink.ts` |
-| How the box on the computer looks | `box.ts` and `box.css` in `desktop/src/` |
+| How the box on the computer looks | `themes.ts` for its colors, `box.ts` and `box.css`, all in `desktop/src/` |
 | Settings | `src/game/save/settings.ts` and `src/ui/settings/` |
 | An item, its cards and upgrades | `src/game/items/list/`, explained in its `index.ts` |
 | What cards and items can do | `src/game/fight/effects.ts` |

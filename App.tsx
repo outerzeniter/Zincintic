@@ -55,7 +55,10 @@ export default function App() {
 
 function Game() {
   const { save, dispatch, replace } = useSave();
-  const linkState = useComputerLink(save);
+  const linkState = useComputerLink(
+    save,
+    useCallback(() => dispatch({ type: 'changeSettings', changes: { computer: null } }), [dispatch]),
+  );
   if (!save) return null;
   return (
     <>

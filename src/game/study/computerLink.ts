@@ -5,6 +5,7 @@
 // counts down on its own from that. Anyone with the code could see the timer, so nothing else is sent.
 
 import type { Save } from '../save/save.ts';
+import type { CircuitId } from '../world/circuits.ts';
 
 export const RELAY = 'https://ntfy.sh';
 
@@ -43,15 +44,27 @@ export const channelOf = (code: string) => `zincintic-${code}`;
  */
 const STATES = ['studying', 'paused', 'break', 'charged', 'idle', 'off'] as const;
 export type TimerState = (typeof STATES)[number];
-export type TimerMessage = { state: TimerState; left: number; total: number };
+/** `circuit` is the one being explored, which the box takes its colors from. */
+export type TimerMessage = { state: TimerState; left: number; total: number; circuit: CircuitId };
 
-const still = (state: TimerState): TimerMessage => ({ state, left: 0, total: 0 });
-export const DISCONNECTED = still('off');
+const still = (state: TimerState, circuit: CircuitId): TimerMessage => ({ state, left: 0, total: 0, circuit });
+export const disconnected = (circuit: CircuitId) => still('off', circuit);
 
-type Timer = Pick<Save, 'session' | 'breakEndsAt' | 'door'>;
+/** What the computer says when it is closed for good. Its code is gone after that. */
+export const GOODBYE = JSON.stringify({ state: 'closed' });
+
+/** Whether the last thing on a channel, as the relay gives it, is the computer's goodbye. */
+export const endsWithGoodbye = (answer: string): boolean =>
+  answer
+    .split('\n')
+    .filter((line) => line.trim())
+    .map((line) => JSON.parse(line))
+    .findLast(({ event }) => event === 'message')?.message === GOODBYE;
+
+type Timer = Pick<Save, 'circuit' | 'session' | 'breakEndsAt' | 'door'>;
 
 /** What the phone says about its timer. */
-export function messageFor({ session, breakEndsAt, door }: Timer, now: number): TimerMessage {
+export function messageFor({ circuit, session, breakEndsAt, door }: Timer, now: number): TimerMessage {
   const secondsUntil = (time: number, from: number) => Math.max(0, Math.round((time - from) / 1000));
   if (session) {
     const { pausedAt, endsAt, minutes } = session;
@@ -59,20 +72,23 @@ export function messageFor({ session, breakEndsAt, door }: Timer, now: number): 
       state: pausedAt ? 'paused' : 'studying',
       left: secondsUntil(endsAt, pausedAt ?? now),
       total: minutes * 60,
+      circuit,
     };
   }
   if (breakEndsAt !== null && breakEndsAt > now) {
-    return { state: 'break', left: secondsUntil(breakEndsAt, now), total: 0 };
+    return { state: 'break', left: secondsUntil(breakEndsAt, now), total: 0, circuit };
   }
-  return still(door.state === 'open' ? 'charged' : 'idle');
+  return still(door.state === 'open' ? 'charged' : 'idle', circuit);
 }
+
+const THEMED: CircuitId[] = ['starter', 'coolant', 'garden', 'dark'];
 
 /** Null when it isn't one of ours. Anyone could post to a channel, so don't trust what it says. */
 export function readMessage(text: string): TimerMessage | null {
   try {
-    const { state, left, total } = JSON.parse(text);
+    const { state, left, total, circuit } = JSON.parse(text);
     const seconds = [left, total].every((value) => Number.isFinite(value) && value >= 0 && value <= 86_400);
-    return STATES.includes(state) && seconds ? { state, left, total } : null;
+    return STATES.includes(state) && seconds ? { state, left, total, circuit: THEMED.includes(circuit) ? circuit : 'starter' } : null;
   } catch {
     return null;
   }

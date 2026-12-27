@@ -5,6 +5,7 @@ on:
     paths:
       - desktop/**
       - src/game/study/**
+      - src/art/art.ts
       - src/ui/shared/jagged.ts
       - src/ui/shared/theme.ts
       - .github/workflows/desktop.yml

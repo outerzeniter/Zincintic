@@ -1,18 +1,22 @@
 // The desktop app: a small box in the bottom right corner that shows the timer of the phone.
 
 import { randomInt } from 'node:crypto';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { app, BrowserWindow, ipcMain, Menu, nativeImage, net, powerMonitor, screen, Tray } from 'electron';
 
-import { newCode, readCode, RELAY, showCode } from '../../src/game/study/computerLink.ts';
+import { channelOf, GOODBYE, newCode, readCode, RELAY, showCode } from '../../src/game/study/computerLink.ts';
 import { listen } from './relay.ts';
-import type { View } from './view.ts';
+import { DEFAULT_SETTINGS, type Settings, type View } from './view.ts';
 
-const SIZE = { width: 250, height: 118 };
+const WIDTH = 280;
+const HEIGHT = 136;
+const SETTINGS_HEIGHT = 262;
 /** Space between the box and the edges of the screen. */
 const MARGIN = 10;
+/** How long closing waits for the relay. */
+const GOODBYE_MS = 3000;
 /** Another relay can be used for testing. */
 const relay = process.env.ZINCINTIC_RELAY || RELAY;
 
@@ -39,6 +43,33 @@ function makeCode(): string {
   return code;
 }
 
+const settingsFile = () => join(app.getPath('userData'), 'settings.json');
+
+function loadSettings(): Settings {
+  try {
+    return { ...DEFAULT_SETTINGS, ...JSON.parse(readFileSync(settingsFile(), 'utf8')) };
+  } catch {
+    return DEFAULT_SETTINGS;
+  }
+}
+
+function changeSettings(changes: Partial<Settings>) {
+  const settings = { ...view.settings, ...changes };
+  writeFileSync(settingsFile(), JSON.stringify(settings));
+  show({ settings });
+  place();
+}
+
+/** Disconnects the phone and quits. The next start makes a new code. */
+async function closeForGood() {
+  box.hide();
+  link.stop();
+  rmSync(codeFile(), { force: true });
+  const signal = AbortSignal.timeout(GOODBYE_MS);
+  await net.fetch(`${relay}/${channelOf(view.code)}`, { method: 'POST', body: GOODBYE, signal }).catch(() => {});
+  app.quit();
+}
+
 function show(changes: Partial<View>) {
   view = { ...view, ...changes };
   if (!box.isDestroyed()) box.webContents.send('view', view);
@@ -53,10 +84,31 @@ function connect(code: string) {
   });
 }
 
-/** The corner of the main screen, above the taskbar. */
-function toCorner() {
-  const { x, y, width, height } = screen.getPrimaryDisplay().workArea;
-  box.setBounds({ ...SIZE, x: x + width - SIZE.width - MARGIN, y: y + height - SIZE.height - MARGIN });
+/** Puts the box where it belongs: where it was dragged to, or the corner of the main screen above the taskbar. */
+function place() {
+  const { corner, locked } = view.settings;
+  const { workArea: area } = corner ? screen.getDisplayNearestPoint(corner) : screen.getPrimaryDisplay();
+  const right = corner?.x ?? area.x + area.width - MARGIN;
+  const bottom = corner?.y ?? area.y + area.height - MARGIN;
+  const height = view.settingsOpen ? SETTINGS_HEIGHT : HEIGHT;
+  // Never off the screen, even when a screen was unplugged or the settings need more room.
+  const within = (value: number, from: number, to: number) => Math.round(Math.max(from, Math.min(value, to)));
+  box.setBounds({
+    width: WIDTH,
+    height,
+    x: within(right - WIDTH, area.x, area.x + area.width - WIDTH),
+    y: within(bottom - height, area.y, area.y + area.height - height),
+  });
+  // While it is locked, clicking the box doesn't take the keyboard away from what you are typing in.
+  // Windows only draws a box that is being dragged if it can.
+  box.setFocusable(!locked);
+  box.setSkipTaskbar(true);
+}
+
+function rememberPlace() {
+  if (view.settings.locked) return;
+  const { x, y, width, height } = box.getBounds();
+  changeSettings({ corner: { x: x + width, y: y + height } });
 }
 
 const menu = () =>
@@ -86,14 +138,23 @@ const menu = () =>
       click: ({ checked }) => app.setLoginItemSettings({ openAtLogin: checked }),
     },
     { type: 'separator' },
-    { label: 'Quit', click: () => app.quit() },
+    { label: 'Quit and stay connected', click: () => app.quit() },
+    { label: 'Disconnect and quit', click: closeForGood },
   ]);
 
 function start() {
-  view = { code: loadCode(), showCode: false, connected: false, heard: null };
+  view = {
+    code: loadCode(),
+    showCode: false,
+    connected: false,
+    heard: null,
+    settings: loadSettings(),
+    settingsOpen: false,
+  };
 
   box = new BrowserWindow({
-    ...SIZE,
+    width: WIDTH,
+    height: HEIGHT,
     show: false,
     frame: false,
     transparent: true,
@@ -103,16 +164,16 @@ function start() {
     skipTaskbar: true,
     hasShadow: false,
     title: 'Zincintic Timer',
-    // Clicking the box shouldn't take the keyboard away from what you are typing in.
     focusable: false,
     webPreferences: { preload: join(__dirname, 'preload.js'), backgroundThrottling: false, spellcheck: false },
   });
   // Stays above other windows, full-screen ones too.
   box.setAlwaysOnTop(true, 'screen-saver');
-  toCorner();
-  screen.on('display-metrics-changed', toCorner);
-  screen.on('display-added', toCorner);
-  screen.on('display-removed', toCorner);
+  place();
+  box.on('moved', rememberPlace);
+  screen.on('display-metrics-changed', place);
+  screen.on('display-added', place);
+  screen.on('display-removed', place);
   box.once('ready-to-show', () => box.showInactive());
   box.loadFile(join(__dirname, 'box.html'));
 
@@ -124,6 +185,17 @@ function start() {
 
   ipcMain.on('ready', () => show({}));
   ipcMain.on('menu', openMenu);
+  // Windows has its own menu for the part that can be dragged.
+  box.on('system-context-menu', (event) => {
+    event.preventDefault();
+    openMenu();
+  });
+  ipcMain.on('openSettings', (_event, settingsOpen: boolean) => {
+    show({ settingsOpen });
+    place();
+  });
+  ipcMain.on('change', (_event, changes: Partial<Settings>) => changeSettings(changes));
+  ipcMain.on('close', closeForGood);
   powerMonitor.on('resume', () => link.reconnect());
   connect(view.code);
 }

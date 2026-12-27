@@ -23,6 +23,7 @@ export function startRelay(port = 0) {
     response.setHeader('Content-Type', 'application/x-ndjson; charset=utf-8');
     response.write(line('open'));
     if (searchParams.get('since') === 'latest' && last.has(channel)) response.write(last.get(channel));
+    if (searchParams.get('poll')) return response.end();
     listeners.set(channel, (listeners.get(channel) ?? new Set()).add(response));
     request.on('close', () => listeners.get(channel).delete(response));
   });

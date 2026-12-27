@@ -7,10 +7,12 @@
   src: url(body.ttf);
 }
 
-/* The colors come from src/ui/shared/theme.ts, through box.ts. */
+/* The colors come from themes.ts, through box.ts. */
 body {
   margin: 0;
   height: 100vh;
+  display: flex;
+  flex-direction: column;
   overflow: hidden;
   background: transparent;
   color: var(--text);
@@ -20,7 +22,7 @@ body {
   cursor: default;
 }
 
-svg {
+#frame {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -38,11 +40,59 @@ svg {
   stroke-opacity: 0.6;
 }
 
+/* An unlocked box can be dragged by anything that isn't a button. */
+.unlocked body {
+  -webkit-app-region: drag;
+}
+button {
+  -webkit-app-region: no-drag;
+}
+.unlocked #outline {
+  stroke-dasharray: 7 5;
+}
+
+header {
+  position: relative;
+  display: flex;
+  align-items: center;
+  padding: 11px 13px 0 22px;
+}
+h1 {
+  flex: 1;
+  margin: 0;
+  color: var(--heading);
+  font: 13px Heading, sans-serif;
+  letter-spacing: 1px;
+  text-align: left;
+}
+header button {
+  width: 26px;
+  height: 24px;
+  padding: 4px 5px;
+  border: 0;
+  background: none;
+  color: var(--muted);
+}
+header button:hover,
+header button[aria-expanded='true'] {
+  color: var(--accent);
+}
+#close:hover {
+  color: var(--danger);
+}
+header svg {
+  display: block;
+  height: 16px;
+  margin: auto;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+}
+
 main {
   position: relative;
-  box-sizing: border-box;
-  height: 100%;
-  padding: 14px 22px;
+  flex: 1;
+  padding: 0 20px 12px;
   display: flex;
   flex-direction: column;
   justify-content: center;
@@ -52,14 +102,14 @@ p {
 }
 #label {
   color: var(--muted);
-  font-size: 14px;
-  line-height: 18px;
+  font-size: 13px;
+  line-height: 16px;
 }
 #time {
   color: var(--edge);
   font-family: Heading, sans-serif;
-  font-size: 42px;
-  line-height: 46px;
+  font-size: 40px;
+  line-height: 42px;
   font-variant-numeric: tabular-nums;
 }
 #time.words {
@@ -83,7 +133,58 @@ p {
   height: 100%;
   background: var(--heading);
 }
-:empty:not(#filled, path),
+
+#settings {
+  position: relative;
+  flex: 1;
+  padding: 4px 20px 0;
+  text-align: left;
+}
+h2 {
+  margin: 6px 0 5px;
+  color: var(--text);
+  font: 14px Body, sans-serif;
+}
+[role='radiogroup'] {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+button {
+  font: 13px Body, sans-serif;
+  cursor: pointer;
+}
+[role='radio'] {
+  flex-grow: 1;
+  padding: 5px 9px;
+  border: 1px solid var(--line);
+  background: var(--background);
+  color: var(--text);
+}
+[role='radio']:hover {
+  border-color: var(--accent);
+}
+[role='radio'][aria-checked='true'] {
+  border-color: var(--accent);
+  background: var(--accentFill);
+  color: var(--accent);
+}
+#settings p {
+  margin-top: 5px;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 16px;
+}
+#corner {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font-size: 12px;
+  text-decoration: underline;
+}
+
+p:empty,
 [hidden] {
-  display: none;
+  display: none !important;
 }
