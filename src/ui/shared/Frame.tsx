@@ -2,6 +2,7 @@ import { type ReactNode, useEffect, useId, useState } from 'react';
 import { StyleSheet, type StyleProp, View, type ViewStyle } from 'react-native';
 import Svg, { ClipPath, Defs, Path, Rect } from 'react-native-svg';
 
+import { useHover } from './hover';
 import { jaggedOutline } from './jagged';
 import { colors } from './theme';
 import { useReducedMotion } from './useReducedMotion';
@@ -26,8 +27,10 @@ const LIGHT_JAG = 3;
 const GLITCH_FRAMES = 5;
 const LIGHT_FRAMES = 2;
 const GLITCH_FRAME_MS = 70;
+/** Slower, because it goes on for as long as you point at it. */
+const HOVER_FRAME_MS = 95;
 
-/** A box with a jagged outline that glitches for a moment every second or two. */
+/** A box with a jagged outline that glitches for a moment every second or two, and all the time in a button you point at. */
 export function Frame({
   children,
   color = colors.line,
@@ -41,7 +44,8 @@ export function Frame({
   const [headerBottom, setHeaderBottom] = useState(0);
   const clip = useId();
   const [shape, setShape] = useState<Shape | null>(null);
-  const moving = !useReducedMotion() && glitching !== false;
+  const hovered = useHover();
+  const moving = !useReducedMotion() && (glitching !== false || hovered);
   const light = glitching === 'lightly';
   const { width, height } = size;
 
@@ -49,6 +53,16 @@ export function Frame({
     if (width === 0 || height === 0) return;
     const outline = (jag: number) => jaggedOutline(width, height, jag, Math.random);
     const calm = (): Shape => ({ outline: outline(CALM_JAG), ghost: null, shift: 0 });
+    const glitch = (): Shape => ({
+      outline: outline(GLITCH_JAG),
+      ghost: outline(GLITCH_JAG),
+      shift: Math.random() < 0.5 ? -3 : 3,
+    });
+    if (moving && hovered) {
+      setShape(glitch());
+      const glitches = setInterval(() => setShape(glitch()), HOVER_FRAME_MS);
+      return () => clearInterval(glitches);
+    }
     setShape(calm());
     if (!moving) return;
 
@@ -60,16 +74,12 @@ export function Frame({
         timer = setTimeout(step, (700 + Math.random() * 1800) * (light ? 3 : 1), frames);
         return;
       }
-      setShape(
-        light
-          ? { outline: outline(LIGHT_JAG), ghost: null, shift: 0 }
-          : { outline: outline(GLITCH_JAG), ghost: outline(GLITCH_JAG), shift: Math.random() < 0.5 ? -3 : 3 },
-      );
+      setShape(light ? { outline: outline(LIGHT_JAG), ghost: null, shift: 0 } : glitch());
       timer = setTimeout(step, GLITCH_FRAME_MS, framesLeft - 1);
     };
     timer = setTimeout(step, Math.random() * 2000, frames);
     return () => clearTimeout(timer);
-  }, [width, height, moving, light]);
+  }, [width, height, moving, light, hovered]);
 
   return (
     <View

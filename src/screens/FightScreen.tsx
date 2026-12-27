@@ -5,6 +5,7 @@ import { ROOM_ART } from '../art/rooms.ts';
 import { cardAt, isInReach } from '../game/fight/actions.ts';
 import { openRoom, rewardFor } from '../game/fight/encounter.ts';
 import {
+  beatenIn,
   canPlay,
   canShoot,
   chooseTarget,
@@ -115,6 +116,7 @@ export function FightScreen({ save, classId, dispatch }: Props) {
             <Title>{room}</Title>
             <Text style={styles.class}>
               {classById(classId).name}
+              {`\nBeaten ${beatenIn(fight)} of ${fight.opponents.length}`}
               {/* On a line of its own, so the buttons fit next to it. */}
               {fight.coming && `\n${fight.coming.rank === 'boss' ? 'Boss' : 'Mini-boss'} next`}
             </Text>
@@ -171,7 +173,11 @@ export function FightScreen({ save, classId, dispatch }: Props) {
       </View>
 
       <View style={styles.controls}>
-        {arrived ? (
+        {fight.result !== 'fighting' ? (
+          <Text style={styles.arrival} accessibilityLiveRegion="polite">
+            {fight.result === 'won' ? describeWin(fight) : 'You are down.'}
+          </Text>
+        ) : arrived ? (
           <Text style={styles.arrival} accessibilityLiveRegion="polite">
             {arrived.name} steps in! You catch your breath and act first.
           </Text>
@@ -250,6 +256,9 @@ export function FightScreen({ save, classId, dispatch }: Props) {
     </ScrollView>
   );
 }
+
+const describeWin = ({ opponents }: Fight) =>
+  opponents.length === 1 ? `${opponents[0].enemy.name} is beaten.` : `All ${opponents.length} enemies are beaten.`;
 
 /** One short hint at a time, during the first turns. */
 function tipFor({ turn, slick, sight }: Fight) {

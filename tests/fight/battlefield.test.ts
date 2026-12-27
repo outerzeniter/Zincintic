@@ -241,6 +241,12 @@ describe('fog', () => {
     assert.equal(fired.statuses.weaken, 2);
   });
 
+  test('nobody goes down where you cannot see it', () => {
+    const poisoned = (away: number) => endTurn(withFirst(inFog(away, { moves: [{ name: 'Wait' }] }), { health: 1, statuses: { poison: 5 } }), random);
+    assert.deepEqual([poisoned(3).result, healths(poisoned(3))], ['won', [0]]);
+    assert.deepEqual([poisoned(8).result, healths(poisoned(8))], ['fighting', [1]]);
+  });
+
   test('the target moves to an enemy in sight', () => {
     const fight = handOf([], { size: { columns: 7, rows: 9 }, sight: 3, tile: at(3, 8), aimedAt: at(3, 8) });
     const apart = { ...fight, opponents: fight.opponents.map((o, i) => ({ ...o, tile: at(3, i === 0 ? 0 : 4) })) };

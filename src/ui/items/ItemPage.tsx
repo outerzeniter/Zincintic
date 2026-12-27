@@ -54,6 +54,7 @@ export function ItemPage({ id, save, dispatch, onMerge }: Props) {
         {item.from && `. Evolved from ${item.from.map((part) => ITEMS[part].name).join(' and ')}`}
       </Note>
       <Body>{item.text}</Body>
+      {dispatch && <Wear id={id} save={save} dispatch={dispatch} />}
 
       <Heading>Its own effect</Heading>
       {stats.perks.map((perk) => (
@@ -96,6 +97,25 @@ export function ItemPage({ id, save, dispatch, onMerge }: Props) {
         <Evolution key={into} into={into} save={save} dispatch={dispatch} onMerge={onMerge} />
       ))}
     </>
+  );
+}
+
+/** Puts the item on or takes it off. A weapon can only be swapped for another one. */
+function Wear({ id, save, dispatch }: Required<Omit<Props, 'onMerge'>>) {
+  const { slot } = ITEMS[id];
+  const current = save.loadout[slot];
+  if (current !== id) {
+    return (
+      <>
+        <Button label="Equip" onPress={() => dispatch({ type: 'equip', item: id })} />
+        {current && <Note>It takes the place of {ITEMS[current].name}.</Note>}
+      </>
+    );
+  }
+  return slot === 'weapon' ? (
+    <Name>Equipped</Name>
+  ) : (
+    <Button kind="secondary" label="Take off" onPress={() => dispatch({ type: 'unequip', item: id })} />
   );
 }
 

@@ -22,7 +22,9 @@ export function Tabs({ selected, onSelect, marked }: Props) {
         const chosen = id === selected;
         const isMarked = marked.includes(id);
         return (
-          <Press sound="tab"
+          <Press
+            outlined
+            sound="tab"
             key={id}
             accessibilityRole="tab"
             accessibilityLabel={isMarked ? `${name}, something to collect` : name}

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 
+import { tilesOf } from '../../src/game/fight/board.ts';
 import { block, damage } from '../../src/game/fight/effects.ts';
 import { openRoom } from '../../src/game/fight/encounter.ts';
 import { describeMove, ENEMIES, type Enemy, type Move } from '../../src/game/fight/enemies.ts';
@@ -23,6 +24,13 @@ describe('bosses', () => {
     assert.equal(after.health, 18, 'you catch your breath');
     const won = play({ ...after, opponents: after.opponents.map((o) => ({ ...o, health: Math.min(o.health, 5) })) });
     assert.equal(won.result, 'won');
+  });
+
+  test('it gets into a room that is full of props', () => {
+    const { size } = before();
+    const props = tilesOf(size).filter(({ row }) => row < size.rows - 1).map((tile) => ({ id: 'crate' as const, tile, hitsLeft: 2 }));
+    const after = play(before({ props }));
+    assert.deepEqual([after.result, after.opponents.length, after.props.length], ['fighting', 2, props.length - 1]);
   });
 
   test('you act before it does', () => {

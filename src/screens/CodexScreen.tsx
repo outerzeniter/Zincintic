@@ -23,6 +23,7 @@ import { Body, ChoiceRow, Heading, Name, Note, Panel, Title } from '../ui/shared
 import { DropDown } from '../ui/shared/DropDown';
 import { Sheet } from '../ui/shared/Sheet';
 import { TileGrid, UnknownPicture } from '../ui/shared/TileGrid';
+import { CircuitIcon } from '../ui/study/CircuitIcon';
 
 const PAGES = [
   { id: 'weapons', name: 'Weapons' },
@@ -149,6 +150,7 @@ function Creatures({ found }: { found: string[] }) {
           <DropDown
             key={circuit.id}
             title={circuit.name}
+            icon={<CircuitIcon id={circuit.id} size={30} />}
             note={`${members.filter(({ id }) => found.includes(id)).length} of ${members.length}`}
             startsOpen={index === 0}
           >

@@ -36,6 +36,8 @@ export type Opponent = {
   moved: number;
   /** Something held it back past your turn, so it has to act before that can happen again. */
   held: boolean;
+  /** It is down, and you saw that happen. */
+  beaten: boolean;
 };
 
 export type Fight = {
@@ -225,7 +227,8 @@ function apply(fight: Fight, effects: Effect[], random: Random): Fight {
   return celebrate(next, beaten, random);
 }
 
-const beatenIn = (fight: Fight) => fight.opponents.filter(({ health }) => health === 0).length;
+/** How many enemies are down. */
+export const beatenIn = (fight: Fight) => fight.opponents.filter(({ health }) => health === 0).length;
 
 /** Sets off the item effects that were waiting for this moment. */
 function fire(fight: Fight, when: Trigger, random: Random): Fight {
@@ -247,8 +250,24 @@ function celebrate(fight: Fight, before: number, random: Random): Fight {
   return next;
 }
 
-/** Ends the fight if one side is down, unless a boss is still to come, and otherwise keeps the target on an enemy in sight. */
-function settle(fight: Fight): Fight {
+/** Nobody goes down out of your sight: something in the fog holds on until you find it. */
+function keepUnseen(fight: Fight): Fight {
+  if (fight.opponents.every(({ health, beaten }) => health > 0 || beaten)) return fight;
+  return {
+    ...fight,
+    opponents: fight.opponents.map((opponent) => {
+      if (opponent.health > 0 || opponent.beaten) return opponent;
+      return canSee(fight, opponent.tile) ? { ...opponent, beaten: true } : { ...opponent, health: 1 };
+    }),
+  };
+}
+
+/**
+ * Wins the fight once every enemy is down, unless a boss is still to come, and loses it when you are.
+ * Otherwise it keeps the target on an enemy in sight.
+ */
+function settle(changed: Fight): Fight {
+  const fight = keepUnseen(changed);
   if (fight.opponents.every(({ health }) => health === 0)) {
     if (!fight.coming) return { ...fight, result: 'won' };
     if (fight.health > 0) return settle(bossArrives(fight, fight.coming));

@@ -11,6 +11,9 @@ export const BREAK_STYLES: { id: BreakStyle; name: string; text: string }[] = [
   { id: 'own', name: 'Your own', text: 'No timer. Go back when you are ready.' },
 ];
 
+/** The longest fixed break, in minutes. */
+export const LONGEST_BREAK = 60;
+
 /** Break length in minutes, or null when there is no timer. */
 export function breakMinutes(style: BreakStyle, fixed: number, studied: number): number | null {
   if (style === 'own') return null;

@@ -1,6 +1,11 @@
 import { requireOptionalNativeModule } from 'expo';
 
-export type BlockableApp = { id: string; name: string };
+export type BlockableApp = {
+  id: string;
+  name: string;
+  /** Calls, messages and the like. Blocking everything leaves these alone. */
+  necessary: boolean;
+};
 export type BlockerPermissions = { overlay: boolean; usage: boolean };
 
 type FocusBlockerModule = {

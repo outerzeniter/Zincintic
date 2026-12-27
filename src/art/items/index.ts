@@ -1,8 +1,10 @@
-// The pictures on cards and item pages. To give an item its own picture, add it to ITEM_ART or
-// to weapons.ts under the item's id. Until then the picture of its class is used. The characters
+// The pictures on cards and item pages, by the item's id. Weapons, armor and tools have a file each, and
+// evolved items and clocks are here. An item without a picture uses the one of its class. The characters
 // listed under `glow` or `tints` flicker by themselves. How to edit them: README.md in src/art.
 
 import type { Tints } from '../art.ts';
+import { ARMOR_ART } from './armor.ts';
+import { TOOL_ART } from './tools.ts';
 import { WEAPON_ART } from './weapons.ts';
 
 export type ItemPicture = {
@@ -219,6 +221,8 @@ export const CLASS_ART: Record<string, ItemPicture> = {
 
 export const ITEM_ART: Record<string, ItemPicture> = {
   ...WEAPON_ART,
+  ...ARMOR_ART,
+  ...TOOL_ART,
   'lag-spike': {
     glow: '/\\_',
     picture: String.raw`

@@ -5,10 +5,15 @@ import { NEW_SAVE, pausesFor } from '../../src/game/save/save.ts';
 import { type Action, update } from '../../src/game/save/update.ts';
 import { breakMinutes } from '../../src/game/study/breaks.ts';
 import {
-  formatMinutes, MAX_MINUTES, MIN_MINUTES, MINUTE_STEP, snapMinutes,
+  formatClock, formatMinutes, MAX_MINUTES, MIN_MINUTES, MINUTE_STEP, snapMinutes,
 } from '../../src/game/study/duration.ts';
 import { classFor } from '../../src/game/world/classes.ts';
 import { leave, MINUTE, NOW, run, study, win } from '../helpers/save.ts';
+
+test('the clock shows hours only while there are some', () => {
+  const shown = [299 * 60_000, 90 * 60_000 - 1000, 60 * 60_000, 60 * 60_000 - 1000, 5000, -5].map(formatClock);
+  assert.deepEqual(shown, ['4:59:00', '1:29:59', '1:00:00', '59:59', '0:05', '0:00']);
+});
 
 describe('studying', () => {
   const studying = run(NEW_SAVE, { type: 'startSession', now: NOW, minutes: 25, pulses: 1 });

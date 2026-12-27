@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { expectedReward } from '../game/items/rewards.ts';
 import { isUnlocked, pausesFor, type Save } from '../game/save/save.ts';
 import type { Action } from '../game/save/update.ts';
-import { BREAK_STYLES } from '../game/study/breaks.ts';
+import { BREAK_STYLES, LONGEST_BREAK } from '../game/study/breaks.ts';
 import { dayOf } from '../game/study/dates.ts';
 import { formatMinutes, MAX_MINUTES, MIN_MINUTES, MINUTE_STEP } from '../game/study/duration.ts';
 import { CIRCUITS, circuitById, openableRooms } from '../game/world/circuits.ts';
@@ -13,6 +13,7 @@ import { useBlockerPermissions } from '../hooks/useBlockerPermissions';
 import { MaterialGrid } from '../ui/items/MaterialGrid';
 import { SettingsButton } from '../ui/settings/SettingsButton';
 import { Body, Button, ChoiceRow, Field, Heading, Note, Stepper, Title } from '../ui/shared/components';
+import { CircuitIcon } from '../ui/study/CircuitIcon';
 import { CircuitScreen } from '../ui/study/CircuitScreen';
 import { TimeSlider } from '../ui/study/TimeSlider';
 
@@ -56,7 +57,7 @@ export function StudyScreen({ save, dispatch, onStart, onChooseApps }: Props) {
           {unlocked.length > 1 && (
             <ChoiceRow
               label="Circuit"
-              options={unlocked}
+              options={unlocked.map(({ id, name }) => ({ id, name, icon: <CircuitIcon id={id} /> }))}
               selected={save.circuit}
               onSelect={(id) => dispatch({ type: 'chooseCircuit', circuit: id })}
             />
@@ -216,14 +217,14 @@ function StudyControls({ save, dispatch, onStart, onChooseApps }: Props) {
       />
       <Note>{breakStyle.text}</Note>
       {save.breakStyle === 'fixed' && (
-        <Stepper
+        <TimeSlider
+          small
           label="Break"
-          value={`${save.fixedBreak} min`}
-          canGoDown={save.fixedBreak > 1}
-          canGoUp={save.fixedBreak < 60}
-          onStep={(by) =>
-            dispatch({ type: 'setBreak', style: 'fixed', fixed: save.fixedBreak + by })
-          }
+          minutes={save.fixedBreak}
+          min={1}
+          max={LONGEST_BREAK}
+          step={1}
+          onChange={(fixed) => dispatch({ type: 'setBreak', style: 'fixed', fixed })}
         />
       )}
 

@@ -10,11 +10,13 @@ import android.app.usage.UsageStatsManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
+import android.media.AudioManager
 import android.os.Build
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import android.os.PowerManager
+import android.telecom.TelecomManager
 import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
@@ -88,11 +90,19 @@ class FocusService : Service() {
   private fun updateOverlay(current: FocusSession) {
     readForegroundApp()
     val app = foregroundApp
-    if (app != null && app in current.blocked) {
+    if (app != null && app in current.blocked && !isPhoneInCall(app)) {
       overlay.show(app, current.startedAt, current.endsAt)
     } else {
       overlay.hide()
     }
+  }
+
+  /** A call that rings or is going on is never covered, even when the phone app is blocked. */
+  private fun isPhoneInCall(app: String): Boolean {
+    val telecom = getSystemService(Context.TELECOM_SERVICE) as? TelecomManager
+    if (app != telecom?.defaultDialerPackage) return false
+    val audio = getSystemService(Context.AUDIO_SERVICE) as AudioManager
+    return audio.mode != AudioManager.MODE_NORMAL
   }
 
   /** Usage events can arrive a moment late, so always read on from the last event seen. */

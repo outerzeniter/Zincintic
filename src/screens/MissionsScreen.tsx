@@ -190,7 +190,12 @@ function TaskForm({ save, dispatch, today, onClose }: TaskFormProps) {
       )}
       <DueText due={due} dueTime={dueTime} today={today} />
       <DayPicker today={today} selected={due} onSelect={setDue} busy={save.tasks.map((task) => task.due)} />
-      <TimePicker value={time} onChange={setTime} />
+      <TimePicker
+        value={time}
+        onChange={setTime}
+        presets={save.settings.dueTimes}
+        onPresets={(dueTimes) => dispatch({ type: 'changeSettings', changes: { dueTimes } })}
+      />
       <TaskTime minutes={minutes} onChange={setMinutes} />
       <Button label="Add to route" disabled={!title.trim() || !dueTime} onPress={add} />
       <Button kind="secondary" label="Cancel" onPress={onClose} />

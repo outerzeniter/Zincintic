@@ -1,8 +1,47 @@
 import type { ItemPicture } from './index.ts';
 
-/** The pictures of single weapons. Any weapon without one uses the picture of its class. */
+/** The pictures of weapons that aren't evolved. */
 export const WEAPON_ART: Record<string, ItemPicture> = {
   // Swords
+  'arc-blade': {
+    tints: { shock: 'z' },
+    picture: String.raw`
+           /|
+     z    / |
+         / /  z
+     z  / /
+    \  / /  z
+     \/_/
+     /\\
+    (_)
+`,
+  },
+  'fuse-saber': {
+    tints: { hot: '*.', power: '~' },
+    picture: String.raw`
+         . *
+        *.*
+        /~/
+       /~/
+      /~/
+    _/~/_
+    '/ /'
+    /_/
+`,
+  },
+  splitwire: {
+    glow: '~',
+    picture: String.raw`
+     |\   /|
+     | \ / |
+     |~| |~|
+     |~| |~|
+      \~v~/
+     __|~|__
+     '-| |-'
+       |_|
+`,
+  },
   'rust-cutter': {
     tints: { rust: ':.' },
     picture: String.raw`
@@ -72,6 +111,44 @@ export const WEAPON_ART: Record<string, ItemPicture> = {
 `,
   },
   // Spears
+  'live-wire': {
+    tints: { shock: 'z*' },
+    picture: String.raw`
+         z * z
+          \|/
+        z /~  *
+         /
+      __/
+     /##/
+    /##/
+`,
+  },
+  'long-probe': {
+    glow: '.',
+    picture: String.raw`
+             .
+            /
+           /
+          /
+        _/_
+       /  /
+      /::/
+     /__/~~~o
+`,
+  },
+  'trident-node': {
+    glow: 'o',
+    picture: String.raw`
+    o   o   o
+    |   |   |
+    |   |   |
+    '---o---'
+        |
+        |
+        |
+        |
+`,
+  },
   'acid-lance': {
     tints: { poison: 'o.' },
     picture: String.raw`
@@ -140,6 +217,41 @@ export const WEAPON_ART: Record<string, ItemPicture> = {
 `,
   },
   // Bows
+  'volt-bow': {
+    tints: { shock: 'z->' },
+    picture: String.raw`
+    .-.  z
+   /   \.
+  |     \ z
+ --------|--->
+  |     / z
+   \   /'
+    '-'  z
+`,
+  },
+  'coil-crossbow': {
+    glow: '@>',
+    picture: String.raw`
+      .---.
+     /  |  \
+  ==@@@@|====>
+     \  |  /
+      '-|-'
+     ___|
+    |__/
+`,
+  },
+  'relay-bow': {
+    glow: '>-*',
+    picture: String.raw`
+    __
+      \  |  *
+  ->---\-|->
+  -->---||-->
+  ->---/-|->
+    __/  |  *
+`,
+  },
   'ember-recurve': {
     tints: { hot: '*~>' },
     picture: String.raw`
@@ -202,6 +314,44 @@ export const WEAPON_ART: Record<string, ItemPicture> = {
 `,
   },
   // Hammers
+  'ground-hammer': {
+    glow: '=-',
+    picture: String.raw`
+  .---------.
+  |  GROUND |]
+  '---. .---'
+      | |
+      | |
+   ===| |===
+     --|--
+       -
+`,
+  },
+  'piston-maul': {
+    glow: '#',
+    picture: String.raw`
+  .--.    .--.
+  |  |####|  |
+  |  |####|  |
+  '--'-||-'--'
+       ||
+      _||_
+      |  |
+      |__|
+`,
+  },
+  breaker: {
+    glow: '!',
+    picture: String.raw`
+  .----.----.
+  | ON |OFF |
+  |____|_!!_|
+  '---.||.--'
+      ||
+      ||
+     (||)
+`,
+  },
   'cryo-sledge': {
     tints: { cold: '*' },
     picture: String.raw`
@@ -268,6 +418,43 @@ export const WEAPON_ART: Record<string, ItemPicture> = {
 `,
   },
   // Daggers
+  'short-pin': {
+    glow: ':',
+    picture: String.raw`
+       .
+      /:\
+      |:|
+      |:|
+    .-'-'-.
+    |=====|
+    '-----'
+`,
+  },
+  'twin-shards': {
+    glow: '/',
+    picture: String.raw`
+     /|    |\
+    / |    | \
+   / /|    |/ \
+   |/ |    | /|
+    \_|    |_/
+    [ ]    [ ]
+    [_]    [_]
+`,
+  },
+  'solder-knife': {
+    tints: { hot: '*:' },
+    picture: String.raw`
+      *  .
+     /:| *
+     |:|
+     |:|  *
+    [===]
+     | |
+     | |~~~
+     '-'
+`,
+  },
   'cache-knife': {
     tints: { heal: '01' },
     picture: String.raw`
@@ -333,6 +520,38 @@ export const WEAPON_ART: Record<string, ItemPicture> = {
 `,
   },
   // Blasters
+  'spark-pistol': {
+    tints: { shock: '*z' },
+    picture: String.raw`
+   _______   *
+  |___====|= z*
+  | .-----'  *
+  | |)
+  |_|
+`,
+  },
+  'rail-rifle': {
+    glow: '-',
+    picture: String.raw`
+  ._==_________
+  |  ||========
+  |[]||--------->
+  |  ||========
+  | .''''''''''
+  |_|
+`,
+  },
+  'capacitor-cannon': {
+    glow: '#+',
+    picture: String.raw`
+   _||__||__
+  |#||##||##\__
+  |+  +   +  __)
+  |#||##||##/
+  '-. .-----'
+    |_|
+`,
+  },
   'cryo-blaster': {
     tints: { cold: '*~' },
     picture: String.raw`
@@ -390,6 +609,42 @@ export const WEAPON_ART: Record<string, ItemPicture> = {
 `,
   },
   // Flails
+  'frost-flail': {
+    tints: { cold: '*#' },
+    picture: String.raw`
+       * | *
+   o-o--(#)--
+  o    * | *
+  |  *   '   *
+  |
+ [ ]
+ [_]
+`,
+  },
+  'magnet-flail': {
+    tints: { hot: 'N', cold: 'S' },
+    picture: String.raw`
+      .------.
+   o-o|NN  SS|
+  o   |N|--|S|
+  |   |N|  |S|
+  |   '-'  '-'
+ [ ]
+ [_]
+`,
+  },
+  'buzz-flail': {
+    glow: '~)',
+    picture: String.raw`
+      ~  \|/  ~
+   o-o--(o_o) )
+  o   ~  /|\ ) )
+  |    ~  ~  )
+  |
+ [ ]
+ [_]
+`,
+  },
   'toxic-censer': {
     tints: { poison: '~@' },
     picture: String.raw`
@@ -451,6 +706,42 @@ export const WEAPON_ART: Record<string, ItemPicture> = {
 `,
   },
   // Whips
+  'thorn-whip': {
+    tints: { poison: '^<>', heal: '&' },
+    picture: String.raw`
+     ^.--<--.
+   & /  .-.  \>
+  < |  ( & )  |
+     \  '-'  /^
+   ^  '--.--'
+   __&__/ <
+  |____/
+`,
+  },
+  'live-cable': {
+    tints: { shock: 'z*' },
+    picture: String.raw`
+    .-------.  z
+   (  .---.  )*
+    \(     )/ z
+     '--.--'
+   .----'
+  _|_
+ |= =|
+`,
+  },
+  'data-lash': {
+    glow: '01',
+    picture: String.raw`
+    .-0-1-1-.
+   1         0
+   0  .-1-.  1
+    \ 0   /  0
+  __ '---' .1
+ |==|0-1-0-'
+ '--'
+`,
+  },
   'cold-cable': {
     tints: { cold: '*' },
     picture: String.raw`
@@ -511,6 +802,45 @@ export const WEAPON_ART: Record<string, ItemPicture> = {
 `,
   },
   // Staffs
+  'lantern-staff': {
+    tints: { shock: '*' },
+    picture: String.raw`
+     .---.
+    /  _  \
+   |  /_\
+   | |***|
+   | |***|
+   |  '-'
+   |
+   |
+`,
+  },
+  'root-staff': {
+    tints: { heal: '&' },
+    picture: String.raw`
+    & .-. &
+     (   )
+   &  \ /  &
+       |&
+      &|
+       |
+     ./|\.
+    / / \ \
+`,
+  },
+  'beacon-staff': {
+    tints: { hot: '*', shock: ')(' },
+    picture: String.raw`
+   ( ( * ) )
+    ( /_\ )
+      |||
+      /|\
+       |
+       |
+       |
+       |
+`,
+  },
   'frost-rod': {
     tints: { cold: '*' },
     picture: String.raw`

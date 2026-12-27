@@ -1,7 +1,9 @@
-// The small icon of each effect, shown on cards and item pages. Each is a grid of 9 by 9 dots: a # is
+// The icons of Circuits are at the end. First, the small icon of each effect, shown on cards and item pages. Each is a grid of 9 by 9 dots: a # is
 // filled in, anything else is empty. The colors come from EFFECT_TINTS in src/ui/shared/coloredText.tsx.
 
 import type { EffectId } from '../game/fight/effects.ts';
+import type { CircuitId } from '../game/world/circuits.ts';
+import { TINTS } from './art.ts';
 
 export const EFFECT_ICONS: Record<EffectId, string> = {
   // A sword
@@ -220,4 +222,84 @@ export const EFFECT_ICONS: Record<EffectId, string> = {
 #...#..##
 .........
 `,
+};
+
+/** The sign of each Circuit, on a grid of 13 by 13 dots. */
+export const CIRCUIT_ICONS: Record<CircuitId, { color: string; picture: string }> = {
+  // A chip with its pins
+  starter: {
+    color: '#2fe044',
+    picture: `
+...#..#..#...
+...#..#..#...
+..#########..
+###.......###
+..#.#####.#..
+..#.#...#.#..
+###.#.#.#.###
+..#.#...#.#..
+..#.#####.#..
+###.......###
+..#########..
+...#..#..#...
+...#..#..#...
+`,
+  },
+  // A drop of coolant with ice in it
+  coolant: {
+    color: TINTS.cold,
+    picture: `
+......#......
+......#......
+.....###.....
+.....###.....
+....#####....
+...##.#.##...
+..##.#.#.##..
+..#.#.#.#.#..
+.##..###..##.
+.##.#.#.#.##.
+..##.....##..
+...#######...
+.....###.....
+`,
+  },
+  // A leaf with veins
+  garden: {
+    color: TINTS.heal,
+    picture: `
+..........###
+......######.
+....####.###.
+...###..####.
+..###.#.####.
+..##.##.###..
+.###.#.####..
+.##.#.####...
+.##..####....
+.#.#####.....
+.###.........
+.#...........
+#............
+`,
+  },
+  // A moon and a star
+  dark: {
+    color: TINTS.void,
+    picture: `
+....####.....
+..####....#..
+.####....###.
+.###......#..
+####.........
+####.........
+####.........
+####........#
+#####......##
+.#####....##.
+.###########.
+..#########..
+....#####....
+`,
+  },
 };

@@ -8,6 +8,9 @@ export type Tile = {
   id: string;
   name: string;
   picture: ReactNode;
+  /** One more line, such as "Equipped". */
+  note?: string;
+  highlight?: boolean;
   /** Leave out for something that hasn't been found yet. */
   onPress?: () => void;
 };
@@ -16,20 +19,22 @@ export type Tile = {
 export function TileGrid({ tiles }: { tiles: Tile[] }) {
   return (
     <View style={styles.grid}>
-      {tiles.map(({ id, name, picture, onPress }) => (
+      {tiles.map(({ id, name, picture, note, highlight, onPress }) => (
         <Press
           key={id}
+          outlined
           accessibilityRole="button"
-          accessibilityLabel={name}
+          accessibilityLabel={note ? `${name}, ${note}` : name}
           accessibilityState={{ disabled: !onPress }}
           disabled={!onPress}
           onPress={onPress}
-          style={({ pressed }) => [styles.tile, !onPress && styles.unknown, pressed && styles.pressed]}
+          style={({ pressed }) => [styles.tile, highlight && styles.highlight, !onPress && styles.unknown, pressed && styles.pressed]}
         >
           <View style={styles.picture}>{picture}</View>
           <Text style={styles.name} numberOfLines={2}>
             {name}
           </Text>
+          {note && <Text style={styles.note}>{note}</Text>}
         </Press>
       ))}
     </View>
@@ -50,9 +55,11 @@ const styles = StyleSheet.create({
     borderColor: colors.heading,
     backgroundColor: colors.panel,
   },
+  highlight: { borderColor: colors.accent, backgroundColor: colors.accentFill },
   unknown: { borderColor: colors.line, borderStyle: 'dashed', opacity: 0.7 },
   pressed: { backgroundColor: colors.accentFill },
   picture: { height: 84, alignSelf: 'stretch', justifyContent: 'center' },
   name: { minHeight: 34, color: colors.text, fontFamily: fonts.body, fontSize: 13, lineHeight: 17, textAlign: 'center' },
+  note: { color: colors.accent, fontFamily: fonts.bold, fontSize: 12, textAlign: 'center' },
   question: { color: colors.muted, fontFamily: fonts.heading, fontSize: 32, textAlign: 'center' },
 });

@@ -54,6 +54,10 @@ def crashes():
     return "\n".join([adb("logcat", "-b", "crash", "-d", check=False).strip(), *hangs]).strip()
 
 
+# In pixels. Less than this in view can't be tapped reliably.
+SMALLEST_TARGET = 12
+
+
 def elements():
     """Every element on screen. Empty when the screen keeps changing and can't be read."""
     shell("rm -f /sdcard/ui.xml; uiautomator dump /sdcard/ui.xml", check=False)
@@ -67,7 +71,10 @@ def bounds(text):
     """The visible left, top, right and bottom of the first element with the text, or None."""
     for node in elements():
         if text in node.get("text", "") or text in node.get("content-desc", ""):
-            return tuple(map(int, re.findall(r"-?\d+", node.get("bounds"))))
+            box = tuple(map(int, re.findall(r"-?\d+", node.get("bounds"))))
+            # Something just past the edge of a list is listed too, with a height below 0.
+            if box[3] - box[1] >= SMALLEST_TARGET:
+                return box
     return None
 
 
@@ -94,6 +101,19 @@ def wait_for(text, seconds=30):
         dismiss_launcher_error()
         time.sleep(1)
     fail(f'"{text}" did not appear within {seconds} seconds')
+
+
+def wait_for_blocked(expected, seconds=10):
+    """Waits until the line with how many apps are blocked says what it should."""
+    seen = None
+    deadline = time.time() + seconds
+    while time.time() < deadline:
+        for node in elements():
+            seen = re.match(r"(\d+) of (\d+) apps blocked", node.get("text", "")) or seen
+        if seen and expected(*map(int, seen.groups())):
+            return
+        time.sleep(1)
+    fail(f"The wrong number of apps is blocked: {seen and seen.group()}")
 
 
 def tap(text, seconds=30):
@@ -186,11 +206,18 @@ def main():
 
     scroll_to("Choose apps to block")
     tap("Choose apps to block")
-    wait_for("Tap the apps you want blocked")
+    wait_for("Tap apps to select them")
+    screenshot("2-apps")
+    tap("Block all non-necessary")
+    wait_for_blocked(lambda blocked, apps: 0 < blocked < apps)
+    screenshot("2-blocked-all")
+    tap("Unblock all")
+    wait_for_blocked(lambda blocked, apps: blocked == 0)
     # Calendar is on every emulator image and works without an account.
-    scroll_to("Calendar")
-    tap("Calendar")
-    wait_for("Blocked", 10)
+    scroll_to("Calendar, allowed")
+    tap("Calendar, allowed")
+    tap("Block 1")
+    wait_for("Calendar, blocked", 10)
     screenshot("2-choose-apps")
     tap("Done")
 
@@ -213,6 +240,7 @@ def main():
     open_app(package)
     wait_for_overlay(True, 10)
     screenshot("4-blocked")
+    print("PASS: apps can be selected, and blocked or unblocked together")
     print("PASS: the blocked app is covered during the session")
 
     shell("input keyevent KEYCODE_HOME")

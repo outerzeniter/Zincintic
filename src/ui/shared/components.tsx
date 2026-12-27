@@ -96,7 +96,7 @@ export function Panel({ children, highlight }: { children: ReactNode; highlight?
 
 type ChoiceRowProps<T extends string> = {
   label: string;
-  options: { id: T; name: string }[];
+  options: { id: T; name: string; icon?: ReactNode }[];
   selected: T | null;
   onSelect: (id: T) => void;
 };
@@ -105,7 +105,7 @@ type ChoiceRowProps<T extends string> = {
 export function ChoiceRow<T extends string>({ label, options, selected, onSelect }: ChoiceRowProps<T>) {
   return (
     <View accessibilityRole="radiogroup" accessibilityLabel={label} style={styles.row}>
-      {options.map(({ id, name }) => {
+      {options.map(({ id, name, icon }) => {
         const chosen = id === selected;
         return (
           <Press
@@ -122,6 +122,7 @@ export function ChoiceRow<T extends string>({ label, options, selected, onSelect
               glitching={chosen}
               style={styles.choiceFrame}
             >
+              {icon}
               <Text style={[styles.choiceText, chosen && styles.primaryText]}>{name}</Text>
             </Frame>
           </Press>
@@ -238,6 +239,8 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   choice: { flexGrow: 1 },
   choiceFrame: {
+    flexDirection: 'row',
+    gap: 8,
     minHeight: 48,
     paddingHorizontal: 14,
     alignItems: 'center',

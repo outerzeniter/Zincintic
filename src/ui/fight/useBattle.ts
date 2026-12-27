@@ -10,6 +10,8 @@ import { type Scene, sceneSounds, sceneOfCard, sceneOfMove, sceneOfPulse, sceneO
 /** How long one effect plays, and how many frames it has. */
 export const SCENE_MS = 520;
 export const SCENE_FRAMES = 4;
+/** How long the room stays on screen once a fight is over, so you can see how it ended. */
+const ENDING_MS = 1800;
 
 /** More at once would only be noise. */
 const MOST_SOUNDS = 2;
@@ -45,6 +47,14 @@ export function useBattle(newFight: () => Fight) {
     setShown({ fight: next, playing: null });
   }, []);
 
+  const [over, setOver] = useState(false);
+  const ending = result !== 'fighting' && !playing;
+  useEffect(() => {
+    if (!ending) return setOver(false);
+    const wait = setTimeout(setOver, ENDING_MS, true);
+    return () => clearTimeout(wait);
+  }, [ending]);
+
   /** Shows each step in turn, then leaves the fight as it is at the end. */
   const play = (steps: Step[], end: Fight) => {
     clearTimeout(timer.current);
@@ -63,8 +73,8 @@ export function useBattle(newFight: () => Fight) {
     playing,
     /** Nothing can be played while the enemies take their turn. */
     enemiesMoving,
-    /** The fight is over and its last effect has finished. */
-    over: fight.result !== 'fighting' && !playing,
+    /** The fight is over, and you had a moment to see how it ended. */
+    over: over && ending,
     set,
     playCard(index: number) {
       const after = playCard(fight, index, Math.random);

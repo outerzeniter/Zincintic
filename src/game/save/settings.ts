@@ -1,5 +1,7 @@
 // How the game looks and sounds, chosen by the player.
 
+import type { Time } from '../study/dates.ts';
+
 export type Volume = 'off' | 'low' | 'medium' | 'high';
 
 export const VOLUMES: { id: Volume; name: string }[] = [
@@ -16,6 +18,8 @@ export type Settings = {
   showTileHints: boolean;
   sounds: Volume;
   music: Volume;
+  /** The due times a player can pick with one tap, next to the end of the day. */
+  dueTimes: Time[];
 };
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -23,4 +27,5 @@ export const DEFAULT_SETTINGS: Settings = {
   showTileHints: true,
   sounds: 'medium',
   music: 'medium',
+  dueTimes: ['08:00', '12:00', '17:00'],
 };

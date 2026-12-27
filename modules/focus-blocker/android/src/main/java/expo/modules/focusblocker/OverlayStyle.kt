@@ -173,10 +173,17 @@ internal class Countdown(context: Context, private val startedAt: Long, private 
   private fun update() {
     val now = System.currentTimeMillis()
     val seconds = maxOf(0L, (endsAt - now + 999) / 1_000)
-    clock.text = "${seconds / 60}:${(seconds % 60).toString().padStart(2, '0')}"
+    clock.text = clockText(seconds)
     val share = (now - startedAt).toDouble() / maxOf(1L, endsAt - startedAt)
     val filled = (share.coerceIn(0.0, 1.0) * BAR_LENGTH).toInt()
     bar.text = "[" + "#".repeat(filled) + "-".repeat(BAR_LENGTH - filled) + "]"
+  }
+
+  /** The same as the timer in the game: hours are left out in the last one. */
+  private fun clockText(seconds: Long): String {
+    val hours = seconds / 3_600
+    val minutes = seconds / 60 % 60
+    return if (hours > 0) "%d:%02d:%02d".format(hours, minutes, seconds % 60) else "%d:%02d".format(minutes, seconds % 60)
   }
 
   private companion object {

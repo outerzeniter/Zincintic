@@ -12,7 +12,7 @@ Every picture is text between backticks. Edit the text and the game shows it.
 | --- | --- | --- |
 | `enemies/` | Enemies, one file for each Circuit. The name is the enemy's id from `src/game/fight/enemyList/`. | 14 to 22 wide, 8 to 12 tall |
 | `enemies/bosses.ts` | Bosses and mini-bosses. An enhanced enemy has no picture of its own: it is the plain one with a crown and plates. | up to 28 wide, 12 tall |
-| `items/` | Items, by id. Weapons are in `weapons.ts`, the rest in `index.ts`. An item without a picture uses the one of its class. One picture is enough: the characters under `glow` or `tints` flicker by themselves. | 15 wide, 7 tall |
+| `items/` | Items, by id. Weapons are in `weapons.ts`, armor in `armor.ts`, tools in `tools.ts`, and evolved items and clocks in `index.ts`. An item without a picture uses the one of its class. One picture is enough: the characters under `glow` or `tints` flicker by themselves. | 15 wide, 7 tall |
 | `props.ts` | Things that stand in a room, by the ids in `src/game/fight/props.ts`. `worn` shows once something took a hit. `glow` colors its outline and the floor it reaches. | 12 wide, 6 tall |
 | `player.ts` | You, seen from behind. | 13 wide, 9 tall |
 | `rooms.ts` | Room backgrounds, five for each Circuit. | 48 wide |
@@ -20,3 +20,4 @@ Every picture is text between backticks. Edit the text and the game shows it.
 | `materials.ts` | Special parts, by the ids in `src/game/items/materials.ts`. | 9 wide, 4 tall |
 | `effects.ts` | Attack animations. Each plays once. Pick when one plays in `src/ui/fight/scenes.ts`. | 20 wide, 8 tall |
 | `icons.ts` | The small icon of each effect, on a grid of 9 by 9 dots. A `#` is filled in. | 9 by 9 |
+| `icons.ts`, at the end | The sign of each Circuit, with its color. | 13 by 13 |

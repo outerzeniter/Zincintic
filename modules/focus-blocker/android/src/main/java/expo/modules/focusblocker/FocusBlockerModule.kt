@@ -8,6 +8,8 @@ import android.net.Uri
 import android.os.Build
 import android.os.Process
 import android.provider.Settings
+import android.provider.AlarmClock
+import android.provider.Telephony
 import android.telecom.TelecomManager
 import expo.modules.kotlin.exception.Exceptions
 import expo.modules.kotlin.modules.Module
@@ -69,29 +71,53 @@ class FocusBlockerModule : Module() {
     }
   }
 
-  private fun blockableApps(): List<Map<String, String>> {
+  private fun blockableApps(): List<Map<String, Any>> {
     val packages = context.packageManager
     val hidden = neverBlocked()
+    val necessary = necessaryApps()
     val launchable = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
     return packages.queryIntentActivities(launchable, 0)
       .map { it.activityInfo.applicationInfo }
       .distinctBy { it.packageName }
       .filter { it.packageName !in hidden }
-      .map { mapOf("id" to it.packageName, "name" to packages.getApplicationLabel(it).toString()) }
-      .sortedBy { it["name"]?.lowercase() }
+      .map {
+        mapOf(
+          "id" to it.packageName,
+          "name" to packages.getApplicationLabel(it).toString(),
+          "necessary" to (it.packageName in necessary)
+        )
+      }
+      .sortedBy { (it["name"] as String).lowercase() }
   }
 
-  /** Calls, settings and the home screen always stay reachable. */
-  private fun neverBlocked(): Set<String> {
+  /** Apps that blocking everything at once leaves alone. Someone can still block them one by one. */
+  private fun necessaryApps(): Set<String> {
     val telecom = context.getSystemService(Context.TELECOM_SERVICE) as? TelecomManager
+    val byCategory = listOf(
+      Intent.CATEGORY_APP_MESSAGING,
+      Intent.CATEGORY_APP_CONTACTS,
+      Intent.CATEGORY_APP_CALENDAR,
+      Intent.CATEGORY_APP_CALCULATOR,
+      Intent.CATEGORY_APP_MAPS
+    ).map { Intent(Intent.ACTION_MAIN).addCategory(it) }
+    val found = (byCategory + Intent(AlarmClock.ACTION_SHOW_ALARMS))
+      .flatMap { context.packageManager.queryIntentActivities(it, 0) }
+      .map { it.activityInfo.packageName }
+    return (found + listOfNotNull(
+      telecom?.defaultDialerPackage,
+      Telephony.Sms.getDefaultSmsPackage(context)
+    )).toSet()
+  }
+
+  /** Settings and the home screen always stay reachable. */
+  private fun neverBlocked(): Set<String> {
     val home = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
     val homeApps = context.packageManager
       .queryIntentActivities(home, PackageManager.MATCH_DEFAULT_ONLY)
       .map { it.activityInfo.packageName }
-    return (homeApps + listOfNotNull(
-      context.packageName,
-      "com.android.settings",
-      telecom?.defaultDialerPackage
-    )).toSet()
+    val settings = context.packageManager
+      .queryIntentActivities(Intent(Settings.ACTION_SETTINGS), 0)
+      .map { it.activityInfo.packageName }
+    return (homeApps + settings + listOf(context.packageName, "com.android.settings")).toSet()
   }
 }
