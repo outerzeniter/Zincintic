@@ -34,10 +34,12 @@ jobs:
       - name: Build the APK
         working-directory: android
         run: ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a,x86_64
+      - run: echo "VERSION=$(node -p "require('./app.json').expo.version")" >> "$GITHUB_ENV"
+      - run: mv android/app/build/outputs/apk/release/app-release.apk "Zincintic Version $VERSION.apk"
       - uses: actions/upload-artifact@v4
         with:
-          name: zincintic-apk
-          path: android/app/build/outputs/apk/release/app-release.apk
+          name: Zincintic Version ${{ env.VERSION }}
+          path: Zincintic Version ${{ env.VERSION }}.apk
 
   # The same game as a second app with the Dev Mode menu. It installs next to the normal one.
   dev:
@@ -60,11 +62,12 @@ jobs:
       - name: Build the APK
         working-directory: android
         run: ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a,x86_64
-      - run: mv android/app/build/outputs/apk/release/app-release.apk zincintic-dev.apk
+      - run: echo "VERSION=$(node -p "require('./app.json').expo.version")" >> "$GITHUB_ENV"
+      - run: mv android/app/build/outputs/apk/release/app-release.apk "Zincintic Dev Version $VERSION.apk"
       - uses: actions/upload-artifact@v4
         with:
-          name: zincintic-dev-apk
-          path: zincintic-dev.apk
+          name: Zincintic Dev Version ${{ env.VERSION }}
+          path: Zincintic Dev Version ${{ env.VERSION }}.apk
 
   blocking:
     needs: [build, dev]
@@ -72,12 +75,16 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+      - run: echo "VERSION=$(node -p "require('./app.json').expo.version")" >> "$GITHUB_ENV"
       - uses: actions/download-artifact@v4
         with:
-          name: zincintic-apk
+          name: Zincintic Version ${{ env.VERSION }}
       - uses: actions/download-artifact@v4
         with:
-          name: zincintic-dev-apk
+          name: Zincintic Dev Version ${{ env.VERSION }}
+      - run: |
+          mv "Zincintic Version $VERSION.apk" normal.apk
+          mv "Zincintic Dev Version $VERSION.apk" dev.apk
       - name: Allow hardware acceleration for the emulator
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -89,7 +96,7 @@ jobs:
           arch: x86_64
           target: google_apis
           disable-animations: true
-          script: python3 scripts/check_blocking.py app-release.apk zincintic-dev.apk
+          script: python3 scripts/check_blocking.py normal.apk dev.apk
       - uses: actions/upload-artifact@v4
         if: always()
         with:

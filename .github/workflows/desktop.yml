@@ -4,6 +4,7 @@ on:
   push:
     paths:
       - desktop/**
+      - app.json
       - src/game/study/**
       - src/art/art.ts
       - src/ui/shared/jagged.ts
@@ -39,16 +40,22 @@ jobs:
         working-directory: .
       - run: npm ci
       - run: npm run typecheck
+      # The same version as the game.
+      - shell: bash
+        run: echo "VERSION=$(node -p "require('../app.json').expo.version")" >> "$GITHUB_ENV"
       # Not signed, so Windows warns about it the first time.
-      - run: npm run installer
+      - run: npm run installer -- -c.extraMetadata.version=${{ env.VERSION }}.0
+        shell: bash
       - run: node check/check.mjs "dist/win-unpacked/Zincintic Timer.exe"
         env:
           CHECK_REAL_RELAY: '1'
       # Installs it the way a player would, and checks that it starts.
+      - run: mv dist/Zincintic-Timer-Setup.exe "dist/Zincintic Timer Version $env:VERSION.exe"
+        shell: pwsh
       - name: Try the installer
         shell: pwsh
         run: |
-          Start-Process dist/Zincintic-Timer-Setup.exe -ArgumentList '/S' -Wait
+          Start-Process "dist/Zincintic Timer Version $env:VERSION.exe" -ArgumentList '/S' -Wait
           $exe = Get-ChildItem "$env:LOCALAPPDATA/Programs" -Recurse -Filter 'Zincintic Timer.exe' | Select-Object -First 1
           if (-not $exe) { throw 'It was not installed' }
           Start-Process $exe.FullName
@@ -62,8 +69,8 @@ jobs:
           $picture.Save("$PWD/screenshots/desktop.png")
       - uses: actions/upload-artifact@v4
         with:
-          name: zincintic-timer-windows
-          path: desktop/dist/Zincintic-Timer-Setup.exe
+          name: Zincintic Timer Version ${{ env.VERSION }}
+          path: desktop/dist/Zincintic Timer Version ${{ env.VERSION }}.exe
       - uses: actions/upload-artifact@v4
         if: always()
         with:

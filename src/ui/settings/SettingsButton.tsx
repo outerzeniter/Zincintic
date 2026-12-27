@@ -1,5 +1,6 @@
 import { useState } from 'react';
 
+import app from '../../../app.json';
 import { type Settings, VOLUMES } from '../../game/save/settings.ts';
 import { ChoiceRow, Heading, Note, Title } from '../shared/components';
 import { IconButton } from '../shared/IconButton';
@@ -63,6 +64,7 @@ export function SettingsButton({ settings, onChange }: Props) {
           onSelect={(music) => onChange({ music })}
         />
         <Note>Each Circuit has its own. It plays while you study and fight, next to any music of your own.</Note>
+        <Note>Zincintic Version {app.expo.version}</Note>
       </Sheet>
     </>
   );
