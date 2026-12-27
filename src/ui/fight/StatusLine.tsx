@@ -4,9 +4,16 @@ import { statusLabels, type Statuses } from '../../game/fight/statuses.ts';
 import { coloredText } from '../shared/coloredText';
 import { colors, fonts } from '../shared/theme';
 
+type Props = {
+  statuses: Statuses;
+  /** What the props close to them do. */
+  place: string[];
+  reactions: string[];
+};
+
 /** What someone is under right now, and what just reacted. */
-export function StatusLine({ statuses, reactions }: { statuses: Statuses; reactions: string[] }) {
-  const labels = statusLabels(statuses);
+export function StatusLine({ statuses, place, reactions }: Props) {
+  const labels = [...statusLabels(statuses), ...place];
   return (
     <>
       {labels.length > 0 && <Text style={styles.effects}>{coloredText(labels.join(', '))}</Text>}

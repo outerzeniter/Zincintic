@@ -1,0 +1,163 @@
+import type { Enemy } from '../enemies.ts';
+
+/** Every enemy that is at home in the Garden Circuit. */
+export const GARDEN: Enemy[] = [
+  {
+    id: 'wire-stripper',
+    name: 'Wire Stripper',
+    role: 'melee',
+    type: 'toxic',
+    health: 41,
+    moves: [
+      { name: 'Strip', damage: 14 },
+      { name: 'Splice', heal: 6, block: 4 },
+      { name: 'Short out', damage: 15 },
+    ],
+  },
+  {
+    id: 'malware-pod',
+    name: 'Malware Pod',
+    role: 'ranged',
+    type: 'toxic',
+    health: 31,
+    moves: [
+      { name: 'Compress', block: 6 },
+      { name: 'Sandbox', block: 6 },
+      { name: 'Payload', damage: 24, area: 'square' },
+    ],
+  },
+  {
+    id: 'corroded-server',
+    name: 'Corroded Server',
+    role: 'melee',
+    type: 'toxic',
+    health: 76,
+    moves: [
+      { name: 'Rack slam', damage: 18 },
+      { name: 'Restore backup', heal: 8, block: 6 },
+      { name: 'Server crash', damage: 25, reach: 2 },
+    ],
+  },
+  {
+    id: 'root-process',
+    name: 'The Root Process',
+    role: 'melee',
+    type: 'toxic',
+    health: 128,
+    moves: [
+      { name: 'Fork', damage: 19, heal: 5, area: 'line', from: 'far' },
+      { name: 'Hijack thread', damage: 24, area: 'row', from: 'far' },
+      { name: 'Root access', heal: 10, block: 10 },
+      { name: 'Kill all', damage: 28, area: 'room' },
+    ],
+  },
+  {
+    id: 'pin-crusher',
+    name: 'Pin Crusher',
+    role: 'melee',
+    type: 'toxic',
+    health: 50,
+    moves: [
+      { name: 'Raise pins', block: 8, gains: { thorns: 2 } },
+      { name: 'Bend pins', damage: 21 },
+      { name: 'Press fit', damage: 25, reach: 2 },
+    ],
+  },
+  {
+    id: 'spam-relay',
+    name: 'Spam Relay',
+    role: 'support',
+    type: 'toxic',
+    health: 34,
+    moves: [
+      { name: 'Junk mail', damage: 8, inflicts: { poison: 2 }, area: 'row' },
+      { name: 'Spam filter', block: 4, helps: { block: 6 } },
+      { name: 'Phishing', inflicts: { weaken: 3, shock: 2 }, area: 'square' },
+      { name: 'Reply all', helps: { heal: 6 } },
+    ],
+  },
+  {
+    id: 'memory-dump',
+    name: 'Memory Dump',
+    role: 'ranged',
+    type: 'thermal',
+    health: 70,
+    moves: [
+      { name: 'Overwrite', damage: 9, inflicts: { burn: 3 } },
+      { name: 'Defragment', heal: 8, inflicts: { poison: 2 }, area: 'square' },
+      { name: 'Stack overflow', damage: 26, area: 'square' },
+    ],
+  },
+  {
+    id: 'spam-cannon',
+    name: 'Spam Cannon',
+    role: 'ranged',
+    type: 'artillery',
+    health: 36,
+    moves: [
+      { name: 'Bulk mail', damage: 10, inflicts: { poison: 1 } },
+      { name: 'Load list', block: 7 },
+      { name: 'Mail bomb', damage: 18, area: 'square' },
+    ],
+  },
+  {
+    id: 'rust-mite',
+    name: 'Rust Mite',
+    role: 'melee',
+    type: 'toxic',
+    health: 38,
+    moves: [
+      { name: 'Nibble', damage: 12, inflicts: { rust: 2 } },
+      { name: 'Shed plates', block: 7 },
+      { name: 'Swarm over', damage: 17, reach: 2 },
+    ],
+  },
+  {
+    id: 'seed-launcher',
+    name: 'Seed Launcher',
+    role: 'ranged',
+    type: 'toxic',
+    health: 44,
+    moves: [
+      { name: 'Plant pod', drops: 'spore-pod', block: 5 },
+      { name: 'Bursting seed', damage: 15, area: 'square' },
+      { name: 'Husk', block: 9 },
+    ],
+  },
+  {
+    id: 'grapple-vine',
+    name: 'Grapple Vine',
+    role: 'melee',
+    type: 'toxic',
+    health: 54,
+    moves: [
+      { name: 'Snare', damage: 7, pulls: 3, area: 'line', from: 'far' },
+      { name: 'Constrict', damage: 21 },
+      { name: 'Regrow', heal: 8, block: 4 },
+    ],
+  },
+  {
+    id: 'bot-herder',
+    name: 'Bot Herder',
+    role: 'support',
+    type: 'machine',
+    health: 38,
+    moves: [
+      { name: 'Sync', block: 3, helps: { gains: { power: 1 } } },
+      { name: 'Denial of service', damage: 6, drains: 1 },
+      { name: 'Restart', helps: { heal: 7 } },
+    ],
+  },
+  {
+    id: 'trojan-horse',
+    name: 'Trojan Horse',
+    role: 'melee',
+    type: 'machine',
+    health: 72,
+    moves: [
+      { name: 'Open the gates', leaps: true, block: 8 },
+      { name: 'Stampede', damage: 18, pulls: -2 },
+      { name: 'Unload', damage: 24, reach: 2 },
+    ],
+  },
+];

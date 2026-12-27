@@ -5,7 +5,7 @@ import type { EffectName } from '../../art/effects.ts';
 import type { EffectId } from '../../game/fight/effects.ts';
 import { isAimed, type Move } from '../../game/fight/enemies.ts';
 import { type EnemyType, typeById } from '../../game/fight/enemyTypes.ts';
-import type { EnemyStep, Fight } from '../../game/fight/fight.ts';
+import type { EnemyStep, Fight, PropStep } from '../../game/fight/fight.ts';
 import { type PlacedProp, propById } from '../../game/fight/props.ts';
 import { type Card, ITEMS } from '../../game/items/items.ts';
 
@@ -20,8 +20,8 @@ export type Hit = {
 };
 
 export type Scene = {
-  /** Who moves. */
-  actor: Body;
+  /** Who moves. Nobody does when a prop acts. */
+  actor?: Body;
   hits: Hit[];
   /** Plays over the tiles an attack was aimed at, whether it hit anyone or not. */
   ground?: EffectName;
@@ -31,6 +31,7 @@ const BY_EFFECT: Partial<Record<EffectId, EffectName>> = {
   burn: 'fire',
   chill: 'frost',
   poison: 'toxin',
+  rust: 'toxin',
   shock: 'spark',
   weaken: 'void',
   block: 'shield',
@@ -59,7 +60,7 @@ const BY_TYPE: Record<EnemyType, EffectName> = {
   artillery: 'smash',
 };
 
-const ON_ENEMIES: EffectId[] = ['damage', 'burn', 'chill', 'poison', 'shock', 'weaken'];
+const ON_ENEMIES: EffectId[] = ['damage', 'burn', 'chill', 'poison', 'rust', 'shock', 'weaken'];
 
 export function sceneOfCard(card: Card, before: Fight, after: Fight): Scene {
   const aimed = card.effects.filter(({ type }) => ON_ENEMIES.includes(type));
@@ -104,6 +105,13 @@ export function sceneOfMove({ enemy, move, fight }: EnemyStep, before: Fight): S
 export function sceneOfShot({ id }: PlacedProp, before: Fight, after: Fight): Scene {
   const [status] = Object.keys(propById(id).blast?.statuses ?? {}) as EffectId[];
   return { actor: 'you', hits: blastHits(before, after, BY_EFFECT[status] ?? 'fire') };
+}
+
+/** What a prop did to everyone close to it after the enemies acted. */
+export function sceneOfPulse({ prop, fight }: PropStep, before: Fight): Scene {
+  const { heal, statuses = {} } = propById(prop.id).pulse ?? {};
+  const [status] = Object.keys(statuses) as EffectId[];
+  return { hits: blastHits(before, fight, heal ? 'heal' : (BY_EFFECT[status] ?? 'void')) };
 }
 
 function teamHits(helps: NonNullable<Move['helps']>, from: number, before: Fight, after: Fight): Hit[] {

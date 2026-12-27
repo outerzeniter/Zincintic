@@ -8,7 +8,7 @@ import { Sheet } from '../shared/Sheet';
 import { FloorTile, FOG_SHADES, type Look } from './FloorTile';
 import type { Floor } from './perspective';
 
-const PLAIN: Look = { fog: null, danger: false, struck: false, blast: false, edge: null };
+const PLAIN: Look = { fog: null, danger: false, struck: false, blast: false, glow: null, edge: null };
 
 const TILES: { name: string; look: Partial<Look>; text: string }[] = [
   {
@@ -28,6 +28,11 @@ const TILES: { name: string; look: Partial<Look>; text: string }[] = [
   },
   { name: 'Solid yellow', look: { edge: 'target' }, text: 'Your target. Tap another enemy to aim at that one.' },
   { name: 'White', look: { edge: 'you' }, text: 'You.' },
+  {
+    name: 'Tinted',
+    look: { glow: 'cold' },
+    text: 'A special prop reaches here, and what it does counts for you and for enemies. Tap the prop to read it.',
+  },
   {
     name: 'Gray',
     look: { fog: FOG_SHADES[2] },
@@ -79,10 +84,19 @@ export function HowToFight() {
             {name}: {text}
           </Body>
         ))}
-        <Heading>Crates and tanks</Heading>
+        <Heading>Enemy tricks</Heading>
+        <Body>
+          Some enemies hook you closer, push you away, leap next to you, drain your charge or drop a prop beside
+          you. Their next move says so before they do it.
+        </Body>
+        <Heading>Props</Heading>
         <Body>
           Behind a crate, shots do half damage until it breaks. It doesn't help against melee or artillery. Tanks
           and cells blow up when they are hit. Tap one to shoot it yourself.
+        </Body>
+        <Body>
+          Each Circuit also has 2 special props that you find nowhere else. Fight next to the ones that help you,
+          and lure enemies to the ones that hurt.
         </Body>
         <Heading>Why you fight</Heading>
         <Steps steps={LOOP} />

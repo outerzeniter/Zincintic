@@ -76,7 +76,7 @@ const INSTANT = {
   cleanse: {
     name: 'Cleanse',
     text: ({ amount }) => `cleanse ${amount}`,
-    help: 'Takes this much off your burn, poison, chill and shock.',
+    help: 'Takes this much off your burn, poison, chill, shock and rust.',
     grows: true,
     apply: (fight, { amount }) => ({ ...fight, statuses: cleanStatuses(fight.statuses, amount) }),
   },
@@ -128,6 +128,7 @@ export const weaken = maker('weaken');
 export const shock = maker('shock');
 export const poison = maker('poison');
 export const chill = maker('chill');
+export const rust = maker('rust');
 export const power = maker('power');
 export const thorns = maker('thorns');
 export const keep = maker('keep');

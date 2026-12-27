@@ -20,11 +20,13 @@ export function openRoom(save: Save, today: Day, random: Random): Fight | null {
     ...enemy,
     health: Math.round(enemy.health * (change.enemyHealth ?? 1)),
   }));
-  const { always, sometimes } = circuit.props;
+  const { always, sometimes, special } = circuit.props;
   const { size, sight } = classById(classId);
   // As crowded as a small room, however big it is.
   const sets = Math.round((size.columns * size.rows) / (SMALL.columns * SMALL.rows));
-  const props = Array.from({ length: sets }, () => [
+  const firstSpecial = Math.floor(random() * special.length);
+  const props = Array.from({ length: sets }, (_, index) => [
+    ...special[(firstSpecial + index) % special.length],
     ...always,
     sometimes[Math.floor(random() * sometimes.length)],
   ]).flat();

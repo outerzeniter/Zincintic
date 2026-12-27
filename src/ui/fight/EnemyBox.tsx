@@ -33,12 +33,14 @@ type Props = {
   hidden: boolean;
   /** Where to look for it when it isn't on the screen. */
   away: string | null;
+  /** What the props close to it do. */
+  zone: string[];
   targeted: boolean;
   onPress: () => void;
 };
 
 /** An enemy's role, name, health and next move. */
-export function EnemyBox({ opponent, move, place, hidden, away, targeted, onPress }: Props) {
+export function EnemyBox({ opponent, move, place, hidden, away, zone, targeted, onPress }: Props) {
   const { enemy, health, block, statuses, reactions } = opponent;
   const beaten = health === 0;
   const typeColor = TYPE_COLORS[enemy.type];
@@ -57,6 +59,7 @@ export function EnemyBox({ opponent, move, place, hidden, away, targeted, onPres
         place && (place === 'Waits' ? 'acts after your next turn' : `acts in place ${place}`),
         hidden ? 'in the fog' : away,
         ...statusLabels(statuses),
+        ...(hidden ? [] : zone),
       ]
         .filter(Boolean)
         .join(', ')}
@@ -86,7 +89,7 @@ export function EnemyBox({ opponent, move, place, hidden, away, targeted, onPres
           {beaten ? 'Beaten' : <MoveText move={move} />}
         </Text>
         {away && !hidden && <Text style={styles.away}>{away}</Text>}
-        {!beaten && !hidden && <StatusLine statuses={statuses} reactions={reactions} />}
+        {!beaten && !hidden && <StatusLine statuses={statuses} place={zone} reactions={reactions} />}
       </Frame>
     </Pressable>
   );

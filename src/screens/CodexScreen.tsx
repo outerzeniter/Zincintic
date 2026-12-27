@@ -3,7 +3,7 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 
 import { CREATURE_ART } from '../art/creatures.ts';
 import { ENEMY_ART } from '../art/enemies/index.ts';
-import { CLASS_ART } from '../art/items.ts';
+import { CLASS_ART } from '../art/items/index.ts';
 import { MATERIAL_ART } from '../art/materials.ts';
 import { describeMove, ENEMIES, type Enemy } from '../game/fight/enemies.ts';
 import { ENEMY_TYPES, typeById } from '../game/fight/enemyTypes.ts';

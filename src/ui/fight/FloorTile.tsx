@@ -1,6 +1,6 @@
 import { Polygon } from 'react-native-svg';
 
-import { TINTS } from '../../art/art.ts';
+import { type Tint, TINTS } from '../../art/art.ts';
 import type { Tile } from '../../game/fight/board.ts';
 import { colors } from '../shared/theme';
 import { cornersOf, type Floor } from './perspective';
@@ -17,6 +17,8 @@ export type Look = {
   struck: boolean;
   /** The selected prop would blast it. */
   blast: boolean;
+  /** The color of a prop whose effect reaches it. */
+  glow: Tint | null;
   edge: 'step' | 'you' | 'target' | null;
 };
 
@@ -30,7 +32,7 @@ export function FloorTile({ floor, tile, look }: { floor: Floor; tile: Tile; loo
   const points = cornersOf(floor, tile, 0.04)
     .map(({ x, y }) => `${x.toFixed(1)},${y.toFixed(1)}`)
     .join(' ');
-  const { fog, danger, struck, blast, edge } = look;
+  const { fog, danger, struck, blast, glow, edge } = look;
   const color = danger ? TINTS.hot : colors.heading;
   return (
     <>
@@ -44,6 +46,7 @@ export function FloorTile({ floor, tile, look }: { floor: Floor; tile: Tile; loo
         strokeDasharray={edge === 'step' ? '5 3' : undefined}
       />
       {fog !== null && <Polygon points={points} fill={FOG_COLOR} fillOpacity={fog} />}
+      {glow && <Polygon points={points} fill={TINTS[glow]} fillOpacity={danger ? 0.08 : 0.22} />}
       {blast && <Polygon points={points} fill={TINTS.power} fillOpacity={0.4} />}
     </>
   );

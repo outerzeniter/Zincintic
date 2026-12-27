@@ -13,6 +13,8 @@ export type Status = {
   /** Changes each hit its holder deals or takes. */
   dealing?: (damage: number, amount: number) => number;
   taking?: (damage: number, amount: number) => number;
+  /** Changes the block its holder gets. */
+  blocking?: (block: number, amount: number) => number;
   /** Damage an attacker gets back. */
   strikesBack?: (amount: number) => number;
   /** Whether its holder is frozen. */
@@ -59,6 +61,15 @@ export const STATUSES = define({
     grows: true,
     freezes: (n) => n >= FREEZES_AT,
     afterTurn: (n) => ({ left: n >= FREEZES_AT ? n - FREEZES_AT : n }),
+  },
+  rust: {
+    name: 'Rust',
+    goesOn: 'enemy',
+    text: (n) => `rust ${n}`,
+    help: 'Every bit of block someone rusty gets is this much smaller. It drops by 1 each turn.',
+    grows: true,
+    blocking: (block, n) => block - n,
+    afterTurn: (n) => ({ left: n - 1 }),
   },
   weaken: {
     name: 'Weaken',
@@ -124,6 +135,10 @@ export function hitDamage(damage: number, attacker: Statuses, defender: Statuses
   for (const { amount, status } of listed(defender)) total = status.taking?.(total, amount) ?? total;
   return Math.max(0, total);
 }
+
+/** The block someone really gets. */
+export const blockGained = (block: number, holder: Statuses) =>
+  Math.max(0, listed(holder).reduce((left, { amount, status }) => status.blocking?.(left, amount) ?? left, block));
 
 export const damageBack = (defender: Statuses) =>
   listed(defender).reduce((sum, { amount, status }) => sum + (status.strikesBack?.(amount) ?? 0), 0);

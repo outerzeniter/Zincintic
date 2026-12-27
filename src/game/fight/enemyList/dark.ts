@@ -1,0 +1,163 @@
+import type { Enemy } from '../enemies.ts';
+
+/** Every enemy that is at home in the Dark Circuit. */
+export const DARK: Enemy[] = [
+  {
+    id: 'ghost-process',
+    name: 'Ghost Process',
+    role: 'melee',
+    type: 'void',
+    health: 43,
+    moves: [
+      { name: 'Run hidden', block: 8 },
+      { name: 'Hang', damage: 24 },
+      { name: 'Orphan thread', damage: 18 },
+    ],
+  },
+  {
+    id: 'sleeper-daemon',
+    name: 'Sleeper Daemon',
+    role: 'melee',
+    type: 'void',
+    health: 60,
+    moves: [
+      { name: 'Sleep mode', block: 5 },
+      { name: 'Listen', block: 5 },
+      { name: 'Wake on LAN', damage: 32, reach: 2 },
+    ],
+  },
+  {
+    id: 'stealth-turret',
+    name: 'Stealth Turret',
+    role: 'ranged',
+    type: 'machine',
+    health: 70,
+    moves: [
+      { name: 'Blind fire', damage: 17, area: 'row' },
+      { name: 'Burst fire', damage: 23, area: 'line' },
+      { name: 'Reload', block: 12 },
+    ],
+  },
+  {
+    id: 'null-pointer',
+    name: 'Null Pointer',
+    role: 'melee',
+    type: 'void',
+    health: 178,
+    moves: [
+      { name: 'Erase', damage: 25 },
+      { name: 'Undefined', block: 14, heal: 6 },
+      { name: 'Segfault', damage: 28, area: 'row', from: 'far' },
+      { name: 'Dereference', damage: 32, area: 'room' },
+    ],
+  },
+  {
+    id: 'signal-jammer',
+    name: 'Signal Jammer',
+    role: 'support',
+    type: 'volt',
+    health: 41,
+    moves: [
+      { name: 'White noise', damage: 9, inflicts: { shock: 3 }, area: 'square' },
+      { name: 'Shielding', block: 5, helps: { block: 8 } },
+      { name: 'Static', inflicts: { weaken: 4 }, area: 'square' },
+      { name: 'Feedback loop', helps: { gains: { power: 1 } } },
+    ],
+  },
+  {
+    id: 'faulty-storage',
+    name: 'Faulty Storage',
+    role: 'melee',
+    type: 'machine',
+    health: 82,
+    moves: [
+      { name: 'Spin up', block: 10, gains: { power: 3 } },
+      { name: 'Head crash', damage: 24 },
+      { name: 'Bad sector', damage: 28, reach: 2 },
+    ],
+  },
+  {
+    id: 'dead-pixel',
+    name: 'Dead Pixel',
+    role: 'ranged',
+    type: 'void',
+    health: 55,
+    moves: [
+      { name: 'Ghosting', damage: 14, inflicts: { poison: 2 }, area: 'row' },
+      { name: 'Blank out', block: 12 },
+      { name: 'Corrupt', damage: 26, inflicts: { burn: 2 } },
+    ],
+  },
+  {
+    id: 'orbital-relay',
+    name: 'Orbital Relay',
+    role: 'ranged',
+    type: 'artillery',
+    health: 44,
+    moves: [
+      { name: 'Uplink', block: 8 },
+      { name: 'Ping', damage: 16 },
+      { name: 'Orbital strike', damage: 26, area: 'square' },
+    ],
+  },
+  {
+    id: 'rift-stalker',
+    name: 'Rift Stalker',
+    role: 'melee',
+    type: 'void',
+    health: 52,
+    moves: [
+      { name: 'Slip through', leaps: true, block: 8 },
+      { name: 'Claw', damage: 21 },
+      { name: 'Rend', damage: 17, inflicts: { rust: 3 }, reach: 2 },
+    ],
+  },
+  {
+    id: 'void-miner',
+    name: 'Void Miner',
+    role: 'ranged',
+    type: 'void',
+    health: 56,
+    moves: [
+      { name: 'Place cell', drops: 'void-cell', block: 6 },
+      { name: 'Mining beam', damage: 20, area: 'line' },
+      { name: 'Shroud', block: 11 },
+    ],
+  },
+  {
+    id: 'tractor-beam',
+    name: 'Tractor Beam',
+    role: 'ranged',
+    type: 'machine',
+    health: 58,
+    moves: [
+      { name: 'Lock on target', damage: 8, pulls: 3, area: 'row' },
+      { name: 'Crush field', damage: 20, area: 'square' },
+      { name: 'Shields up', block: 11 },
+    ],
+  },
+  {
+    id: 'blackout-unit',
+    name: 'Blackout Unit',
+    role: 'melee',
+    type: 'volt',
+    health: 64,
+    moves: [
+      { name: 'Drain cell', damage: 14, drains: 1 },
+      { name: 'Dim the lights', block: 9, inflicts: { weaken: 2 }, reach: 2 },
+      { name: 'Surge back', damage: 25, reach: 2 },
+    ],
+  },
+  {
+    id: 'echo-beacon',
+    name: 'Echo Beacon',
+    role: 'support',
+    type: 'void',
+    health: 44,
+    moves: [
+      { name: 'Repeat', helps: { heal: 8 } },
+      { name: 'Jam', damage: 6, inflicts: { weaken: 2 }, drains: 1 },
+      { name: 'Amplify', block: 4, helps: { gains: { power: 1 } } },
+    ],
+  },
+];

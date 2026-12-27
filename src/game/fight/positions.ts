@@ -1,13 +1,14 @@
 // Where everyone stands and what that does: stepping, cover, picking things up and blowing them up.
 
-import { afflict, takeHit } from './actions.ts';
-import { canSee, DIRECTIONS, distance, isInArea, isSame, keyOf, nextTile, type Tile } from './board.ts';
+import { afflictEnemy, afflictYou, takeHit } from './actions.ts';
+import { canSee, DIRECTIONS, distance, isInArea, isSame, keyOf, nextTile, type Tile, tilesOf } from './board.ts';
 import { effectRules } from './effects.ts';
 import { type Enemy, isAimed, type Move } from './enemies.ts';
 import { gearById } from './enemyGear.ts';
-import { changedByType, typeById } from './enemyTypes.ts';
+import { typeById } from './enemyTypes.ts';
 import type { Fight, Opponent, Random } from './fight.ts';
-import { type PlacedProp, propById } from './props.ts';
+import { type PlacedProp, propById, type PropId } from './props.ts';
+import { isWithinReach } from './zones.ts';
 
 const propAt = (fight: Fight, tile: Tile) => fight.props.find((prop) => isSame(prop.tile, tile));
 
@@ -40,12 +41,21 @@ export function walkTo(fight: Fight, tile: Tile, random: Random): Fight {
     (tiles) => tiles.length > 0 && isSame(tiles[tiles.length - 1], tile),
   );
   if (!path) return fight;
-  const isOnPath = (prop: PlacedProp) => path.some((crossed) => isSame(crossed, prop.tile));
-  let next: Fight = { ...fight, tile, props: fight.props.filter((prop) => !isOnPath(prop)) };
+  const isOnPath = (prop: PlacedProp) =>
+    propById(prop.id).gives !== undefined && path.some((crossed) => isSame(crossed, prop.tile));
+  let next: Fight = { ...fight, tile: throughGate(fight, tile), props: fight.props.filter((prop) => !isOnPath(prop)) };
   for (const { id } of fight.props.filter(isOnPath)) {
     for (const effect of propById(id).gives ?? []) next = effectRules(effect.type).apply(next, effect, random);
   }
   return next;
+}
+
+/** Where you come out when you step here: at the other gate, or just here. */
+function throughGate(fight: Fight, tile: Tile): Tile {
+  const isGate = (prop: PlacedProp) => propById(prop.id).gate === true;
+  if (!fight.props.some((prop) => isGate(prop) && isSame(prop.tile, tile))) return tile;
+  const other = fight.props.find((prop) => isGate(prop) && !isSame(prop.tile, tile) && isFree(fight, prop.tile));
+  return other?.tile ?? tile;
 }
 
 /** Whether an enemy could attack you from where it stands. Artillery doesn't have to see you. */
@@ -99,21 +109,22 @@ export function wearCover(fight: Fight): Fight {
   return { ...fight, props: fight.props.flatMap((prop) => (prop !== cover ? [prop] : worn.hitsLeft > 0 ? [worn] : [])) };
 }
 
-export const isNearBlast = (prop: PlacedProp, tile: Tile) => distance(prop.tile, tile) <= 1;
+export function isNearBlast({ id, tile: center }: PlacedProp, tile: Tile): boolean {
+  if (propById(id).blast?.lines) return center.row === tile.row || center.column === tile.column;
+  return distance(center, tile) <= 1;
+}
 
-/** Blows up a prop and hurts everyone next to it. */
+/** Blows up a prop and hurts everyone its blast reaches. */
 export function blowUp(fight: Fight, prop: PlacedProp): Fight {
   const { blast } = propById(prop.id);
   if (!blast || !fight.props.includes(prop)) return fight;
-  const hit = isNearBlast(prop, fight.tile)
-    ? afflict(takeHit(fight, blast.damage), blast.statuses)
-    : fight;
+  const hit = isNearBlast(prop, fight.tile) ? afflictYou(takeHit(fight, blast.damage), blast.statuses) : fight;
   return {
     ...hit,
     props: fight.props.filter((other) => other !== prop),
     opponents: fight.opponents.map((opponent) =>
       opponent.health > 0 && isNearBlast(prop, opponent.tile)
-        ? afflict(takeHit(opponent, blast.damage), changedByType(opponent.enemy.type, blast.statuses))
+        ? afflictEnemy(fight, takeHit(opponent, blast.damage), blast.statuses)
         : opponent,
     ),
   };
@@ -180,5 +191,80 @@ function walkEnemy(fight: Fight, index: number, closer: 1 | -1, random: Random):
   return {
     ...fight,
     opponents: fight.opponents.map((opponent, i): Opponent => (i === index ? { ...opponent, tile: to } : opponent)),
+  };
+}
+
+/** You, or the index of an enemy. */
+type Body = 'you' | number;
+
+const putAt = (fight: Fight, body: Body, tile: Tile): Fight =>
+  body === 'you'
+    ? { ...fight, tile }
+    : { ...fight, opponents: fight.opponents.map((opponent, i) => (i === body ? { ...opponent, tile } : opponent)) };
+
+/** Moves someone towards a place, or away from it when `tiles` is below 0, until something is in the way. */
+export function drag(fight: Fight, body: Body, center: Tile, tiles: number): Fight {
+  let next = fight;
+  for (let i = 0; i < Math.abs(tiles); i++) {
+    const from = body === 'you' ? next.tile : next.opponents[body].tile;
+    const away = (tile: Tile) => Math.hypot(tile.column - center.column, tile.row - center.row) * Math.sign(tiles);
+    const [to] = DIRECTIONS.map((direction) => nextTile(fight.size, from, direction))
+      .filter((tile): tile is Tile => !!tile && canBePut(next, body, tile) && away(tile) < away(from))
+      .sort((a, b) => away(a) - away(b));
+    if (!to) return next;
+    next = putAt(next, body, to);
+  }
+  return next;
+}
+
+/** Nobody lands on a prop, and the front row stays yours. */
+const canBePut = (fight: Fight, body: Body, tile: Tile) =>
+  isFree(fight, tile) && !propAt(fight, tile) && (body === 'you' || tile.row < fight.size.rows - 1);
+
+/** Puts an enemy on a free tile right next to you, if there is one. */
+export function leap(fight: Fight, index: number): Fight {
+  const { tile: from } = fight.opponents[index];
+  const [to] = tilesOf(fight.size)
+    .filter((tile) => distance(tile, fight.tile) === 1 && canBePut(fight, index, tile))
+    .sort((a, b) => distance(a, from) - distance(b, from));
+  return to && distance(from, fight.tile) > 1 ? putAt(fight, index, to) : fight;
+}
+
+/** Puts a prop on a free corner next to you, where it can't shut you in. */
+export function dropProp(fight: Fight, id: PropId, random: Random): Fight {
+  const corners = tilesOf(fight.size).filter(
+    ({ column, row }) =>
+      Math.abs(column - fight.tile.column) === 1 && Math.abs(row - fight.tile.row) === 1
+      && canBePut(fight, NOBODY, { column, row }),
+  );
+  if (corners.length === 0) return fight;
+  const tile = corners[Math.floor(random() * corners.length)];
+  return { ...fight, props: [...fight.props, { id, tile, hitsLeft: propById(id).hits ?? 1 }] };
+}
+
+/** Not you, so the front row stays empty. */
+const NOBODY = -1;
+
+/** What a prop does to everyone close to it once the enemies have acted. */
+export function pulse(fight: Fight, prop: PlacedProp): Fight {
+  const { damage = 0, heal = 0, statuses = {}, pulls = 0, crush = 0 } = propById(prop.id).pulse ?? {};
+  let next = fight;
+  if (isWithinReach(prop, fight.tile)) next = drag(next, 'you', prop.tile, pulls);
+  fight.opponents.forEach(({ health, tile }, index) => {
+    if (health > 0 && isWithinReach(prop, tile)) next = drag(next, index, prop.tile, pulls);
+  });
+  const change = <T extends { health: number; block: number; tile: Tile }>(body: T, maxHealth: number): T => {
+    const hit = damage + (distance(body.tile, prop.tile) <= 1 ? crush : 0);
+    const hurt = takeHit(body, hit);
+    return { ...hurt, health: Math.min(maxHealth, hurt.health + heal) };
+  };
+  const you = isWithinReach(prop, next.tile) ? afflictYou(change(next, next.maxHealth), statuses) : next;
+  return {
+    ...you,
+    opponents: next.opponents.map((opponent) =>
+      opponent.health > 0 && isWithinReach(prop, opponent.tile)
+        ? afflictEnemy(next, change(opponent, opponent.enemy.health), statuses)
+        : opponent,
+    ),
   };
 }

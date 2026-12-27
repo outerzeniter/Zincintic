@@ -4,7 +4,7 @@ import type { Move } from '../../game/fight/enemies.ts';
 import { type Fight, playCard, playTurn, shoot } from '../../game/fight/fight.ts';
 import type { PlacedProp } from '../../game/fight/props.ts';
 import { useReducedMotion } from '../shared/useReducedMotion';
-import { type Scene, sceneOfCard, sceneOfMove, sceneOfShot } from './scenes';
+import { type Scene, sceneOfCard, sceneOfMove, sceneOfPulse, sceneOfShot } from './scenes';
 
 /** How long one effect plays, and how many frames it has. */
 export const SCENE_MS = 520;
@@ -61,11 +61,16 @@ export function useBattle(newFight: () => Fight) {
     endTurn() {
       const turn = playTurn(fight, Math.random);
       let before = fight;
-      const steps = turn.steps.map((step) => {
+      const steps: Step[] = turn.steps.map((step) => {
         const scene = sceneOfMove(step, before);
         before = step.fight;
         return { fight: step.fight, scene, move: step.move };
       });
+      for (const pulse of turn.pulses) {
+        const scene = sceneOfPulse(pulse, before);
+        before = pulse.fight;
+        if (scene.hits.length > 0) steps.push({ fight: pulse.fight, scene });
+      }
       setEnemiesMoving(true);
       play(steps, turn.fight);
     },

@@ -42,7 +42,7 @@ scripts/              The check that runs on an Android emulator
 | What the "?" in a fight says | `src/ui/fight/HowToFight.tsx` |
 | Health bars | `src/ui/fight/HealthBar.tsx` |
 | Which animation plays for an attack | `src/ui/fight/scenes.ts` |
-| An enemy: role, type, health and moves | `src/game/fight/enemies.ts` |
+| An enemy: role, type, health and moves | `src/game/fight/enemyList/`, one file for each Circuit |
 | Roles, types and gear of enemies | `roles.ts`, `enemyTypes.ts` and `enemyGear.ts` in `src/game/fight/` |
 | How enemies move and what they can reach | `src/game/fight/positions.ts` |
 | Who is in a room | `src/game/world/circuits.ts` |
@@ -50,7 +50,7 @@ scripts/              The check that runs on an Android emulator
 | An item, its cards and upgrades | `src/game/items/list/`, explained in its `index.ts` |
 | What cards and items can do | `src/game/fight/effects.ts` |
 | Effects that last, such as burn, and how they react | `statuses.ts` and `synthesis.ts` in `src/game/fight/` |
-| Crates, tanks and other props | `src/game/fight/props.ts` |
+| Crates, tanks and special props | `src/game/fight/props.ts`, and `props` in `src/game/world/circuits.ts` for where they stand |
 | Shapes of attacks | `src/game/fight/board.ts` |
 | Who acts when | `src/game/fight/order.ts` |
 | What a session or a bounty pays | `src/game/items/rewards.ts` and `src/game/study/bounties.ts` |

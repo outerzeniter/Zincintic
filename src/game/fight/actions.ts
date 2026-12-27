@@ -5,8 +5,9 @@ import { canSee, distance } from './board.ts';
 import type { Effect, Reach } from './effects.ts';
 import { changedByType } from './enemyTypes.ts';
 import type { Fight, Opponent, Random } from './fight.ts';
-import { damageBack, hitDamage, type StatusId, type Statuses } from './statuses.ts';
+import { blockGained, damageBack, hitDamage, type StatusId, type Statuses } from './statuses.ts';
 import { mixStatuses } from './synthesis.ts';
+import { changedAt, statusesAt } from './zones.ts';
 
 type Body = { health: number; block: number };
 type Affected = Body & { statuses: Statuses; reactions: string[] };
@@ -57,13 +58,15 @@ export const cardAt = (fight: Fight, card: Card): Card => ({
 
 export function hitEnemies(fight: Fight, effect: Effect): Fight {
   const { all, times = 1, pierce } = effect;
+  const mine = statusesAt(fight, fight);
   let back = 0;
   const hit = changeEnemies(fight, all, (opponent) => {
-    back += damageBack(opponent.statuses);
+    const theirs = statusesAt(fight, opponent);
+    back += damageBack(theirs);
     const amount = withReach(fight, effect, opponent);
     let struck = opponent;
     for (let i = 0; i < times; i++) {
-      struck = takeHit(struck, hitDamage(amount, fight.statuses, opponent.statuses), pierce);
+      struck = takeHit(struck, hitDamage(amount, mine, theirs), pierce);
     }
     return struck;
   });
@@ -81,6 +84,14 @@ export function afflict<T extends Affected>(body: T, added: Statuses): T {
   };
 }
 
+/** Puts statuses on you, changed by what you stand close to. */
+export const afflictYou = (fight: Fight, added: Statuses): Fight =>
+  afflict(fight, changedAt(fight, fight.tile, added));
+
+/** Puts statuses on an enemy, changed by its type and what it stands close to. */
+export const afflictEnemy = (fight: Fight, opponent: Opponent, added: Statuses): Opponent =>
+  afflict(opponent, changedAt(fight, opponent.tile, changedByType(opponent.enemy.type, added)));
+
 export function putStatus(
   fight: Fight,
   id: StatusId,
@@ -88,15 +99,13 @@ export function putStatus(
   goesOn: 'enemy' | 'you',
   all?: boolean,
 ): Fight {
-  if (goesOn === 'you') return afflict(fight, { [id]: amount });
-  return changeEnemies(fight, all, (opponent) =>
-    afflict(opponent, changedByType(opponent.enemy.type, { [id]: amount })),
-  );
+  if (goesOn === 'you') return afflictYou(fight, { [id]: amount });
+  return changeEnemies(fight, all, (opponent) => afflictEnemy(fight, opponent, { [id]: amount }));
 }
 
 export const gainBlock = (fight: Fight, amount: number): Fight => ({
   ...fight,
-  block: fight.block + amount,
+  block: fight.block + blockGained(amount, fight.statuses),
 });
 
 export const healPlayer = (fight: Fight, amount: number): Fight => ({

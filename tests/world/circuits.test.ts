@@ -4,12 +4,15 @@ import { describe, test } from 'node:test';
 import { CREATURE_ART } from '../../src/art/creatures.ts';
 import { EFFECT_ART } from '../../src/art/effects.ts';
 import { ENEMY_ART } from '../../src/art/enemies/index.ts';
-import { CLASS_ART, ITEM_ART } from '../../src/art/items.ts';
+import { CLASS_ART, ITEM_ART } from '../../src/art/items/index.ts';
 import { MATERIAL_ART } from '../../src/art/materials.ts';
 import { ENEMIES } from '../../src/game/fight/enemies.ts';
+import { PROPS } from '../../src/game/fight/props.ts';
 import {
   ITEMS, itemStats, levelOf, maxLevel, NOT_UPGRADED, STARTING_ITEMS, upgraded,
 } from '../../src/game/items/items.ts';
+import { CLOSE_WEAPONS } from '../../src/game/items/list/closeWeapons.ts';
+import { FAR_WEAPONS } from '../../src/game/items/list/farWeapons.ts';
 import { canAfford, MATERIALS, upgradeCost } from '../../src/game/items/materials.ts';
 import { expectedReward, rollReward, sessionWorth } from '../../src/game/items/rewards.ts';
 import { NEW_SAVE, type Save } from '../../src/game/save/save.ts';
@@ -76,6 +79,22 @@ describe('circuits', () => {
       }
       const met = [...seen].map((id) => ENEMIES[id]);
       assert.ok(met.some(({ type }) => type === 'artillery') && new Set(met.map(({ role }) => role)).size === 3, circuit.id);
+    }
+  });
+
+  test('each Circuit has special props and enemies of its own', () => {
+    const special = CIRCUITS.map(({ props }) => new Set(props.special.flat()));
+    for (const [index, own] of special.entries()) {
+      assert.ok(own.size >= 2);
+      for (const id of own) assert.equal(special.findIndex((other) => other.has(id)), index, id);
+    }
+    const found = CIRCUITS.flatMap(({ props: { always, sometimes, special } }) => [...always, ...sometimes, ...special.flat()]);
+    for (const { id } of PROPS) assert.ok(found.includes(id), `${id} is in no room`);
+  });
+
+  test('every weapon category has plenty to find', () => {
+    for (const { itemClass, id } of CLOSE_WEAPONS.concat(FAR_WEAPONS)) {
+      assert.ok(CLOSE_WEAPONS.concat(FAR_WEAPONS).filter((other) => other.itemClass === itemClass).length >= 7, id);
     }
   });
 

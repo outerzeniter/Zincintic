@@ -6,6 +6,7 @@ export const TINTS = {
   cold: '#8fdcff',
   poison: '#d484ff',
   shock: '#ffe34d',
+  rust: '#d98a4e',
   void: '#a3a0ff',
   block: '#6aa9ff',
   heal: '#5dffc0',

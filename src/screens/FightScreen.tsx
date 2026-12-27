@@ -19,6 +19,7 @@ import {
 import { enemyOrder, isWaiting } from '../game/fight/order.ts';
 import { hasYou } from '../game/fight/positions.ts';
 import { type PlacedProp, propById } from '../game/fight/props.ts';
+import { labelsAt } from '../game/fight/zones.ts';
 import { stackCards } from '../game/items/items.ts';
 import type { Save } from '../game/save/save.ts';
 import type { Action } from '../game/save/update.ts';
@@ -131,6 +132,7 @@ export function FightScreen({ save, classId, dispatch }: Props) {
               place={isWaiting(fight, index) ? (enemiesMoving ? '' : 'Waits') : order.length > 1 ? `${order.indexOf(index) + 1}` : ''}
               hidden={!isSeen(fight, fight.opponents[index])}
               away={offScreen(fight.size, fight.tile, fight.opponents[index].tile)}
+              zone={labelsAt(fight, fight.opponents[index].tile)}
               targeted={index === fight.target}
               onPress={() => target(index)}
             />
@@ -165,7 +167,7 @@ export function FightScreen({ save, classId, dispatch }: Props) {
         )}
         <View style={styles.player}>
           <HealthBar name="You" health={fight.health} max={fight.maxHealth} block={fight.block} />
-          <StatusLine statuses={fight.statuses} reactions={fight.reactions} />
+          <StatusLine statuses={fight.statuses} place={labelsAt(fight, fight.tile)} reactions={fight.reactions} />
         </View>
         <ScrollView
           horizontal

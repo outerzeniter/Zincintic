@@ -1,5 +1,5 @@
 import type { Card } from '../items/items.ts';
-import { afflict, drawCards, shuffle, takeHit } from './actions.ts';
+import { afflictYou, drawCards, shuffle, takeHit } from './actions.ts';
 import { canSee, distance, isSame, placeEnemies, type Size, SMALL, startTile, type Tile } from './board.ts';
 import { type Effect, effectRules, isOnEnemy, type Perk, type Trigger } from './effects.ts';
 import { type Enemy, isAimed, type Move } from './enemies.ts';
@@ -7,10 +7,11 @@ import { gearById } from './enemyGear.ts';
 import { typeById } from './enemyTypes.ts';
 import { type Actor, enemyOrder, isWaiting, startOrder } from './order.ts';
 import {
-  blowUp, hasYou, isCovered, moveEnemy, propsHitBy, stepTiles, walkTo, wearCover, whyMissed, OUT_OF_REACH,
+  blowUp, drag, dropProp, hasYou, isCovered, leap, moveEnemy, propsHitBy, pulse, stepTiles, walkTo, wearCover, whyMissed, OUT_OF_REACH,
 } from './positions.ts';
 import { type PlacedProp, placeProps, propById, type PropId } from './props.ts';
-import { addStatuses, afterTurn, damageBack, hitDamage, isFrozen, type Statuses } from './statuses.ts';
+import { addStatuses, afterTurn, blockGained, damageBack, hitDamage, isFrozen, type Statuses } from './statuses.ts';
+import { statusesAt } from './zones.ts';
 
 export const CHARGE_PER_TURN = 3;
 export const HAND_SIZE = 5;
@@ -46,6 +47,8 @@ export type Fight = {
   statuses: Statuses;
   reactions: string[];
   charge: number;
+  /** Charge that enemies took from your next turn. */
+  drained: number;
   turn: number;
   drawPile: Card[];
   hand: Card[];
@@ -104,6 +107,7 @@ export function startFight(
     statuses: {},
     reactions: [],
     charge: CHARGE_PER_TURN,
+    drained: 0,
     turn: 1,
     drawPile: shuffle(deck, random),
     hand: [],
@@ -134,7 +138,7 @@ export function nextMove(fight: Fight, opponent: Opponent): Move {
   const misses = whyMissed(fight, opponent, move);
   if (misses) return { ...move, misses };
   if (!move.damage) return move;
-  const damage = hitDamage(move.damage, statuses, fight.statuses);
+  const damage = hitDamage(move.damage, statusesAt(fight, opponent), statusesAt(fight, fight));
   return { ...move, damage: isCovered(fight, opponent, move) ? Math.floor(damage / 2) : damage };
 }
 
@@ -143,7 +147,8 @@ function plannedMove({ opponents }: Fight, opponent: Opponent): Move {
   const { moves, gear } = opponent.enemy;
   const isAlone = opponents.every((other) => other === opponent || other.health === 0);
   const possible = isAlone ? moves.filter(({ helps }) => !helps) : moves;
-  const move = possible[opponent.moved % possible.length];
+  const next = possible[opponent.moved % possible.length];
+  const move = next.block ? { ...next, block: blockGained(next.block, opponent.statuses) } : next;
   const extra = gearById(gear)?.helps;
   if (!move.helps || !extra) return move;
   const { block, heal } = move.helps;
@@ -256,18 +261,24 @@ export function shoot(fight: Fight, prop: PlacedProp, random: Random): Fight {
 /** One enemy's move, and the fight right after it. */
 export type EnemyStep = { enemy: number; move: Move; fight: Fight };
 
+/** What a prop did after the enemies acted, and the fight right after it. */
+export type PropStep = { prop: PlacedProp; fight: Fight };
+
+type Turn = { steps: EnemyStep[]; pulses: PropStep[]; fight: Fight };
+
 export const endTurn = (fight: Fight, random: Random): Fight => playTurn(fight, random).fight;
 
 /**
  * Your statuses wear down, the enemies before you in the order act, then you get a fresh hand. Also returns
- * each enemy's move on the way there, so the screen can show them one by one.
+ * each enemy's move and what props did on the way there, so the screen can show them one by one.
  */
-export function playTurn(fight: Fight, random: Random): { steps: EnemyStep[]; fight: Fight } {
+export function playTurn(fight: Fight, random: Random): Turn {
   const steps: EnemyStep[] = [];
-  if (fight.result !== 'fighting') return { steps, fight };
+  const pulses: PropStep[] = [];
+  if (fight.result !== 'fighting') return { steps, pulses, fight };
 
   let next = fire(forgetReactions(fight), 'turnEnd', random);
-  if (next.result !== 'fighting') return { steps, fight: next };
+  if (next.result !== 'fighting') return { steps, pulses, fight: next };
   const worn = afterTurn(next.statuses);
   next = settle({
     ...next,
@@ -283,20 +294,27 @@ export function playTurn(fight: Fight, random: Random): { steps: EnemyStep[]; fi
     next = { ...next, order: others };
     if (next.opponents[index].health === 0) continue;
     const move = nextMove(next, next.opponents[index]);
-    next = settle(enemyTurn(next, index, move));
+    next = settle(enemyTurn(next, index, move, random));
     next = { ...next, order: [...next.order, index] };
     acted.push(index);
     if (move !== SEARCHING) steps.push({ enemy: index, move, fight: next });
   }
+  for (const prop of next.props.filter(({ id }) => propById(id).pulse)) {
+    if (next.result !== 'fighting') break;
+    const before = next;
+    next = settle(pulse(next, prop));
+    if (hasChanged(before, next)) pulses.push({ prop, fight: next });
+  }
   const hurt = next.health < health;
   next = celebrate(next, standing, random);
-  if (next.result !== 'fighting') return { steps, fight: next };
+  if (next.result !== 'fighting') return { steps, pulses, fight: next };
 
   next = drawCards(
     {
       ...next,
       block: Math.min(next.block, next.statuses.keep ?? 0),
-      charge: isFrozen(next.statuses) ? FROZEN_CHARGE : CHARGE_PER_TURN,
+      charge: Math.max(FROZEN_CHARGE, (isFrozen(next.statuses) ? FROZEN_CHARGE : CHARGE_PER_TURN) - next.drained),
+      drained: 0,
       turn: next.turn + 1,
       aimedAt: next.tile,
       stepped: false,
@@ -312,15 +330,33 @@ export function playTurn(fight: Fight, random: Random): { steps: EnemyStep[]; fi
   }
   next = settle(next);
   if (hurt) next = fire(next, 'hurt', random);
-  return { steps, fight: fire(next, 'turnStart', random) };
+  return { steps, pulses, fight: fire(next, 'turnStart', random) };
 }
 
-function enemyTurn(fight: Fight, index: number, move: Move): Fight {
+/** Whether anyone was hurt, healed or moved. */
+const hasChanged = (before: Fight, after: Fight) =>
+  before.health !== after.health || before.tile !== after.tile ||
+  after.opponents.some(({ health, tile }, i) => health !== before.opponents[i].health || tile !== before.opponents[i].tile);
+
+function enemyTurn(fight: Fight, index: number, move: Move, random: Random): Fight {
+  const after = attack(fight, index, move);
+  if (after.health === 0 || after.opponents[index].health === 0) return after;
+  let next = after;
+  if (!move.misses) {
+    if (move.pulls) next = drag(next, 'you', next.opponents[index].tile, move.pulls);
+    next = { ...next, drained: next.drained + (move.drains ?? 0) };
+  }
+  if (move.leaps) next = leap(next, index);
+  return move.drops ? dropProp(next, move.drops, random) : next;
+}
+
+/** The part of a move that hits you and changes the enemy itself. */
+function attack(fight: Fight, index: number, move: Move): Fight {
   let opponent = fight.opponents[index];
   let you = fight;
   if (move.damage !== undefined && !move.misses) {
     you = takeHit(fight, move.damage);
-    opponent = takeHit(opponent, damageBack(fight.statuses));
+    opponent = takeHit(opponent, damageBack(statusesAt(fight, fight)));
   }
   if (opponent.health > 0) {
     const worn = afterTurn(opponent.statuses);
@@ -336,7 +372,7 @@ function enemyTurn(fight: Fight, index: number, move: Move): Fight {
   }
   const team = helpTeam(fight, index, move);
   let after: Fight = {
-    ...(move.misses ? you : afflict(you, inflicted(fight, you, opponent, move))),
+    ...(move.misses ? you : afflictYou(you, inflicted(fight, you, opponent, move))),
     opponents: team.map((other, i) => (i === index ? opponent : other)),
   };
   // It doesn't swing at all when you are too far away, so nothing blows up either.
@@ -355,7 +391,7 @@ function helpTeam({ opponents }: Fight, index: number, { helps }: Move): Opponen
       : {
           ...other,
           health: Math.min(other.enemy.health, other.health + heal),
-          block: other.block + block,
+          block: other.block + blockGained(block, other.statuses),
           statuses: addStatuses(other.statuses, gains),
         },
   );

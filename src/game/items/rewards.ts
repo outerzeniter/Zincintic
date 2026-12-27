@@ -2,7 +2,7 @@ import type { Random } from '../fight/fight.ts';
 import type { Circuit } from '../world/circuits.ts';
 import { CREATURES } from '../world/creatures.ts';
 import type { DailyChange } from '../world/daily.ts';
-import type { ItemId, OwnedItems } from './items.ts';
+import { type ItemId, ITEMS, type OwnedItems } from './items.ts';
 import { foundIn, type Material, type Materials } from './materials.ts';
 
 export type Reward = { parts: number; materials: Materials; items: ItemId[]; creature: string | null };
@@ -69,10 +69,18 @@ export function rollReward(opened: Opened, today: DailyChange, found: Found, ran
   }
 
   const unfound = circuit.loot.filter((id) => !(id in found.items) && !found.merged.includes(id));
+  // The kind of item is picked first, because there are more weapons than anything else.
+  const pickItem = () => {
+    const slots = [...new Set(unfound.map((id) => ITEMS[id].slot))];
+    const slot = slots[Math.floor(random() * slots.length)];
+    const [item] = pick(unfound.filter((id) => ITEMS[id].slot === slot));
+    if (item) unfound.splice(unfound.indexOf(item), 1);
+    return item ? [item] : [];
+  };
   const drops = Math.min(MOST_ITEMS, (sessionWorth(minutes) / WORTH_AN_ITEM) * (today.drops ?? 1));
   const count = roll(boss || treasure ? Math.max(1, drops) : drops);
   const items: ItemId[] = [];
-  for (let i = 0; i < count; i++) items.push(...pick(unfound));
+  for (let i = 0; i < count; i++) items.push(...pickItem());
 
   const unseen = CREATURES.filter((c) => c.circuit === circuit.id && !found.creatures.includes(c.id));
   const appears = today.creatureAlways || random() < CREATURE_CHANCE;

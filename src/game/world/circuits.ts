@@ -44,8 +44,11 @@ export type Circuit = {
   loot: ItemId[];
   /** How rich its rooms are. The parts and materials they hold are multiplied by this. */
   richness: number;
-  /** What stands in its rooms. Each room gets every one of `always` and one of `sometimes`. */
-  props: { always: PropId[]; sometimes: PropId[] };
+  /**
+   * What stands in its rooms. Each part of a room gets every one of `always`, one of `sometimes` and one
+   * of `special`, which are only found here.
+   */
+  props: { always: PropId[]; sometimes: PropId[]; special: PropId[][] };
   /** Each step slides on until something is in the way. */
   slick?: boolean;
   /** Who joins the enemies in bigger rooms, in turn. */
@@ -65,7 +68,11 @@ export const CIRCUITS: Circuit[] = [
     id: 'starter',
     name: 'Starter Circuit',
     intro: 'One clean loop of six rooms.',
-    props: { always: ['crate', 'crate', 'fuel-cell'], sometimes: ['battery', 'repair-kit', 'data-chip'] },
+    props: {
+      always: ['crate', 'fuel-cell'],
+      sometimes: ['battery', 'repair-kit', 'data-chip'],
+      special: [['tesla-coil'], ['amplifier']],
+    },
     joining: ['patch-bot', 'packet-mortar', 'voltage-spike'],
     richness: 1,
     chip: true,
@@ -74,22 +81,43 @@ export const CIRCUITS: Circuit[] = [
       {
         x: 200, y: 60,
         enemies: ['packet-sniffer', 'packet-sniffer'],
-        others: [['blown-fuse', 'packet-sniffer'], ['watchdog', 'voltage-spike']],
+        others: [
+          ['blown-fuse', 'packet-sniffer'],
+          ['watchdog', 'voltage-spike'],
+          ['frame-skipper', 'voltage-spike'],
+          ['tether-drone', 'packet-sniffer'],
+        ],
       },
       {
         x: 320, y: 60,
         enemies: ['laser-drone', 'voltage-spike', 'voltage-spike'],
-        others: [['magnetron', 'blown-fuse'], ['watchdog', 'patch-bot']],
+        others: [
+          ['magnetron', 'blown-fuse'],
+          ['watchdog', 'patch-bot'],
+          ['power-leech', 'case-fan'],
+          ['mine-layer', 'blown-fuse'],
+        ],
       },
       {
         x: 320, y: 260,
         enemies: ['arc-welder', 'voltage-spike'],
-        others: [['magnetron', 'packet-sniffer'], ['blown-fuse', 'blown-fuse', 'voltage-spike']],
+        others: [
+          ['magnetron', 'packet-sniffer'],
+          ['blown-fuse', 'blown-fuse', 'voltage-spike'],
+          ['mine-layer', 'frame-skipper'],
+          ['tether-drone', 'watchdog', 'case-fan'],
+        ],
       },
       {
         x: 200, y: 260,
         enemies: ['sentry-node', 'packet-sniffer'],
-        others: [['arc-welder', 'blown-fuse'], ['watchdog', 'laser-drone', 'patch-bot'], ['packet-mortar', 'watchdog']],
+        others: [
+          ['arc-welder', 'blown-fuse'],
+          ['watchdog', 'laser-drone', 'patch-bot'],
+          ['packet-mortar', 'watchdog'],
+          ['power-leech', 'tether-drone'],
+          ['frame-skipper', 'laser-drone', 'case-fan'],
+        ],
       },
       { x: 80, y: 260, enemies: ['firewall'], boss: true },
     ],
@@ -105,13 +133,20 @@ export const CIRCUITS: Circuit[] = [
       'ground-boots', 'spring-boots', 'repair-drone', 'pulse-shield', 'wall-scanner', 'loot-finder',
       'snare-mine', 'shock-tile', 'buzz-flail', 'live-cable', 'spike-cuffs', 'spark-drone', 'tripwire',
       'lag-spike', 'interrupt-switch',
+      'toggle-blade', 'turbo-katana', 'lightning-rod', 'bus-lance', 'ember-recurve', 'thermite-mallet',
+      'rivet-hammer', 'cache-knife', 'rust-nail', 'pulse-repeater', 'ember-chain', 'wrecking-ball',
+      'fiber-whip', 'jumper-cable', 'ground-rod',
     ],
   },
   {
     id: 'coolant',
     name: 'Coolant Circuit',
     intro: 'A spiral that winds inward. The floors are slick, so every step slides.',
-    props: { always: ['crate', 'crate', 'coolant-tank'], sometimes: ['battery', 'repair-kit', 'data-chip'] },
+    props: {
+      always: ['crate', 'coolant-tank'],
+      sometimes: ['battery', 'repair-kit', 'data-chip'],
+      special: [['coolant-vat'], ['ice-pylon']],
+    },
     joining: ['coolant-pump', 'frost-howitzer', 'cryo-nanite'],
     richness: 1.2,
     slick: true,
@@ -119,29 +154,55 @@ export const CIRCUITS: Circuit[] = [
       {
         x: 50, y: 50,
         enemies: ['cryo-nanite', 'cryo-nanite'],
-        others: [['coolant-spill'], ['live-conduit']],
+        others: [
+          ['coolant-spill'],
+          ['live-conduit'],
+          ['vat-carrier'],
+          ['ice-auger'],
+        ],
       },
       {
         x: 200, y: 50,
         enemies: ['heat-sink'],
-        others: [['thermal-exhaust'], ['coolant-spill', 'cryo-nanite']],
+        others: [
+          ['thermal-exhaust'],
+          ['coolant-spill', 'cryo-nanite'],
+          ['relief-valve', 'cryo-nanite'],
+          ['crane-magnet'],
+        ],
       },
       { x: 350, y: 50, enemies: ['cryo-mainframe'] },
       {
         x: 350, y: 270,
         enemies: ['heat-sink', 'cryo-nanite'],
-        others: [['live-conduit', 'coolant-pump'], ['thermal-exhaust', 'cryo-nanite']],
+        others: [
+          ['live-conduit', 'coolant-pump'],
+          ['thermal-exhaust', 'cryo-nanite'],
+          ['ice-auger', 'antifreeze-unit'],
+          ['crane-magnet', 'vat-carrier'],
+        ],
       },
       {
         x: 200, y: 270,
         enemies: ['cryo-nanite', 'cryo-nanite', 'cryo-nanite'],
-        others: [['coolant-spill', 'live-conduit'], ['live-conduit', 'thermal-exhaust']],
+        others: [
+          ['coolant-spill', 'live-conduit'],
+          ['live-conduit', 'thermal-exhaust'],
+          ['relief-valve', 'crane-magnet'],
+          ['ice-auger', 'cryo-nanite', 'antifreeze-unit'],
+        ],
       },
       { x: 50, y: 270, enemies: ['cryo-mainframe', 'cryo-nanite'] },
       {
         x: 50, y: 160,
         enemies: ['heat-sink', 'heat-sink'],
-        others: [['thermal-exhaust', 'coolant-spill'], ['live-conduit', 'heat-sink', 'coolant-pump'], ['frost-howitzer', 'heat-sink']],
+        others: [
+          ['thermal-exhaust', 'coolant-spill'],
+          ['live-conduit', 'heat-sink', 'coolant-pump'],
+          ['frost-howitzer', 'heat-sink'],
+          ['vat-carrier', 'ice-auger'],
+          ['relief-valve', 'coolant-spill', 'antifreeze-unit'],
+        ],
       },
       { x: 200, y: 160, enemies: ['absolute-zero'], boss: true },
     ],
@@ -151,41 +212,72 @@ export const CIRCUITS: Circuit[] = [
       'twin-shards', 'rail-rifle', 'antenna-helm', 'fiber-cloak', 'wrist-coil', 'quiet-boots',
       'decoy-drone', 'wall-panel', 'foam-canister', 'ice-trap', 'skid-boots', 'mirror-visor',
       'mirror-shield', 'magnet-boots', 'task-scheduler',
+      'cold-edge', 'icicle-pike', 'frost-string', 'cryo-sledge', 'frost-pick', 'cryo-blaster',
+      'flare-gun', 'storm-ball', 'cold-cable', 'frost-rod',
     ],
   },
   {
     id: 'garden',
     name: 'Garden Circuit',
     intro: 'The path branches, and you choose which way to grow. Every branch leads to the boss.',
-    props: { always: ['crate', 'crate', 'spore-pod'], sometimes: ['battery', 'repair-kit', 'data-chip'] },
+    props: {
+      always: ['crate', 'spore-pod'],
+      sometimes: ['battery', 'repair-kit', 'data-chip'],
+      special: [['bio-reactor'], ['thorn-hedge']],
+    },
     joining: ['spam-relay', 'spam-cannon', 'malware-pod'],
     richness: 1.4,
     rooms: [
       {
         x: 50, y: 160,
         enemies: ['wire-stripper', 'wire-stripper'],
-        others: [['wire-stripper', 'spam-relay'], ['pin-crusher']],
+        others: [
+          ['wire-stripper', 'spam-relay'],
+          ['pin-crusher'],
+          ['rust-mite', 'rust-mite'],
+          ['seed-launcher', 'wire-stripper'],
+        ],
       },
       {
         x: 150, y: 50,
         enemies: ['malware-pod', 'malware-pod'],
-        others: [['malware-pod', 'spam-relay'], ['memory-dump']],
+        others: [
+          ['malware-pod', 'spam-relay'],
+          ['memory-dump'],
+          ['grapple-vine', 'bot-herder'],
+          ['rust-mite', 'seed-launcher'],
+        ],
       },
       { x: 150, y: 160, enemies: ['corroded-server'] },
       {
         x: 150, y: 270,
         enemies: ['wire-stripper', 'malware-pod'],
-        others: [['pin-crusher', 'spam-relay'], ['memory-dump']],
+        others: [
+          ['pin-crusher', 'spam-relay'],
+          ['memory-dump'],
+          ['trojan-horse'],
+          ['grapple-vine', 'rust-mite'],
+        ],
       },
       {
         x: 250, y: 50,
         enemies: ['corroded-server', 'malware-pod'],
-        others: [['memory-dump', 'spam-relay'], ['spam-cannon', 'pin-crusher']],
+        others: [
+          ['memory-dump', 'spam-relay'],
+          ['spam-cannon', 'pin-crusher'],
+          ['trojan-horse', 'bot-herder'],
+          ['seed-launcher', 'grapple-vine'],
+        ],
       },
       {
         x: 250, y: 160,
         enemies: ['wire-stripper', 'wire-stripper', 'malware-pod'],
-        others: [['wire-stripper', 'wire-stripper', 'spam-relay'], ['pin-crusher', 'wire-stripper']],
+        others: [
+          ['wire-stripper', 'wire-stripper', 'spam-relay'],
+          ['pin-crusher', 'wire-stripper'],
+          ['trojan-horse', 'rust-mite'],
+          ['rust-mite', 'rust-mite', 'bot-herder'],
+        ],
       },
       { x: 250, y: 270, enemies: ['corroded-server', 'wire-stripper'] },
       { x: 350, y: 160, enemies: ['root-process'], boss: true },
@@ -194,13 +286,19 @@ export const CIRCUITS: Circuit[] = [
     loot: [
       'thorn-whip', 'bark-plate', 'seed-trap', 'relay-bow', 'breaker', 'solder-knife', 'bubble-field',
       'thorn-mail', 'root-staff', 'heat-scanner', 'magnet-flail', 'relay-glove',
+      'rust-cutter', 'acid-lance', 'spore-bow', 'twin-limb', 'rust-anchor', 'venom-pin', 'acid-sprayer',
+      'toxic-censer', 'acid-lash', 'spore-crook', 'root-wand',
     ],
   },
   {
     id: 'dark',
     name: 'Dark Circuit',
     intro: 'Rooms stay hidden until you clear the one next to them. Dead ends hold extra loot.',
-    props: { always: ['crate', 'crate', 'void-cell'], sometimes: ['battery', 'repair-kit', 'data-chip'] },
+    props: {
+      always: ['crate', 'void-cell'],
+      sometimes: ['battery', 'repair-kit', 'data-chip'],
+      special: [['gravity-well'], ['phase-gate', 'phase-gate']],
+    },
     joining: ['signal-jammer', 'orbital-relay', 'ghost-process'],
     richness: 1.6,
     hidden: true,
@@ -208,29 +306,54 @@ export const CIRCUITS: Circuit[] = [
       {
         x: 50, y: 270,
         enemies: ['ghost-process', 'ghost-process'],
-        others: [['ghost-process', 'signal-jammer'], ['dead-pixel']],
+        others: [
+          ['ghost-process', 'signal-jammer'],
+          ['dead-pixel'],
+          ['rift-stalker'],
+          ['ghost-process', 'echo-beacon'],
+        ],
       },
       {
         x: 50, y: 160,
         enemies: ['stealth-turret'],
-        others: [['faulty-storage'], ['ghost-process', 'dead-pixel']],
+        others: [
+          ['faulty-storage'],
+          ['ghost-process', 'dead-pixel'],
+          ['void-miner', 'ghost-process'],
+          ['tractor-beam'],
+        ],
       },
       { x: 50, y: 50, enemies: ['sleeper-daemon', 'ghost-process'], treasure: true },
       {
         x: 150, y: 160,
         enemies: ['sleeper-daemon', 'ghost-process'],
-        others: [['dead-pixel', 'signal-jammer']],
+        others: [
+          ['dead-pixel', 'signal-jammer'],
+          ['blackout-unit', 'echo-beacon'],
+          ['rift-stalker', 'tractor-beam'],
+        ],
       },
       { x: 150, y: 270, enemies: ['faulty-storage'], treasure: true },
       {
         x: 250, y: 160,
         enemies: ['stealth-turret', 'ghost-process'],
-        others: [['dead-pixel', 'dead-pixel'], ['stealth-turret', 'signal-jammer'], ['orbital-relay', 'dead-pixel']],
+        others: [
+          ['dead-pixel', 'dead-pixel'],
+          ['stealth-turret', 'signal-jammer'],
+          ['orbital-relay', 'dead-pixel'],
+          ['void-miner', 'rift-stalker'],
+          ['blackout-unit', 'ghost-process', 'echo-beacon'],
+        ],
       },
       {
         x: 250, y: 50,
         enemies: ['sleeper-daemon', 'sleeper-daemon'],
-        others: [['dead-pixel', 'sleeper-daemon'], ['stealth-turret', 'signal-jammer']],
+        others: [
+          ['dead-pixel', 'sleeper-daemon'],
+          ['stealth-turret', 'signal-jammer'],
+          ['blackout-unit', 'tractor-beam'],
+          ['void-miner', 'sleeper-daemon'],
+        ],
       },
       { x: 250, y: 270, enemies: ['ghost-process', 'ghost-process', 'ghost-process'], treasure: true },
       { x: 350, y: 50, enemies: ['null-pointer'], boss: true },
@@ -239,6 +362,8 @@ export const CIRCUITS: Circuit[] = [
     loot: [
       'lantern-staff', 'shadow-boots', 'echo-scanner', 'capacitor-cannon', 'key-reader', 'static-crown',
       'battery-vest', 'beacon-staff', 'data-lash',
+      'null-edge', 'core-sampler', 'latency-bow', 'gavel', 'phantom-edge', 'packet-launcher',
+      'echo-chain', 'tail-recursion', 'eclipse-staff',
     ],
   },
 ];

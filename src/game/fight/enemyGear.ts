@@ -29,6 +29,7 @@ export const ENEMY_GEAR: EnemyGear[] = [
   { id: 'cryo-tank', name: 'Cryo tank', text: 'Its hits also chill.', roles: ATTACKERS, onHit: { chill: 2 } },
   { id: 'toxin-sprayer', name: 'Toxin sprayer', text: 'Its hits also poison.', roles: ATTACKERS, onHit: { poison: 1 } },
   { id: 'shock-baton', name: 'Shock baton', text: 'Its hits also shock.', roles: ATTACKERS, onHit: { shock: 2 } },
+  { id: 'acid-drip', name: 'Acid drip', text: 'Its hits also rust, so you get less block.', roles: ATTACKERS, onHit: { rust: 2 } },
   { id: 'extender-arm', name: 'Extender arm', text: 'Its close attacks reach 1 tile further.', roles: ['melee'], reach: 1 },
   { id: 'gun-blade', name: 'Gun-blade', text: 'It can also attack when you are right next to it.', roles: ['ranged'], blade: true },
   { id: 'overclock-chip', name: 'Overclock chip', text: 'Its hits deal 1 more damage.', roles: ATTACKERS, startsWith: { power: 1 } },

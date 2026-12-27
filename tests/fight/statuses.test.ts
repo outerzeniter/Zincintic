@@ -6,7 +6,7 @@ import { ENEMIES, type Enemy } from '../../src/game/fight/enemies.ts';
 import { ENEMY_TYPES } from '../../src/game/fight/enemyTypes.ts';
 import { endTurn, nextMove } from '../../src/game/fight/fight.ts';
 import type { Statuses } from '../../src/game/fight/statuses.ts';
-import { mixStatuses, REACTIONS } from '../../src/game/fight/synthesis.ts';
+import { HARMFUL, mixStatuses, REACTIONS } from '../../src/game/fight/synthesis.ts';
 import { random, enemy, card, handOf, withFirst, healths, play } from '../helpers/fight.ts';
 
 describe('lasting effects', () => {
@@ -119,15 +119,28 @@ describe('types, gear and synthesis', () => {
   });
 
   test('every pair of elements has one reaction, and mixing always settles', () => {
-    const elements = ['burn', 'poison', 'shock', 'chill'] as const;
-    for (const a of elements) {
-      for (const b of elements) {
+    for (const a of HARMFUL) {
+      for (const b of HARMFUL) {
         if (a >= b) continue;
         assert.equal(REACTIONS.filter(({ of }) => of.includes(a) && of.includes(b)).length, 1, `${a} and ${b}`);
       }
     }
     const { statuses } = mixStatuses({ burn: 3, poison: 3 }, { shock: 3, chill: 3 });
-    assert.ok(elements.filter((id) => statuses[id]).length <= 1);
+    assert.ok(HARMFUL.filter((id) => statuses[id]).length <= 1);
+  });
+
+  test('rust eats into the block that is gained, and wears off', () => {
+    const rusty = handOf([card(block(8))], { statuses: { rust: 3 } });
+    assert.equal(play(rusty).block, 5);
+    assert.equal(play(handOf([card(block(2))], { statuses: { rust: 3 } })).block, 0);
+    assert.equal(endTurn(rusty, random).statuses.rust, 2);
+  });
+
+  test('rust reacts with every other element and with thorns', () => {
+    for (const id of ['burn', 'chill', 'shock', 'poison', 'thorns'] as const) {
+      const { reactions } = mixStatuses({ rust: 3 }, { [id]: 3 });
+      assert.equal(reactions.length, 1, id);
+    }
   });
 
   test('enemies can strengthen themselves and hurt you through block', () => {

@@ -2,6 +2,7 @@ import { type ComponentProps, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg from 'react-native-svg';
 
+import { TINTS } from '../../art/art.ts';
 import { ENEMY_ART } from '../../art/enemies/index.ts';
 import { PLAYER_ART } from '../../art/player.ts';
 import { PROP_ART } from '../../art/props.ts';
@@ -10,7 +11,8 @@ import type { Move } from '../../game/fight/enemies.ts';
 import { type Fight, isSeen, nextMove, reachableTiles, stepCost } from '../../game/fight/fight.ts';
 import { enemyOrder, isWaiting } from '../../game/fight/order.ts';
 import { isInDanger, isNearBlast } from '../../game/fight/positions.ts';
-import { type PlacedProp, propById } from '../../game/fight/props.ts';
+import { type PlacedProp, propById, PROPS } from '../../game/fight/props.ts';
+import { isWithinReach } from '../../game/fight/zones.ts';
 import { AsciiArt } from '../shared/AsciiArt';
 import { colors, fonts } from '../shared/theme';
 import { useArtFrame } from '../shared/useArtFrame';
@@ -40,6 +42,14 @@ const BODIES = {
   target: { fill: '#3a430d', edge: '#c5e02d' },
   prop: { fill: '#12241a', edge: '#4d7a58' },
 };
+
+/** Props that do something have a line in their own color. */
+const PROP_BODIES = Object.fromEntries(
+  PROPS.map(({ id }) => {
+    const { glow } = PROP_ART[id];
+    return [id, glow ? { ...BODIES.prop, edge: TINTS[glow] } : BODIES.prop];
+  }),
+);
 
 type Props = {
   fight: Fight;
@@ -76,6 +86,10 @@ export function Battlefield({
   const threatening = order.filter((index) => !isWaiting(fight, index)).map((index) => fight.opponents[index]);
   const isShown = (tile: Tile) => canSee(fight, tile) && isOnScreen(floor, tile);
   const props = fight.props.filter(({ tile }) => isShown(tile));
+  // The selected one comes first, so its area is always clear.
+  const glowing = props
+    .filter(({ id }) => propById(id).near || propById(id).pulse)
+    .sort((a, b) => Number(b === selected) - Number(a === selected));
   const target = fight.opponents[fight.target];
 
   const actor = playing?.scene.actor;
@@ -88,6 +102,7 @@ export function Battlefield({
       danger: threats.length > 0,
       struck: !!move && !!attacker && isInDanger(fight, attacker, move, tile),
       blast: !!selected && propById(selected.id).blast !== undefined && isNearBlast(selected, tile),
+      glow: glowOf(glowing.find((prop) => isWithinReach(prop, tile))),
       edge: reachable.some((other) => isSame(other, tile))
         ? 'step'
         : isSame(tile, fight.tile)
@@ -121,7 +136,7 @@ export function Battlefield({
                   <AsciiArt
                     art={worn && prop.hitsLeft < propById(prop.id).hits! ? worn : art}
                     color={prop === selected ? colors.accent : colors.muted}
-                    body={BODIES.prop}
+                    body={PROP_BODIES[prop.id]}
                     style={styles.fill}
                   />
                 </Pressable>
@@ -197,6 +212,8 @@ export function Battlefield({
     </View>
   );
 }
+
+const glowOf = (prop?: PlacedProp) => (prop && PROP_ART[prop.id].glow) ?? null;
 
 const placeOf = ({ column, row }: Tile) => `row ${row + 1}, column ${column + 1}`;
 

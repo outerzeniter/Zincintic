@@ -1,10 +1,11 @@
-// The pictures on cards and item pages. To give an item its own picture, add it to ITEM_ART under
-// the item's id. Until then the picture of its class is used. The characters
-// listed under `glow` or `tints` flicker by themselves. How to edit them: README.md in this folder.
+// The pictures on cards and item pages. To give an item its own picture, add it to ITEM_ART or
+// to weapons.ts under the item's id. Until then the picture of its class is used. The characters
+// listed under `glow` or `tints` flicker by themselves. How to edit them: README.md in src/art.
 
-import type { Tints } from './art.ts';
+import type { Tints } from '../art.ts';
+import { WEAPON_ART } from './weapons.ts';
 
-type ItemPicture = {
+export type ItemPicture = {
   picture: string;
   /** Characters that take the color of what the item does, such as red for burn. */
   glow?: string;
@@ -217,6 +218,7 @@ export const CLASS_ART: Record<string, ItemPicture> = {
 };
 
 export const ITEM_ART: Record<string, ItemPicture> = {
+  ...WEAPON_ART,
   'lag-spike': {
     glow: '/\\_',
     picture: String.raw`

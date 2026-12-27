@@ -7,12 +7,13 @@
 //   - the cards it puts in your deck (weapons get theirs from their class)
 //   - perk(name, moment, effects, every): the effect only it has. Moments are in effects.ts.
 //   - two extras that upgrades can add: more cards, or another perk
-// Its picture is in src/art/items.ts, and its class's picture is used until it has its own.
+// Its picture is in src/art/items/index.ts, and its class's picture is used until it has its own.
 
 import type { Item } from '../items.ts';
 import { ARMOR_ITEMS } from './armor.ts';
+import { CLOSE_WEAPONS } from './closeWeapons.ts';
 import { EVOLVED } from './evolved.ts';
+import { FAR_WEAPONS } from './farWeapons.ts';
 import { TOOLS } from './tools.ts';
-import { WEAPONS } from './weapons.ts';
 
-export const ITEM_LIST: Item[] = [...WEAPONS, ...ARMOR_ITEMS, ...TOOLS, ...EVOLVED];
+export const ITEM_LIST: Item[] = [...CLOSE_WEAPONS, ...FAR_WEAPONS, ...ARMOR_ITEMS, ...TOOLS, ...EVOLVED];
