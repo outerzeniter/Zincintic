@@ -9,7 +9,7 @@ import { dayOf, seedFrom } from '../study/dates.ts';
 import { snapMinutes } from '../study/duration.ts';
 import { suggestOrder, type Task } from '../study/navigator.ts';
 import type { LogEntry } from '../study/studyLog.ts';
-import { circuitById, type CircuitId, guards, openableRooms } from '../world/circuits.ts';
+import { circuitById, type CircuitId, guards, lastGuard, openableRooms } from '../world/circuits.ts';
 import { type ClassId, classFor, easierClass } from '../world/classes.ts';
 import {
   type Session,
@@ -22,6 +22,7 @@ import {
   canMerge,
   isIdle,
 } from './save.ts';
+import type { Settings } from './settings.ts';
 import { readCalendar, addEvents, placeTask } from './tasks.ts';
 
 const MINUTE = 60_000;
@@ -58,7 +59,8 @@ export type Action =
   | { type: 'addEvent'; id: string; now: number }
   | { type: 'forgetCalendar' }
   | { type: 'claimBounty'; id: string; now: number }
-  | { type: 'setBlockedApps'; ids: string[] };
+  | { type: 'setBlockedApps'; ids: string[] }
+  | { type: 'changeSettings'; changes: Partial<Settings> };
 
 /** The only way the save changes. Actions that don't fit the current state do nothing. */
 export function update(save: Save, action: Action): Save {
@@ -219,6 +221,8 @@ export function update(save: Save, action: Action): Save {
       if (!bounty || bounty.progress < bounty.goal || save.claimed.includes(bounty.id)) return save;
       return { ...save, parts: save.parts + bounty.reward, claimed: [...save.claimed, bounty.id] };
     }
+    case 'changeSettings':
+      return { ...save, settings: { ...save.settings, ...action.changes } };
     case 'setBlockedApps':
       return { ...save, blockedApps: action.ids };
   }
@@ -279,7 +283,8 @@ function finishSession(save: Save, session: Session, now: number): Save {
 
 function clearRoom(save: Save, door: { class: ClassId; seed: number }, reward: Reward): Save {
   const visit = { room: save.room, classId: door.class, seed: door.seed };
-  const enemies = guards(circuitById(save.circuit), visit);
+  const circuit = circuitById(save.circuit);
+  const enemies = [...guards(circuit, visit), lastGuard(circuit, visit)?.id].filter((id) => id !== undefined);
   const progress = save.progress[save.circuit];
   const items = { ...save.items };
   const loadout = { ...save.loadout };
@@ -311,7 +316,7 @@ function clearRoom(save: Save, door: { class: ClassId; seed: number }, reward: R
 function leaveRoom(save: Save): Save {
   const circuit = circuitById(save.circuit);
   const { cleared, laps } = save.progress[save.circuit];
-  const progress = circuit.rooms[save.room].boss ? { cleared: [], laps: laps + 1 } : { cleared, laps };
+  const progress = circuit.rooms[save.room].guard === 'boss' ? { cleared: [], laps: laps + 1 } : { cleared, laps };
   const openable = openableRooms(circuit, progress.cleared);
   const onward = openable.find((room) =>
     circuit.wires.some((wire) => wire.from === save.room && wire.to === room),

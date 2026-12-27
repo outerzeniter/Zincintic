@@ -1,5 +1,6 @@
 import { type ComponentProps, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
+import { Press } from '../shared/Press';
 import Svg from 'react-native-svg';
 
 import { TINTS } from '../../art/art.ts';
@@ -8,11 +9,13 @@ import { PLAYER_ART } from '../../art/player.ts';
 import { PROP_ART } from '../../art/props.ts';
 import { canSee, isSame, keyOf, type Tile, tilesOf } from '../../game/fight/board.ts';
 import type { Move } from '../../game/fight/enemies.ts';
-import { type Fight, isSeen, nextMove, reachableTiles, stepCost } from '../../game/fight/fight.ts';
+import { type Fight, isEnraged, isSeen, nextMove, reachableTiles, stepCost } from '../../game/fight/fight.ts';
 import { enemyOrder, isWaiting } from '../../game/fight/order.ts';
 import { isInDanger, isNearBlast } from '../../game/fight/positions.ts';
 import { type PlacedProp, propById, PROPS } from '../../game/fight/props.ts';
 import { isWithinReach } from '../../game/fight/zones.ts';
+import type { Settings } from '../../game/save/settings.ts';
+import type { SoundName } from '../../sound/sounds';
 import { AsciiArt } from '../shared/AsciiArt';
 import { colors, fonts } from '../shared/theme';
 import { useArtFrame } from '../shared/useArtFrame';
@@ -27,7 +30,7 @@ const HEADROOM = 62;
 const MIN_HEIGHT = 224;
 /** How large a picture is at the front edge, compared to the width of a tile there. */
 const ENEMY_SIZE = { width: 1.6, height: 1.5 };
-const BOSS_SIZE = { width: 2.3, height: 1.9 };
+const GUARD_SIZES = { boss: { width: 2.5, height: 2.05 }, mini: { width: 2, height: 1.75 } };
 const PLAYER_SIZE = { width: 1.1, height: 1.25 };
 const PROP_SIZE = { width: 0.95, height: 0.8 };
 /** The smallest button that is easy to tap. */
@@ -41,7 +44,14 @@ const BODIES = {
   enemy: { fill: '#0d3a19', edge: '#2fe044' },
   target: { fill: '#3a430d', edge: '#c5e02d' },
   prop: { fill: '#12241a', edge: '#4d7a58' },
+  /** A boss at half its health. */
+  enraged: { fill: '#47130f', edge: TINTS.hot },
 };
+
+function bodyOf(fight: Fight, index: number) {
+  if (isEnraged(fight.opponents[index])) return BODIES.enraged;
+  return index === fight.target ? BODIES.target : BODIES.enemy;
+}
 
 /** Props that do something have a line in their own color. */
 const PROP_BODIES = Object.fromEntries(
@@ -56,7 +66,7 @@ type Props = {
   playing: ComponentProps<typeof Fighter>['playing'];
   /** The enemy move that plays right now. */
   move: Move | null;
-  boss: boolean;
+  settings: Settings;
   selected: PlacedProp | null;
   disabled: boolean;
   onStep: (tile: Tile) => void;
@@ -66,7 +76,7 @@ type Props = {
 
 /** The room's floor in perspective, with flat pictures standing on it. */
 export function Battlefield({
-  fight, playing, move, boss, selected, disabled, onStep, onTarget, onSelect,
+  fight, playing, move, settings, selected, disabled, onStep, onTarget, onSelect,
 }: Props) {
   const [size, setSize] = useState({ width: 0, height: 0 });
   const corner = cornerFor(fight.size, fight.tile);
@@ -88,7 +98,9 @@ export function Battlefield({
   const props = fight.props.filter(({ tile }) => isShown(tile));
   // The selected one comes first, so its area is always clear.
   const glowing = props
-    .filter(({ id }) => propById(id).near || propById(id).pulse)
+    .filter((prop) => propById(prop.id).near || propById(prop.id).pulse)
+    // Tapping a prop always shows its area.
+    .filter((prop) => settings.showPropAreas || prop === selected)
     .sort((a, b) => Number(b === selected) - Number(a === selected));
   const target = fight.opponents[fight.target];
 
@@ -96,14 +108,14 @@ export function Battlefield({
   const attacker = typeof actor === 'number' ? fight.opponents[actor] : undefined;
 
   const lookOf = (tile: Tile): Look => {
-    const threats = threatening.filter((opponent) => isInDanger(fight, opponent, nextMove(fight, opponent), tile));
+    const threats = !settings.showTileHints ? [] : threatening.filter((opponent) => isInDanger(fight, opponent, nextMove(fight, opponent), tile));
     return {
       fog: canSee(fight, tile) ? null : FOG_SHADES[(tile.column * 2 + tile.row * 3 + drift) % FOG_SHADES.length],
       danger: threats.length > 0,
       struck: !!move && !!attacker && isInDanger(fight, attacker, move, tile),
       blast: !!selected && propById(selected.id).blast !== undefined && isNearBlast(selected, tile),
       glow: glowOf(glowing.find((prop) => isWithinReach(prop, tile))),
-      edge: reachable.some((other) => isSame(other, tile))
+      edge: settings.showTileHints && reachable.some((other) => isSame(other, tile))
         ? 'step'
         : isSame(tile, fight.tile)
           ? 'you'
@@ -132,24 +144,24 @@ export function Battlefield({
             const { art, worn } = PROP_ART[prop.id];
             return (
               <Standing key={`${prop.id} ${keyOf(prop.tile)}`} floor={floor} tile={prop.tile} size={PROP_SIZE}>
-                <Pressable accessible={false} style={styles.fill} onPress={() => onSelect(prop)}>
+                <Press accessible={false} style={styles.fill} onPress={() => onSelect(prop)}>
                   <AsciiArt
                     art={worn && prop.hitsLeft < propById(prop.id).hits! ? worn : art}
                     color={prop === selected ? colors.accent : colors.muted}
                     body={PROP_BODIES[prop.id]}
                     style={styles.fill}
                   />
-                </Pressable>
+                </Press>
               </Standing>
             );
           })}
 
           {fight.opponents.map(({ enemy, health, tile }, index) => {
-            if (!isShown(tile)) return null;
-            const big = boss && index === 0;
+            // Once a boss is here, the ones beaten before it are gone.
+            if (!isShown(tile) || (health === 0 && fight.arrivedOn !== null && fight.result === 'fighting')) return null;
             return (
-              <Standing key={index} floor={floor} tile={tile} size={big ? BOSS_SIZE : ENEMY_SIZE}>
-                <Pressable
+              <Standing key={index} floor={floor} tile={tile} size={enemy.rank ? GUARD_SIZES[enemy.rank] : ENEMY_SIZE}>
+                <Press
                   accessible={false}
                   disabled={health === 0}
                   style={[styles.fill, health === 0 && styles.beaten]}
@@ -160,14 +172,14 @@ export function Battlefield({
                       art={ENEMY_ART[enemy.id]}
                       animated={health > 0}
                       color={index === fight.target ? colors.accent : colors.heading}
-                      body={index === fight.target ? BODIES.target : BODIES.enemy}
+                      body={bodyOf(fight, index)}
                       style={styles.fill}
                     />
                   </Fighter>
                   {health > 0 && order.length > 1 && (
                     <Text style={styles.place}>{order.indexOf(index) + 1}</Text>
                   )}
-                </Pressable>
+                </Press>
               </Standing>
             );
           })}
@@ -204,6 +216,7 @@ export function Battlefield({
               floor={floor}
               tile={tile}
               label={`Step to ${placeOf(tile)}, ${cost ? `for ${cost} charge` : 'free'}`}
+              sound="step"
               onPress={() => onStep(tile)}
             />
           ))}
@@ -222,11 +235,12 @@ type TileButtonProps = {
   tile: Tile;
   label: string;
   selected?: boolean;
+  sound?: SoundName;
   onPress: () => void;
 };
 
 /** An invisible button over a tile. */
-function TileButton({ floor, tile, label, selected, onPress }: TileButtonProps) {
+function TileButton({ floor, tile, label, selected, sound, onPress }: TileButtonProps) {
   const [backLeft, backRight, frontRight, frontLeft] = cornersOf(floor, tile, 0);
   // A slide can end outside the view, so the button stays at the edge where it can be tapped.
   const left = Math.max(0, Math.min(backLeft.x, frontLeft.x, floor.width - LEAST_TAP));
@@ -234,7 +248,8 @@ function TileButton({ floor, tile, label, selected, onPress }: TileButtonProps) 
   const bottom = Math.min(floor.top + floor.height, frontLeft.y);
   const top = Math.min(backLeft.y, bottom - LEAST_TAP / 2);
   return (
-    <Pressable
+    <Press
+      sound={sound}
       accessibilityRole="button"
       accessibilityLabel={label}
       accessibilityState={{ selected }}

@@ -39,19 +39,6 @@ export const COOLANT: Enemy[] = [
     ],
   },
   {
-    id: 'absolute-zero',
-    name: 'Absolute Zero',
-    role: 'melee',
-    type: 'cryo',
-    health: 130,
-    moves: [
-      { name: 'Cold front', damage: 28, area: 'row', from: 'far' },
-      { name: 'Ice wall', block: 14, heal: 4 },
-      { name: 'Shatter', damage: 28, reach: 2 },
-      { name: 'Zero kelvin', damage: 41, area: 'room' },
-    ],
-  },
-  {
     id: 'coolant-spill',
     name: 'Coolant Spill',
     role: 'melee',

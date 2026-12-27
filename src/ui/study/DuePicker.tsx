@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
+import { Press } from '../shared/Press';
 
 import {
   type Day, dayName, END_OF_DAY, monthName, readTime, startOfMonth, type Time, timeName, weeksOf,
@@ -55,7 +56,7 @@ export function DayPicker({ today, selected, onSelect, busy }: DayProps) {
             const past = day < today;
             const hasWork = busy.includes(day);
             return (
-              <Pressable
+              <Press
                 key={column}
                 accessibilityRole="button"
                 accessibilityLabel={`${dayName(day, today)}${hasWork ? ', has work due' : ''}`}
@@ -68,7 +69,7 @@ export function DayPicker({ today, selected, onSelect, busy }: DayProps) {
                   {Number(day.slice(8))}
                 </Text>
                 {hasWork && <View style={styles.dot} />}
-              </Pressable>
+              </Press>
             );
           })}
         </View>

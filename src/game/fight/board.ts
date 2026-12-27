@@ -63,6 +63,10 @@ const AREAS = {
   row: (tile, center) => tile.row === center.row,
   /** Three by three tiles. */
   square: (tile, center) => distance(tile, center) <= 1,
+  /** Every tile around the one it is aimed at, but not that one: stay where you are. */
+  ring: (tile, center) => distance(tile, center) === 1,
+  /** Every other tile, like a chess board. One step gets you off it. */
+  checkers: (tile, center) => (tile.column + tile.row - center.column - center.row) % 2 === 0,
   /** The whole room. Only cover and block help. */
   room: () => true,
 } satisfies Record<string, (tile: Tile, center: Tile) => boolean>;

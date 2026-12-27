@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
+import { Press } from './Press';
 
 import { colors, fonts } from './theme';
 
@@ -16,7 +17,7 @@ export function TileGrid({ tiles }: { tiles: Tile[] }) {
   return (
     <View style={styles.grid}>
       {tiles.map(({ id, name, picture, onPress }) => (
-        <Pressable
+        <Press
           key={id}
           accessibilityRole="button"
           accessibilityLabel={name}
@@ -29,7 +30,7 @@ export function TileGrid({ tiles }: { tiles: Tile[] }) {
           <Text style={styles.name} numberOfLines={2}>
             {name}
           </Text>
-        </Pressable>
+        </Press>
       ))}
     </View>
   );

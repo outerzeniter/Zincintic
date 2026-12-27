@@ -62,6 +62,10 @@ const BY_TYPE: Record<EnemyType, EffectName> = {
 
 const ON_ENEMIES: EffectId[] = ['damage', 'burn', 'chill', 'poison', 'rust', 'shock', 'weaken'];
 
+/** What it sounds like: each effect once, and at most two of them. */
+export const sceneSounds = ({ hits, ground }: Scene): EffectName[] =>
+  [...new Set([...(ground ? [ground] : []), ...hits.map(({ effect }) => effect)])].slice(0, 2);
+
 export function sceneOfCard(card: Card, before: Fight, after: Fight): Scene {
   const aimed = card.effects.filter(({ type }) => ON_ENEMIES.includes(type));
   const own = card.effects.filter(({ type }) => !ON_ENEMIES.includes(type));

@@ -181,6 +181,12 @@ function Creatures({ found }: { found: string[] }) {
   );
 }
 
+const ENEMY_GROUPS: { id: string; name: string; has: (enemy: Enemy) => boolean }[] = [
+  ...ENEMY_TYPES.map(({ id, name }) => ({ id, name, has: ({ type, rank }: Enemy) => type === id && !rank })),
+  { id: 'mini', name: 'Mini-bosses', has: ({ rank }) => rank === 'mini' },
+  { id: 'boss', name: 'Bosses', has: ({ rank }) => rank === 'boss' },
+];
+
 function Enemies({ beaten }: { beaten: string[] }) {
   const [viewed, setViewed] = useState<Enemy | null>(null);
   const enemies = Object.values(ENEMIES);
@@ -189,13 +195,13 @@ function Enemies({ beaten }: { beaten: string[] }) {
       <Note>
         Beaten {enemies.filter(({ id }) => beaten.includes(id)).length} of {enemies.length}
       </Note>
-      {ENEMY_TYPES.map((type, index) => {
-        const members = enemies.filter((enemy) => enemy.type === type.id);
+      {ENEMY_GROUPS.map(({ id, name, has }, index) => {
+        const members = enemies.filter(has);
         return (
           <DropDown
-            key={type.id}
-            title={type.name}
-            note={`${members.filter(({ id }) => beaten.includes(id)).length} of ${members.length}`}
+            key={id}
+            title={name}
+            note={`${members.filter((enemy) => beaten.includes(enemy.id)).length} of ${members.length}`}
             startsOpen={index === 0}
           >
             <TileGrid
@@ -227,6 +233,14 @@ function Enemies({ beaten }: { beaten: string[] }) {
             {viewed.moves.map((move) => (
               <Body key={move.name}>{describeMove(move)}</Body>
             ))}
+            {viewed.rage && (
+              <>
+                <Heading>Below half health</Heading>
+                {viewed.rage.map((move) => (
+                  <Body key={move.name}>{describeMove(move)}</Body>
+                ))}
+              </>
+            )}
           </>
         )}
       </Sheet>

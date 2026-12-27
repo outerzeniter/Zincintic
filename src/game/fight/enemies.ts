@@ -3,9 +3,11 @@
 // Each one needs at least one move that attacks and one that defends. A support helps its team instead.
 
 import type { Area } from './board.ts';
+import { BOSSES } from './enemyList/bosses.ts';
 import { COOLANT } from './enemyList/coolant.ts';
 import { DARK } from './enemyList/dark.ts';
 import { GARDEN } from './enemyList/garden.ts';
+import { MINI_BOSSES } from './enemyList/miniBosses.ts';
 import { STARTER } from './enemyList/starter.ts';
 import type { EnemyType } from './enemyTypes.ts';
 import { propById, type PropId } from './props.ts';
@@ -15,6 +17,10 @@ import { type Statuses, STATUSES, type StatusId } from './statuses.ts';
 export type Move = {
   name: string;
   damage?: number;
+  /** How many times it hits. Block and armor count for each hit. */
+  times?: number;
+  /** Your block is gone before it hits. */
+  breaks?: boolean;
   block?: number;
   heal?: number;
   /** Statuses it gives itself, such as thorns or power. */
@@ -31,6 +37,8 @@ export type Move = {
   leaps?: boolean;
   /** Leaves this prop on a corner next to you. */
   drops?: PropId;
+  /** The id of an enemy it calls in, as long as it has fewer than two others with it. */
+  summons?: EnemyId;
   /** Hits the tiles around the enemy itself, or the ones around you. Left out, its role decides. */
   from?: 'close' | 'far';
   /** How many tiles around the enemy a close attack hits. 1 if left out. */
@@ -56,9 +64,19 @@ export type Enemy = {
   health: number;
   /** Moves are used in order, then repeat, and the next one is always shown to the player. */
   moves: Move[];
+  /** Bosses and mini-bosses turn up once everyone else in the room is beaten. */
+  rank?: Rank;
+  /** The id of the plain enemy that this is a stronger version of. */
+  enhances?: EnemyId;
+  /** What it does instead once it is down to half its health. */
+  rage?: Move[];
 };
 
-const LIST: Enemy[] = [...STARTER, ...COOLANT, ...GARDEN, ...DARK];
+export type Rank = 'boss' | 'mini';
+
+const LIST: Enemy[] = [
+  ...STARTER, ...COOLANT, ...GARDEN, ...DARK, ...Object.values(MINI_BOSSES).flat(), ...Object.values(BOSSES).flat(),
+];
 
 export type EnemyId = string;
 
@@ -71,7 +89,8 @@ const describeStatuses = (statuses: Statuses = {}) =>
 export function describeMove(move: Move): string {
   const effects = [
     move.misses,
-    !move.misses && move.damage !== undefined && `${move.damage} damage`,
+    !move.misses && move.breaks && 'breaks your block',
+    !move.misses && move.damage !== undefined && `${move.damage} damage${move.times ? ` × ${move.times}` : ''}`,
     move.block && `${move.block} block`,
     move.heal && `heals ${move.heal}`,
     ...describeStatuses(move.gains),
@@ -80,6 +99,7 @@ export function describeMove(move: Move): string {
     !move.misses && move.drains && `${move.drains} less charge for you`,
     move.leaps && 'lands next to you',
     move.drops && `drops a ${propById(move.drops).name.toLowerCase()} next to you`,
+    move.summons && `calls in a ${ENEMIES[move.summons].name}`,
     move.helps?.block && `${move.helps.block} block for its team`,
     move.helps?.heal && `heals its team ${move.helps.heal}`,
     ...describeStatuses(move.helps?.gains).map((text) => `${text} for its team`),

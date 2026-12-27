@@ -1,0 +1,176 @@
+"""Makes every sound in the game from scratch: python3 scripts/make_sounds.py
+
+Nothing here is a recording, so there is no license to keep track of. Needs numpy. To use a sound of
+your own instead, replace its file in assets/sounds and leave the name as it is.
+"""
+
+import wave
+from pathlib import Path
+
+import numpy as np
+
+RATE = 22050
+OUT = Path(__file__).parent.parent / "assets" / "sounds"
+random = np.random.default_rng(7)
+
+
+def time(seconds):
+    return np.arange(int(RATE * seconds)) / RATE
+
+
+def save(name, sound, peak=0.8):
+    sound = sound / np.max(np.abs(sound)) * peak
+    with wave.open(str(OUT / f"{name}.wav"), "wb") as file:
+        file.setnchannels(1)
+        file.setsampwidth(2)
+        file.setframerate(RATE)
+        file.writeframes((sound * 32767).astype("<i2").tobytes())
+
+
+# Short sounds
+
+def fade(t, attack, decay):
+    """Rises quickly, dies away, and is silent at the very end so it never clicks."""
+    rise = np.minimum(1, t / attack)
+    end = np.minimum(1, (t[-1] - t) / 0.01)
+    return rise * np.exp(-t / decay) * end
+
+
+def pluck(t, pitch, decay=0.09, start=0.0, bright=0.35):
+    """A soft, round, bell-like note."""
+    s = np.clip(t - start, 0, None)
+    tone = np.sin(2 * np.pi * pitch * s) + bright * np.exp(-s / (decay / 3)) * np.sin(2 * np.pi * pitch * 2.76 * s)
+    return np.where(t >= start, tone * np.minimum(1, s / 0.002) * np.exp(-s / decay), 0)
+
+
+def sweep(t, low, high, shape=1.0):
+    """A tone that glides from one pitch to another."""
+    pitch = low + (high - low) * (t / t[-1]) ** shape
+    return np.sin(2 * np.pi * np.cumsum(pitch) / RATE)
+
+
+def noise(t, low, high):
+    """Air between two pitches."""
+    spectrum = np.fft.rfft(random.normal(size=len(t)))
+    pitch = np.fft.rfftfreq(len(t), 1 / RATE)
+    spectrum *= np.exp(-((np.log(np.maximum(pitch, 1)) - np.log(np.sqrt(low * high))) / np.log(high / low) * 2) ** 2)
+    air = np.fft.irfft(spectrum, len(t))
+    return air / np.max(np.abs(air))
+
+
+def room(sound, size=0.12, wet=0.25):
+    """A small echoing space around a sound."""
+    tail = time(size * 5)
+    echo = random.normal(size=len(tail)) * np.exp(-tail / size)
+    echo = np.convolve(echo, np.ones(12) / 12, "same")
+    both = np.convolve(sound, echo)
+    dry = np.concatenate([sound, np.zeros(len(both) - len(sound))])
+    mixed = dry + wet * both / np.max(np.abs(both)) * np.max(np.abs(sound))
+    return mixed * np.minimum(1, np.arange(len(mixed))[::-1] / (0.02 * RATE))
+
+
+def make_buttons():
+    t = time(0.16)
+    thock = sweep(t, 210, 120) * fade(t, 0.002, 0.022)
+    # A low knock you feel, with a small bright note on top.
+    save("tap", room(thock + 0.35 * pluck(t, 880, 0.035), 0.03, 0.12), 0.6)
+    save("soft", room(0.7 * thock + 0.25 * pluck(t, 587, 0.03), 0.03, 0.12), 0.45)
+    save("toggle", room(pluck(t, 740, 0.03) + 0.8 * pluck(t, 1109, 0.04, 0.045) + 0.5 * thock, 0.03, 0.12), 0.45)
+    t = time(0.4)
+    knock = sweep(t, 190, 95) * fade(t, 0.002, 0.04)
+    save("confirm", room(knock + 0.5 * pluck(t, 587, 0.09) + 0.5 * pluck(t, 880, 0.14, 0.06), 0.06, 0.25), 0.65)
+    save("tab", room(0.5 * pluck(t, 659, 0.05) + 0.4 * noise(t, 2000, 6000) * fade(t, 0.002, 0.012), 0.03, 0.15), 0.4)
+    swish = noise(t, 900, 4000)
+    save("open", swish * np.sin(np.pi * t / t[-1]) ** 2 * 0.5 + 0.5 * pluck(t, 440, 0.12) + 0.4 * pluck(t, 659, 0.12, 0.07), 0.4)
+    save("close", swish * np.sin(np.pi * t / t[-1]) ** 2 * 0.5 + 0.5 * pluck(t, 659, 0.1) + 0.4 * pluck(t, 440, 0.12, 0.07), 0.4)
+
+
+def make_fights():
+    t = time(0.35)
+    save("step", sweep(t, 150, 70) * fade(t, 0.002, 0.03) + 0.25 * noise(t, 500, 2500) * fade(t, 0.004, 0.02), 0.45)
+    save("slash", noise(t, 2500, 8000) * fade(t, 0.03, 0.05) + 0.3 * sweep(t, 1500, 400) * fade(t, 0.01, 0.05), 0.5)
+    save("bolt", room(sweep(t, 1500, 220, 0.4) * fade(t, 0.002, 0.06), 0.05), 0.5)
+    t = time(0.5)
+    save("smash", room(sweep(t, 160, 45, 0.5) * fade(t, 0.002, 0.11) + 0.4 * noise(t, 150, 1200) * fade(t, 0.002, 0.05), 0.08), 0.75)
+    save("fire", noise(t, 250, 2200) * fade(t, 0.05, 0.14) * (1 + 0.4 * np.sin(2 * np.pi * 23 * t)), 0.55)
+    save("frost", room(sum(pluck(t, p, 0.09, s) for p, s in ((1568, 0), (2093, 0.05), (2637, 0.1), (3136, 0.15))), 0.15, 0.4), 0.4)
+    bubble = sum(sweep(t, 220 + 60 * i, 620 + 90 * i, 2) * np.exp(-((t - 0.06 - 0.09 * i) / 0.025) ** 2) for i in range(4))
+    save("toxin", room(bubble, 0.06), 0.5)
+    crackle = np.sign(np.sin(2 * np.pi * 95 * t)) * (random.random(len(t)) > 0.4)
+    save("spark", np.convolve(crackle, np.ones(5) / 5, "same") * fade(t, 0.002, 0.08) + 0.4 * sweep(t, 2600, 900) * fade(t, 0.002, 0.04), 0.4)
+    save("void", room(sweep(t, 90, 180) * np.sin(np.pi * t / t[-1]) + 0.4 * sweep(t, 400, 130) * np.sin(np.pi * t / t[-1]) ** 2, 0.2, 0.5), 0.55)
+    save("shield", room(pluck(t, 392, 0.13) + 0.6 * pluck(t, 588, 0.13) + 0.3 * noise(t, 800, 3000) * fade(t, 0.002, 0.02), 0.1, 0.3), 0.5)
+    t = time(0.7)
+    save("heal", room(sum(pluck(t, p, 0.16, i * 0.07, 0.15) for i, p in enumerate((523, 659, 784))), 0.18, 0.4), 0.45)
+    save("boost", room(sweep(t, 220, 660) * np.sin(np.pi * t / t[-1]) ** 2 * 0.6 + 0.5 * pluck(t, 880, 0.14, 0.35), 0.1), 0.45)
+    save("shell", room(sweep(t, 900, 60, 0.6) * fade(t, 0.02, 0.2) + noise(t, 80, 700) * fade(np.clip(t - 0.18, 0, None), 0.01, 0.12), 0.12), 0.7)
+
+
+def chord(pitches, seconds=1.6, gap=0.11, decay=0.4):
+    t = time(seconds)
+    return room(sum(pluck(t, p, decay, i * gap, 0.2) for i, p in enumerate(pitches)), 0.3, 0.45)
+
+
+def make_moments():
+    save("win", chord((392, 494, 587, 784)), 0.55)
+    save("lose", chord((392, 349, 294, 220), gap=0.17), 0.45)
+    save("charged", chord((294, 440, 587, 740, 880), seconds=2.2, gap=0.14, decay=0.6), 0.6)
+    save("upgrade", chord((440, 554, 659, 880), seconds=1.1, gap=0.06, decay=0.2), 0.5)
+    t = time(2.4)
+    drone = sum(np.sin(2 * np.pi * p * t) / (i + 1) for i, p in enumerate((110, 165, 220, 233)))
+    save("boss", room(drone * np.sin(np.pi * t / t[-1]) ** 1.5 + 0.6 * sweep(t, 90, 40) * fade(t, 0.004, 0.3), 0.4, 0.4), 0.75)
+
+
+# Background loops. Every wave fits a whole number of times and echoes wrap around, so the end runs
+# into the start without a gap.
+
+LOOP = 24
+
+
+def make_loop(name, chords, sparkle, air, seed):
+    """Slow chords that melt into each other, a little air, and a few far-away notes."""
+    global random
+    random = np.random.default_rng(seed)
+    t = time(LOOP)
+    whole = lambda pitch: round(pitch * LOOP) / LOOP
+    sound = np.zeros(len(t))
+    share = LOOP / len(chords)
+    for index, pitches in enumerate(chords):
+        away = (t - (index + 0.5) * share + LOOP / 2) % LOOP - LOOP / 2
+        level = np.cos(np.clip(away / share, -1, 1) * np.pi / 2) ** 2
+        for pitch in pitches:
+            # Two waves that are slightly apart drift in and out.
+            for off in (0, 1 / LOOP, -2 / LOOP):
+                sound += level * np.sin(2 * np.pi * (whole(pitch) + off) * t + random.random() * 6) / len(pitches) / 3
+                sound += 0.12 * level * np.sin(2 * np.pi * (whole(pitch) * 2 + off) * t) / len(pitches) / 3
+    breath = 0.6 + 0.4 * np.sin(2 * np.pi * 3 * t / LOOP)
+    sound += air * noise(t, 250, 1400) * breath
+    for _ in range(9):
+        note = pluck(time(3), random.choice(sparkle), 0.7, 0, 0.1) * random.uniform(0.04, 0.1)
+        at = random.integers(len(t))
+        sound[(at + np.arange(len(note))) % len(t)] += note
+    tail = np.zeros(len(t))
+    long = time(3)
+    tail[: len(long)] = random.normal(size=len(long)) * np.exp(-long / 0.9)
+    echo = np.fft.irfft(np.fft.rfft(sound) * np.fft.rfft(tail), len(t))
+    mixed = sound + 0.5 * echo / np.max(np.abs(echo))
+    # Takes off the sharp top, for a sound that stays in the background.
+    spectrum = np.fft.rfft(mixed)
+    spectrum /= 1 + (np.fft.rfftfreq(len(t), 1 / RATE) / 1800) ** 2
+    save(f"loop-{name}", np.fft.irfft(spectrum, len(t)), 0.5)
+
+
+def make_loops():
+    make_loop("starter", ((110, 165, 220, 277), (98, 147, 220, 247), (123, 185, 247, 294), (110, 165, 208, 247)), (659, 880, 988, 1109), 0.05, 1)
+    make_loop("coolant", ((98, 147, 196, 294), (87, 131, 220, 262), (98, 147, 233, 294), (117, 175, 233, 349)), (784, 1175, 1568, 1760), 0.14, 2)
+    make_loop("garden", ((87, 131, 175, 220), (98, 147, 196, 247), (110, 165, 196, 262), (87, 131, 196, 220)), (523, 659, 784, 1047), 0.09, 3)
+    make_loop("dark", ((73, 110, 147, 175), (69, 104, 139, 208), (73, 110, 165, 220), (65, 98, 131, 196)), (440, 587, 698, 880), 0.07, 4)
+    make_loop("boss", ((55, 82, 110, 131), (55, 87, 110, 139), (52, 78, 104, 131), (55, 82, 123, 147)), (330, 440, 466), 0.1, 5)
+
+
+if __name__ == "__main__":
+    OUT.mkdir(parents=True, exist_ok=True)
+    make_buttons()
+    make_fights()
+    make_moments()
+    make_loops()

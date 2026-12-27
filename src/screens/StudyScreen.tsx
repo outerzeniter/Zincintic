@@ -11,6 +11,7 @@ import { classFor } from '../game/world/classes.ts';
 import { dailyChange } from '../game/world/daily.ts';
 import { useBlockerPermissions } from '../hooks/useBlockerPermissions';
 import { MaterialGrid } from '../ui/items/MaterialGrid';
+import { SettingsButton } from '../ui/settings/SettingsButton';
 import { Body, Button, ChoiceRow, Field, Heading, Note, Stepper, Title } from '../ui/shared/components';
 import { CircuitScreen } from '../ui/study/CircuitScreen';
 import { TimeSlider } from '../ui/study/TimeSlider';
@@ -42,6 +43,12 @@ export function StudyScreen({ save, dispatch, onStart, onChooseApps }: Props) {
       current={save.room}
       focused={focused}
       onPressRoom={pressRoom}
+      corner={
+        <SettingsButton
+          settings={save.settings}
+          onChange={(changes) => dispatch({ type: 'changeSettings', changes })}
+        />
+      }
     >
       {viewed === null ? (
         <>
@@ -78,8 +85,9 @@ export function StudyScreen({ save, dispatch, onStart, onChooseApps }: Props) {
 }
 
 function describeRoom(save: Save, openable: number[]) {
-  const { boss, treasure } = circuitById(save.circuit).rooms[save.room];
-  if (boss) return 'The boss waits here.';
+  const { guard, treasure } = circuitById(save.circuit).rooms[save.room];
+  if (guard === 'boss') return 'The boss turns up here once you beat the rest.';
+  if (guard === 'mini') return `A mini-boss turns up here once you beat the rest.${treasure ? ' Extra loot.' : ''}`;
   if (treasure) return 'A dead end with extra loot.';
   return openable.length > 1 ? 'Tap another lit room to go there instead.' : '';
 }

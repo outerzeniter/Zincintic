@@ -11,6 +11,7 @@ Every picture is text between backticks. Edit the text and the game shows it.
 | File | Pictures | Good size |
 | --- | --- | --- |
 | `enemies/` | Enemies, one file for each Circuit. The name is the enemy's id from `src/game/fight/enemyList/`. | 14 to 22 wide, 8 to 12 tall |
+| `enemies/bosses.ts` | Bosses and mini-bosses. An enhanced enemy has no picture of its own: it is the plain one with a crown and plates. | up to 28 wide, 12 tall |
 | `items/` | Items, by id. Weapons are in `weapons.ts`, the rest in `index.ts`. An item without a picture uses the one of its class. One picture is enough: the characters under `glow` or `tints` flicker by themselves. | 15 wide, 7 tall |
 | `props.ts` | Things that stand in a room, by the ids in `src/game/fight/props.ts`. `worn` shows once something took a hit. `glow` colors its outline and the floor it reaches. | 12 wide, 6 tall |
 | `player.ts` | You, seen from behind. | 13 wide, 9 tall |

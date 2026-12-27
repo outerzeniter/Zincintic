@@ -299,6 +299,11 @@ def check_dev_mode(apk):
         fail("The game crashed in a big room")
     print("PASS: a big room with fog can be played")
 
+    log = adb("logcat", "-d", "-s", "ReactNativeJS:V", check=False)
+    if "Could not play a sound" in log or "Could not set up sound" in log:
+        fail("A sound could not be played")
+    print("PASS: no sound failed")
+
 
 if __name__ == "__main__":
     main()

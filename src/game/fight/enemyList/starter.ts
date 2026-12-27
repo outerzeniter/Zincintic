@@ -63,19 +63,6 @@ export const STARTER: Enemy[] = [
     ],
   },
   {
-    id: 'firewall',
-    name: 'The Firewall',
-    role: 'melee',
-    type: 'machine',
-    health: 110,
-    moves: [
-      { name: 'Packet slam', damage: 20 },
-      { name: 'Deny access', damage: 13, block: 10, area: 'row', from: 'far' },
-      { name: 'Port scan', damage: 17, area: 'line', from: 'far' },
-      { name: 'Lockdown', damage: 28, area: 'room' },
-    ],
-  },
-  {
     id: 'blown-fuse',
     name: 'Blown Fuse',
     role: 'melee',

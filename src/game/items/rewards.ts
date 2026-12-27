@@ -17,7 +17,7 @@ const HOUR_IS_WORTH = 30;
  */
 export const sessionWorth = (minutes: number) => HOUR_IS_WORTH * (2 ** (minutes / 60) - 1);
 
-const BOSS_BONUS = 1.5;
+const GUARD_BONUS = { boss: 1.5, mini: 1.25 };
 const TREASURE_BONUS = 2;
 /** What is left of the parts each time a room is made easier. */
 const EASED = 0.75;
@@ -33,11 +33,11 @@ export type Expected = {
 
 /** What a room will hold, for showing before a session starts. */
 export function expectedReward({ circuit, room, minutes, eased = 0 }: Opened, today: DailyChange): Expected {
-  const { boss, treasure } = circuit.rooms[room];
+  const { guard, treasure } = circuit.rooms[room];
   const worth =
     sessionWorth(minutes) *
     circuit.richness *
-    (boss ? BOSS_BONUS : 1) *
+    (guard ? GUARD_BONUS[guard] : 1) *
     (treasure ? TREASURE_BONUS : 1) *
     (today.parts ?? 1) *
     EASED ** eased;
@@ -56,7 +56,7 @@ const CREATURE_CHANCE = 0.45;
 /** Rolls what a cleared room holds. Only items and creatures not found yet can turn up. */
 export function rollReward(opened: Opened, today: DailyChange, found: Found, random: Random): Reward {
   const { circuit, room, minutes } = opened;
-  const { boss, treasure } = circuit.rooms[room];
+  const { guard, treasure } = circuit.rooms[room];
   const pick = <T>(from: T[]) => from.splice(Math.floor(random() * from.length), 1);
   /** 2.3 is always 2, with a 30% chance of a third. */
   const roll = (amount: number) => Math.floor(amount + random());
@@ -78,7 +78,7 @@ export function rollReward(opened: Opened, today: DailyChange, found: Found, ran
     return item ? [item] : [];
   };
   const drops = Math.min(MOST_ITEMS, (sessionWorth(minutes) / WORTH_AN_ITEM) * (today.drops ?? 1));
-  const count = roll(boss || treasure ? Math.max(1, drops) : drops);
+  const count = roll(guard === 'boss' || treasure ? Math.max(1, drops) : drops);
   const items: ItemId[] = [];
   for (let i = 0; i < count; i++) items.push(...pickItem());
 

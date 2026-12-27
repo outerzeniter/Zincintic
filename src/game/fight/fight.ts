@@ -1,5 +1,6 @@
 import type { Card } from '../items/items.ts';
 import { afflictYou, drawCards, shuffle, takeHit } from './actions.ts';
+import { bossArrives, callIn, newOpponent } from './arrivals.ts';
 import { canSee, distance, isSame, placeEnemies, type Size, SMALL, startTile, type Tile } from './board.ts';
 import { type Effect, effectRules, isOnEnemy, type Perk, type Trigger } from './effects.ts';
 import { type Enemy, isAimed, type Move } from './enemies.ts';
@@ -69,6 +70,12 @@ export type Fight = {
   /** Each step slides on until something is in the way. */
   slick: boolean;
   props: PlacedProp[];
+  /** Turns up once everyone else is beaten. */
+  coming: Enemy | null;
+  /** The turn it did. */
+  arrivedOn: number | null;
+  /** The enemies that a boss can call in. */
+  helpers: Enemy[];
   result: 'fighting' | 'won' | 'lost';
 };
 
@@ -81,24 +88,20 @@ type Setup = {
   slick?: boolean;
   size?: Size;
   sight?: number;
+  boss?: Enemy;
+  helpers?: Enemy[];
 };
 
 export function startFight(
-  { deck, perks = [], enemies, maxHealth, props = [], slick = false, size = SMALL, sight }: Setup,
+  { deck, perks = [], enemies, maxHealth, props = [], slick = false, size = SMALL, sight, boss, helpers = [] }: Setup,
   random: Random,
 ): Fight {
   const start = startTile(size);
   const tiles = placeEnemies(size, enemies.length, random);
   const fight: Fight = {
     opponents: enemies.map((enemy, index) => ({
-      enemy,
-      health: enemy.health,
-      block: typeById(enemy.type).startBlock ?? 0,
+      ...newOpponent(enemy, tiles[index]),
       statuses: gearById(enemy.gear)?.startsWith ?? {},
-      reactions: [],
-      tile: tiles[index],
-      moved: 0,
-      held: false,
     })),
     target: 0,
     health: maxHealth,
@@ -121,6 +124,9 @@ export function startFight(
     stepped: false,
     slick,
     props: placeProps(size, props, [start, ...tiles], random),
+    coming: boss ?? null,
+    arrivedOn: null,
+    helpers,
     result: 'fighting',
   };
   const ready = drawCards(settle(fight), HAND_SIZE, random);
@@ -142,9 +148,13 @@ export function nextMove(fight: Fight, opponent: Opponent): Move {
   return { ...move, damage: isCovered(fight, opponent, move) ? Math.floor(damage / 2) : damage };
 }
 
+/** A boss at half its health or below fights in another way. */
+export const isEnraged = ({ enemy, health }: Opponent) => !!enemy.rage && health > 0 && health <= enemy.health / 2;
+
 /** The move whose turn it is, with what its gear adds. A support with nobody left to help only attacks. */
 function plannedMove({ opponents }: Fight, opponent: Opponent): Move {
-  const { moves, gear } = opponent.enemy;
+  const { gear, rage } = opponent.enemy;
+  const moves = rage && isEnraged(opponent) ? rage : opponent.enemy.moves;
   const isAlone = opponents.every((other) => other === opponent || other.health === 0);
   const possible = isAlone ? moves.filter(({ helps }) => !helps) : moves;
   const next = possible[opponent.moved % possible.length];
@@ -192,16 +202,16 @@ export function playCard(fight: Fight, handIndex: number, random: Random): Fight
 }
 
 function apply(fight: Fight, effects: Effect[], random: Random): Fight {
-  const standing = standingIn(fight);
+  const beaten = beatenIn(fight);
   let next = fight;
   for (const effect of effects) {
     if (next.result !== 'fighting') return next;
     next = settle(effectRules(effect.type).apply(next, effect, random));
   }
-  return celebrate(next, standing, random);
+  return celebrate(next, beaten, random);
 }
 
-const standingIn = (fight: Fight) => fight.opponents.filter(({ health }) => health > 0).length;
+const beatenIn = (fight: Fight) => fight.opponents.filter(({ health }) => health === 0).length;
 
 /** Sets off the item effects that were waiting for this moment. */
 function fire(fight: Fight, when: Trigger, random: Random): Fight {
@@ -215,17 +225,20 @@ function fire(fight: Fight, when: Trigger, random: Random): Fight {
   return next;
 }
 
-/** Sets off effects for each enemy beaten since this many were standing. */
-function celebrate(fight: Fight, standing: number, random: Random): Fight {
-  const beaten = standing - standingIn(fight);
+/** Sets off effects for each enemy beaten since this many were. */
+function celebrate(fight: Fight, before: number, random: Random): Fight {
+  const beaten = beatenIn(fight) - before;
   let next = fight;
   for (let i = 0; i < beaten; i++) next = fire(next, 'beaten', random);
   return next;
 }
 
-/** Ends the fight if one side is down, and otherwise keeps the target on an enemy in sight. */
+/** Ends the fight if one side is down, unless a boss is still to come, and otherwise keeps the target on an enemy in sight. */
 function settle(fight: Fight): Fight {
-  if (fight.opponents.every(({ health }) => health === 0)) return { ...fight, result: 'won' };
+  if (fight.opponents.every(({ health }) => health === 0)) {
+    if (!fight.coming) return { ...fight, result: 'won' };
+    if (fight.health > 0) return settle(bossArrives(fight, fight.coming));
+  }
   if (fight.health === 0) return { ...fight, result: 'lost' };
   if (isSeen(fight, fight.opponents[fight.target])) return fight;
   const away = ({ tile }: Opponent) => distance(fight.tile, tile);
@@ -255,7 +268,7 @@ export const canShoot = (fight: Fight, prop: PlacedProp) =>
 export function shoot(fight: Fight, prop: PlacedProp, random: Random): Fight {
   if (!canShoot(fight, prop)) return fight;
   const paid = { ...forgetReactions(fight), charge: fight.charge - SHOT_COST };
-  return celebrate(settle(blowUp(paid, prop)), standingIn(fight), random);
+  return celebrate(settle(blowUp(paid, prop)), beatenIn(fight), random);
 }
 
 /** One enemy's move, and the fight right after it. */
@@ -287,7 +300,7 @@ export function playTurn(fight: Fight, random: Random): Turn {
   });
 
   const { health } = next;
-  const standing = standingIn(next);
+  const beaten = beatenIn(next);
   const acted: number[] = [];
   while (next.result === 'fighting' && next.order[0] !== 'you') {
     const [index, ...others] = next.order as number[];
@@ -306,7 +319,7 @@ export function playTurn(fight: Fight, random: Random): Turn {
     if (hasChanged(before, next)) pulses.push({ prop, fight: next });
   }
   const hurt = next.health < health;
-  next = celebrate(next, standing, random);
+  next = celebrate(next, beaten, random);
   if (next.result !== 'fighting') return { steps, pulses, fight: next };
 
   next = drawCards(
@@ -347,6 +360,7 @@ function enemyTurn(fight: Fight, index: number, move: Move, random: Random): Fig
     next = { ...next, drained: next.drained + (move.drains ?? 0) };
   }
   if (move.leaps) next = leap(next, index);
+  if (move.summons) next = callIn(next, move.summons);
   return move.drops ? dropProp(next, move.drops, random) : next;
 }
 
@@ -355,7 +369,8 @@ function attack(fight: Fight, index: number, move: Move): Fight {
   let opponent = fight.opponents[index];
   let you = fight;
   if (move.damage !== undefined && !move.misses) {
-    you = takeHit(fight, move.damage);
+    if (move.breaks) you = { ...you, block: 0 };
+    for (let i = 0; i < (move.times ?? 1); i++) you = takeHit(you, move.damage);
     opponent = takeHit(opponent, damageBack(statusesAt(fight, fight)));
   }
   if (opponent.health > 0) {

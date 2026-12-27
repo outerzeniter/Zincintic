@@ -4,10 +4,12 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { rewardFor } from '../game/fight/encounter.ts';
 import { ENEMIES } from '../game/fight/enemies.ts';
+import { BOSSES } from '../game/fight/enemyList/bosses.ts';
+import { MINI_BOSSES } from '../game/fight/enemyList/miniBosses.ts';
 import { NEW_SAVE, type Save } from '../game/save/save.ts';
 import { update } from '../game/save/update.ts';
 import { dayOf } from '../game/study/dates.ts';
-import { CIRCUITS, circuitById, type CircuitId, guards } from '../game/world/circuits.ts';
+import { CIRCUITS, circuitById, type CircuitId, guards, lastGuard } from '../game/world/circuits.ts';
 import { CLASSES, type ClassId } from '../game/world/classes.ts';
 import { Body, Button, ChoiceRow, Heading, Note, Stepper, Title } from '../ui/shared/components';
 import { Sheet } from '../ui/shared/Sheet';
@@ -116,10 +118,15 @@ function RoomPicker({ save, onOpen }: { save: Save; onOpen: (save: Save) => void
   const [room, setRoom] = useState(0);
   const [classId, setClass] = useState<ClassId>('charge');
   const [group, setGroup] = useState(0);
+  const [bossIndex, setBossIndex] = useState(0);
   const circuit = circuitById(circuitId);
   const { rooms } = circuit;
   const groups = 1 + (rooms[room].others?.length ?? 0);
-  const enemies = guards(circuit, { room, classId, seed: group }).map((id) => ENEMIES[id].name);
+  const seed = group + groups * bossIndex;
+  const boss = lastGuard(circuit, { room, classId, seed });
+  const { guard } = rooms[room];
+  const bosses = guard ? (guard === 'boss' ? BOSSES : MINI_BOSSES)[circuitId].length : 0;
+  const enemies = guards(circuit, { room, classId, seed }).map((id) => ENEMIES[id].name);
 
   return (
     <>
@@ -132,6 +139,7 @@ function RoomPicker({ save, onOpen }: { save: Save; onOpen: (save: Save) => void
           setCircuit(id);
           setRoom(0);
           setGroup(0);
+          setBossIndex(0);
         }}
       />
       <Stepper
@@ -142,6 +150,7 @@ function RoomPicker({ save, onOpen }: { save: Save; onOpen: (save: Save) => void
         onStep={(by) => {
           setRoom(room + by);
           setGroup(0);
+          setBossIndex(0);
         }}
       />
       <ChoiceRow label="Dev difficulty" options={CLASSES} selected={classId} onSelect={setClass} />
@@ -152,9 +161,18 @@ function RoomPicker({ save, onOpen }: { save: Save; onOpen: (save: Save) => void
         canGoUp={group < groups - 1}
         onStep={(by) => setGroup(group + by)}
       />
+      {boss && (
+        <Stepper
+          label={boss.rank === 'boss' ? 'Boss' : 'Mini-boss'}
+          value={boss.name}
+          canGoDown={bossIndex > 0}
+          canGoUp={bossIndex < bosses - 1}
+          onStep={(by) => setBossIndex(bossIndex + by)}
+        />
+      )}
       <Button
         label="Fight here"
-        onPress={() => onOpen(openRoomNow(save, circuitId, room, classId, group))}
+        onPress={() => onOpen(openRoomNow(save, circuitId, room, classId, seed))}
       />
     </>
   );

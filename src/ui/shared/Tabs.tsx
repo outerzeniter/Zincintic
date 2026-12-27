@@ -1,4 +1,5 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
+import { Press } from './Press';
 
 import { colors, fonts } from './theme';
 
@@ -21,7 +22,7 @@ export function Tabs({ selected, onSelect, marked }: Props) {
         const chosen = id === selected;
         const isMarked = marked.includes(id);
         return (
-          <Pressable
+          <Press sound="tab"
             key={id}
             accessibilityRole="tab"
             accessibilityLabel={isMarked ? `${name}, something to collect` : name}
@@ -33,7 +34,7 @@ export function Tabs({ selected, onSelect, marked }: Props) {
               {name}
               {isMarked && ' *'}
             </Text>
-          </Pressable>
+          </Press>
         );
       })}
     </View>

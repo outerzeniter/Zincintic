@@ -39,19 +39,6 @@ export const DARK: Enemy[] = [
     ],
   },
   {
-    id: 'null-pointer',
-    name: 'Null Pointer',
-    role: 'melee',
-    type: 'void',
-    health: 178,
-    moves: [
-      { name: 'Erase', damage: 25 },
-      { name: 'Undefined', block: 14, heal: 6 },
-      { name: 'Segfault', damage: 28, area: 'row', from: 'far' },
-      { name: 'Dereference', damage: 32, area: 'room' },
-    ],
-  },
-  {
     id: 'signal-jammer',
     name: 'Signal Jammer',
     role: 'support',

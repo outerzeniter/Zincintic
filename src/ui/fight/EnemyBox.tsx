@@ -1,10 +1,11 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
+import { Press } from '../shared/Press';
 
 import { TINTS } from '../../art/art.ts';
-import { describeMove, type Move } from '../../game/fight/enemies.ts';
+import { describeMove, type Move, type Rank } from '../../game/fight/enemies.ts';
 import { gearById } from '../../game/fight/enemyGear.ts';
 import { type EnemyType, typeById } from '../../game/fight/enemyTypes.ts';
-import type { Opponent } from '../../game/fight/fight.ts';
+import { isEnraged, type Opponent } from '../../game/fight/fight.ts';
 import { roleById } from '../../game/fight/roles.ts';
 import { statusLabels } from '../../game/fight/statuses.ts';
 import { coloredText } from '../shared/coloredText';
@@ -23,6 +24,8 @@ const TYPE_COLORS: Record<EnemyType, string> = {
   void: TINTS.void,
   artillery: TINTS.power,
 };
+
+const RANKS: Record<Rank, string> = { boss: 'Boss', mini: 'Mini-boss' };
 
 type Props = {
   opponent: Opponent;
@@ -44,11 +47,12 @@ export function EnemyBox({ opponent, move, place, hidden, away, zone, targeted, 
   const { enemy, health, block, statuses, reactions } = opponent;
   const beaten = health === 0;
   const typeColor = TYPE_COLORS[enemy.type];
-  const role = roleById(enemy.role).name;
+  const role = [enemy.rank && RANKS[enemy.rank], roleById(enemy.role).name].filter(Boolean).join(' · ');
+  const extras = isEnraged(opponent) ? ['Enraged', ...zone] : zone;
   const kind = [typeById(enemy.type).name, gearById(enemy.gear)?.name].filter(Boolean).join(' + ');
 
   return (
-    <Pressable
+    <Press
       accessibilityRole="button"
       accessibilityLabel={[
         hidden ? 'Hidden enemy' : enemy.name,
@@ -59,7 +63,7 @@ export function EnemyBox({ opponent, move, place, hidden, away, zone, targeted, 
         place && (place === 'Waits' ? 'acts after your next turn' : `acts in place ${place}`),
         hidden ? 'in the fog' : away,
         ...statusLabels(statuses),
-        ...(hidden ? [] : zone),
+        ...(hidden ? [] : extras),
       ]
         .filter(Boolean)
         .join(', ')}
@@ -89,9 +93,9 @@ export function EnemyBox({ opponent, move, place, hidden, away, zone, targeted, 
           {beaten ? 'Beaten' : <MoveText move={move} />}
         </Text>
         {away && !hidden && <Text style={styles.away}>{away}</Text>}
-        {!beaten && !hidden && <StatusLine statuses={statuses} place={zone} reactions={reactions} />}
+        {!beaten && !hidden && <StatusLine statuses={statuses} place={extras} reactions={reactions} />}
       </Frame>
-    </Pressable>
+    </Press>
   );
 }
 

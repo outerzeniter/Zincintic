@@ -1,4 +1,5 @@
-import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Press } from '../shared/Press';
 
 import { isAttack } from '../../game/fight/fight.ts';
 import { type Card, describeCard } from '../../game/items/items.ts';
@@ -88,7 +89,7 @@ export function GameCard({ card, count, disabled = false, boosted = false, onPre
     );
   }
   return (
-    <Pressable
+    <Press sound={null}
       accessibilityRole="button"
       accessibilityLabel={label}
       accessibilityState={{ disabled }}
@@ -97,7 +98,7 @@ export function GameCard({ card, count, disabled = false, boosted = false, onPre
       style={({ pressed }) => [cardSize, disabled && styles.faded, pressed && styles.pressed]}
     >
       {face}
-    </Pressable>
+    </Press>
   );
 }
 

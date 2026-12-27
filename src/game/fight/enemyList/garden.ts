@@ -39,19 +39,6 @@ export const GARDEN: Enemy[] = [
     ],
   },
   {
-    id: 'root-process',
-    name: 'The Root Process',
-    role: 'melee',
-    type: 'toxic',
-    health: 128,
-    moves: [
-      { name: 'Fork', damage: 19, heal: 5, area: 'line', from: 'far' },
-      { name: 'Hijack thread', damage: 24, area: 'row', from: 'far' },
-      { name: 'Root access', heal: 10, block: 10 },
-      { name: 'Kill all', damage: 28, area: 'room' },
-    ],
-  },
-  {
     id: 'pin-crusher',
     name: 'Pin Crusher',
     role: 'melee',

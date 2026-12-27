@@ -21,6 +21,7 @@ import type { Task } from '../study/navigator.ts';
 import type { LogEntry } from '../study/studyLog.ts';
 import { CIRCUITS, type CircuitId } from '../world/circuits.ts';
 import type { ClassId } from '../world/classes.ts';
+import { DEFAULT_SETTINGS, type Settings } from './settings.ts';
 
 export type Session = {
   startedAt: number;
@@ -86,6 +87,7 @@ export type Save = {
 
   /** Ids of the apps to block while studying. */
   blockedApps: string[];
+  settings: Settings;
 };
 
 /** A school calendar that tasks are read from. */
@@ -126,6 +128,7 @@ export const NEW_SAVE: Save = {
   dismissed: [],
   claimed: [],
   blockedApps: [],
+  settings: DEFAULT_SETTINGS,
 };
 
 /** How often a session can be paused: once, and once more for every full hour. */

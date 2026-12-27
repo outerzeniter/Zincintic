@@ -14,7 +14,7 @@ export type SessionClass = {
   damage: number;
   /** How many enemies carry extra gear. */
   gear: number;
-  /** How many more or fewer enemies there are. Bosses always show up. */
+  /** How many more or fewer enemies there are. A boss still turns up after them. */
   extraEnemies: number;
   size: Size;
   /** How many tiles everyone can see. Left out for rooms without fog. */

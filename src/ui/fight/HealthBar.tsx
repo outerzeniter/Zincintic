@@ -13,9 +13,10 @@ const LOOK = {
   border: colors.line,
 };
 
-type Props = { name: string; health: number; max: number; block?: number };
+/** A bare one is only the bar, for a box that shows the numbers in its header. */
+type Props = { name: string; health: number; max: number; block?: number; bare?: boolean };
 
-export function HealthBar({ name, health, max, block = 0 }: Props) {
+export function HealthBar({ name, health, max, block = 0, bare = false }: Props) {
   const share = health / max;
   return (
     <View
@@ -23,13 +24,15 @@ export function HealthBar({ name, health, max, block = 0 }: Props) {
       accessible
       accessibilityLabel={`${name}, ${health} of ${max} health${block ? `, ${block} block` : ''}`}
     >
-      <View style={styles.labels}>
-        <Text style={styles.name}>{name}</Text>
-        <Text style={styles.numbers}>
-          {block > 0 && `+${block} block  `}
-          {health}/{max}
-        </Text>
-      </View>
+      {!bare && (
+        <View style={styles.labels}>
+          <Text style={styles.name}>{name}</Text>
+          <Text style={styles.numbers}>
+            {block > 0 && `+${block} block  `}
+            {health}/{max}
+          </Text>
+        </View>
+      )}
       <View style={styles.track}>
         <View
           style={[

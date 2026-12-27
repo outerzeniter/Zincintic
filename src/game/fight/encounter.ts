@@ -2,10 +2,11 @@ import { equipment } from '../items/items.ts';
 import { type Reward, rollReward } from '../items/rewards.ts';
 import type { Save } from '../save/save.ts';
 import type { Day } from '../study/dates.ts';
-import { circuitById, enemiesFor } from '../world/circuits.ts';
+import { bossFor, circuitById, enemiesFor, helpersFor } from '../world/circuits.ts';
 import { classById } from '../world/classes.ts';
 import { dailyChange } from '../world/daily.ts';
 import { SMALL } from './board.ts';
+import type { Enemy } from './enemies.ts';
 import type { Fight, Random } from './fight.ts';
 import { startFight } from './fight.ts';
 
@@ -16,10 +17,9 @@ export function openRoom(save: Save, today: Day, random: Random): Fight | null {
   const change = dailyChange(today);
   const { laps } = save.progress[save.circuit];
   const { class: classId, seed } = save.door;
-  const enemies = enemiesFor(circuit, laps, { room: save.room, classId, seed }).map((enemy) => ({
-    ...enemy,
-    health: Math.round(enemy.health * (change.enemyHealth ?? 1)),
-  }));
+  const visit = { room: save.room, classId, seed };
+  const changed = (enemy: Enemy) => ({ ...enemy, health: Math.round(enemy.health * (change.enemyHealth ?? 1)) });
+  const boss = bossFor(circuit, laps, visit);
   const { always, sometimes, special } = circuit.props;
   const { size, sight } = classById(classId);
   // As crowded as a small room, however big it is.
@@ -35,7 +35,9 @@ export function openRoom(save: Save, today: Day, random: Random): Fight | null {
     {
       deck,
       perks,
-      enemies,
+      enemies: enemiesFor(circuit, laps, visit).map(changed),
+      boss: boss && changed(boss),
+      helpers: helpersFor(circuit, laps, visit).map(changed),
       maxHealth: maxHealth + (change.extraHealth ?? 0),
       props,
       slick: circuit.slick,

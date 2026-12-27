@@ -47,7 +47,7 @@ const TURN = [
   'Look at the red tiles and at what each enemy does next.',
   'Step, attack and block in any order. Some weapons hit harder up close, others from afar.',
   'End your turn. The enemies act in the order of their numbers. One that waits acts after your next turn.',
-  'Beat them all to win the room.',
+  'Beat them all to win the room. In some rooms a boss or mini-boss steps in after that.',
 ];
 
 const LOOP = [
@@ -88,6 +88,15 @@ export function HowToFight() {
         <Body>
           Some enemies hook you closer, push you away, leap next to you, drain your charge or drop a prop beside
           you. Their next move says so before they do it.
+        </Body>
+        <Heading>Bosses</Heading>
+        <Body>
+          A mini-boss guards every second or third room, and a boss waits at the end of each Circuit. They step in
+          once everyone else is beaten. You get back a quarter of your health and act first.
+        </Body>
+        <Body>
+          Below half health, a boss is enraged and attacks in new ways. Watch the red tiles: some attacks hit every
+          other tile, and some hit everything around you but not the tile you are on.
         </Body>
         <Heading>Props</Heading>
         <Body>

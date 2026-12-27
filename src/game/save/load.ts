@@ -23,6 +23,7 @@ export function loadSave(stored: string): Save {
     door: readDoor(save.door ?? NEW_SAVE.door),
     beaten: (save.beaten ?? []).map((id) => RENAMED_ENEMIES[id] ?? id),
     progress: { ...NEW_SAVE.progress, ...save.progress },
+    settings: { ...NEW_SAVE.settings, ...save.settings },
   };
 }
 

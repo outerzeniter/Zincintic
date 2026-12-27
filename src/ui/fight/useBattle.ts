@@ -3,12 +3,16 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Move } from '../../game/fight/enemies.ts';
 import { type Fight, playCard, playTurn, shoot } from '../../game/fight/fight.ts';
 import type { PlacedProp } from '../../game/fight/props.ts';
+import { playSound } from '../../sound/player';
 import { useReducedMotion } from '../shared/useReducedMotion';
-import { type Scene, sceneOfCard, sceneOfMove, sceneOfPulse, sceneOfShot } from './scenes';
+import { type Scene, sceneSounds, sceneOfCard, sceneOfMove, sceneOfPulse, sceneOfShot } from './scenes';
 
 /** How long one effect plays, and how many frames it has. */
 export const SCENE_MS = 520;
 export const SCENE_FRAMES = 4;
+
+/** More at once would only be noise. */
+const MOST_SOUNDS = 2;
 
 type Shown = {
   fight: Fight;
@@ -27,6 +31,14 @@ export function useBattle(newFight: () => Fight) {
   const nextId = useRef(0);
   useEffect(() => () => clearTimeout(timer.current), []);
 
+  const { arrivedOn, result } = fight;
+  useEffect(() => {
+    if (arrivedOn !== null) playSound('bossArrives');
+  }, [arrivedOn]);
+  useEffect(() => {
+    if (result !== 'fighting') playSound(result === 'won' ? 'win' : 'lose');
+  }, [result]);
+
   const set = useCallback((next: Fight) => {
     clearTimeout(timer.current);
     setEnemiesMoving(false);
@@ -37,7 +49,11 @@ export function useBattle(newFight: () => Fight) {
   const play = (steps: Step[], end: Fight) => {
     clearTimeout(timer.current);
     const [step, ...later] = steps;
-    if (!step || reducedMotion) return set(end);
+    if (!step || reducedMotion) {
+      if (step) steps.flatMap(({ scene }) => sceneSounds(scene)).slice(0, MOST_SOUNDS).forEach(playSound);
+      return set(end);
+    }
+    sceneSounds(step.scene).forEach(playSound);
     setShown({ fight: step.fight, playing: { scene: step.scene, id: nextId.current++, move: step.move } });
     timer.current = setTimeout(play, SCENE_MS, later, end);
   };

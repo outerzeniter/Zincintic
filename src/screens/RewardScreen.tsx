@@ -19,7 +19,7 @@ type Props = { save: Save; reward: Reward; dispatch: (action: Action) => void };
 export function RewardScreen({ save, reward, dispatch }: Props) {
   const circuit = circuitById(save.circuit);
   const creature = CREATURES.find(({ id }) => id === reward.creature);
-  const finished = circuit.rooms[save.room].boss;
+  const finished = circuit.rooms[save.room].guard === 'boss';
 
   return (
     <ScrollView contentContainerStyle={styles.content}>

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { Animated, Easing, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Animated, Easing, Platform, StyleSheet, Text, View } from 'react-native';
+import { Press } from '../shared/Press';
 import Svg, { Path } from 'react-native-svg';
 
 import {
@@ -28,6 +29,8 @@ const BOOK =
 
 const LOCK = 'M-9-2H9v13H-9zM-5-2v-5a5 5 0 0110 0v5';
 const CROWN = 'M-13 9l-2-18 8 7 7-11 7 11 8-7-2 18z';
+const HELMET = 'M-11-3a11 11 0 0122 0v13h-7V3H-4v7h-7zM0-14v11';
+const GUARD_ICONS = { boss: CROWN, mini: HELMET };
 const GEM = 'M-8-10H8l6 8L0 13-14-2zM-14-2h28M0 13L-5-2l3-8M0 13L5-2l-3-8';
 const CHECK = 'M-11 0l8 8 14-16';
 
@@ -152,15 +155,15 @@ type RoomBoxProps = {
 };
 
 function RoomBox({ number, room, state, focused, charging, onPress }: RoomBoxProps) {
-  const { x, y, boss, treasure } = room;
+  const { x, y, guard, treasure } = room;
   const pulse = usePulse(charging);
   const color = state === 'locked' ? colors.line : colors.accent;
   const size = ROOM_SIZE * ZOOM;
 
   return (
-    <Pressable
+    <Press
       accessibilityRole="button"
-      accessibilityLabel={`Room ${number}, ${state}${boss ? ', boss' : ''}${treasure ? ', extra loot' : ''}`}
+      accessibilityLabel={`Room ${number}, ${state}${guard ? `, ${guard === 'boss' ? 'boss' : 'mini-boss'}` : ''}${treasure ? ', extra loot' : ''}`}
       accessibilityState={{ selected: focused }}
       disabled={!onPress}
       onPress={onPress}
@@ -180,7 +183,7 @@ function RoomBox({ number, room, state, focused, charging, onPress }: RoomBoxPro
             <View>
               <Svg width={52} height={52} viewBox="-18 -18 36 36">
                 <Path
-                  d={state === 'cleared' ? CHECK : boss ? CROWN : treasure ? GEM : LOCK}
+                  d={state === 'cleared' ? CHECK : guard ? GUARD_ICONS[guard] : treasure ? GEM : LOCK}
                   fill="none"
                   stroke={color}
                   strokeWidth={2}
@@ -191,7 +194,7 @@ function RoomBox({ number, room, state, focused, charging, onPress }: RoomBoxPro
           )}
         </Frame>
       </Animated.View>
-    </Pressable>
+    </Press>
   );
 }
 

@@ -47,6 +47,10 @@ scripts/              The check that runs on an Android emulator
 | How enemies move and what they can reach | `src/game/fight/positions.ts` |
 | Who is in a room | `src/game/world/circuits.ts` |
 | Difficulties: room size, fog, number of enemies | `src/game/world/classes.ts` |
+| A boss or mini-boss, and what it does below half health | `src/game/fight/enemyList/bosses.ts` and `miniBosses.ts` |
+| Which rooms have a boss | `guard` in `src/game/world/circuits.ts` |
+| Any sound | Replace its file in `assets/sounds/`, or change `scripts/make_sounds.py`. What plays when is in `src/sound/` |
+| Settings | `src/game/save/settings.ts` and `src/ui/settings/` |
 | An item, its cards and upgrades | `src/game/items/list/`, explained in its `index.ts` |
 | What cards and items can do | `src/game/fight/effects.ts` |
 | Effects that last, such as burn, and how they react | `statuses.ts` and `synthesis.ts` in `src/game/fight/` |

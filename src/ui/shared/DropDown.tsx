@@ -1,5 +1,6 @@
 import { type ReactNode, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
+import { Press } from './Press';
 
 import { Frame } from './Frame';
 import { colors, fonts } from './theme';
@@ -18,7 +19,7 @@ export function DropDown({ title, note, icon, startsOpen = false, children }: Pr
   const [open, setOpen] = useState(startsOpen);
   return (
     <View style={styles.root}>
-      <Pressable
+      <Press sound="toggle"
         accessibilityRole="button"
         accessibilityLabel={[title, note].filter(Boolean).join(', ')}
         accessibilityState={{ expanded: open }}
@@ -35,7 +36,7 @@ export function DropDown({ title, note, icon, startsOpen = false, children }: Pr
           {note && <Text style={styles.note}>{note}</Text>}
           <Text style={[styles.arrow, open && styles.openTitle]}>{open ? '−' : '+'}</Text>
         </Frame>
-      </Pressable>
+      </Press>
       {open && children}
     </View>
   );

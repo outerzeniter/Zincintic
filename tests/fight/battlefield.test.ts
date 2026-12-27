@@ -116,6 +116,14 @@ describe('the battlefield', () => {
     assert.ok(distance(moved('ranged', 2, hit), at(2, 3)) > 1, 'a ranged enemy backs away');
   });
 
+  test('rings spare the tile they are aimed at, and one step gets you off a checkered floor', () => {
+    const stay = endTurn(handOf([], { enemies: hitting('ring') }), random);
+    assert.equal(stay.health, 32);
+    const start = handOf([], { enemies: hitting('checkers') });
+    assert.equal(endTurn(start, random).health, 24);
+    assert.equal(endTurn(step(start, at(1, 3), random), random).health, 32);
+  });
+
   test('every room fits its props, and you can always step out of your corner', () => {
     for (const { id, props } of CIRCUITS) {
       for (let seed = 1; seed <= 100; seed++) {

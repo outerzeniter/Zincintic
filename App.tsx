@@ -22,6 +22,7 @@ import { MissionsScreen } from './src/screens/MissionsScreen';
 import { RewardScreen } from './src/screens/RewardScreen';
 import { StudyScreen } from './src/screens/StudyScreen';
 import { TimerScreen } from './src/screens/TimerScreen';
+import { playSound, setUpSound, setVolumes } from './src/sound/player';
 import { CodeRain } from './src/ui/shared/CodeRain';
 import { type TabId, Tabs } from './src/ui/shared/Tabs';
 import { colors } from './src/ui/shared/theme';
@@ -68,9 +69,15 @@ function Screens({ save, dispatch }: ScreensProps) {
   const [tab, setTab] = useState<TabId>('circuit');
   const [choosingApps, setChoosingApps] = useState(false);
   const calendar = useCalendar(save, dispatch);
+  const { sounds, music } = save.settings;
+
+  useEffect(setUpSound, []);
+  useEffect(() => setVolumes(sounds, music), [sounds, music]);
 
   const checkTimer = useCallback(() => {
-    if (!dispatch({ type: 'checkTimer', now: Date.now() }).session) focusBlocker?.stopSession();
+    if (dispatch({ type: 'checkTimer', now: Date.now() }).session) return;
+    focusBlocker?.stopSession();
+    playSound('charged');
   }, [dispatch]);
 
   // The timer may have ended, or Android may have stopped the blocker, while the game was closed.
@@ -123,6 +130,7 @@ function Screens({ save, dispatch }: ScreensProps) {
         onPause={pause}
         onResume={resume}
         onStopEarly={stopEarly}
+        onSettings={(changes) => dispatch({ type: 'changeSettings', changes })}
       />
     );
   }

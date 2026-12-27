@@ -15,7 +15,7 @@ export function Sheet({ open, onClose, closeLabel = 'Close', children }: Props) 
         <SafeAreaView style={styles.sheet}>
           <ScrollView contentContainerStyle={styles.content}>{children}</ScrollView>
           <View style={styles.footer}>
-            <Button label={closeLabel} onPress={onClose} />
+            <Button label={closeLabel} sound="close" onPress={onClose} />
           </View>
         </SafeAreaView>
       </SafeAreaProvider>

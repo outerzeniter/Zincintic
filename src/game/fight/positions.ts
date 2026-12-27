@@ -218,7 +218,7 @@ export function drag(fight: Fight, body: Body, center: Tile, tiles: number): Fig
 }
 
 /** Nobody lands on a prop, and the front row stays yours. */
-const canBePut = (fight: Fight, body: Body, tile: Tile) =>
+export const canBePut = (fight: Fight, body: Body, tile: Tile) =>
   isFree(fight, tile) && !propAt(fight, tile) && (body === 'you' || tile.row < fight.size.rows - 1);
 
 /** Puts an enemy on a free tile right next to you, if there is one. */
@@ -243,7 +243,7 @@ export function dropProp(fight: Fight, id: PropId, random: Random): Fight {
 }
 
 /** Not you, so the front row stays empty. */
-const NOBODY = -1;
+export const NOBODY = -1;
 
 /** What a prop does to everyone close to it once the enemies have acted. */
 export function pulse(fight: Fight, prop: PlacedProp): Fight {

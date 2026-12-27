@@ -1,6 +1,8 @@
 import { type ComponentProps, type ReactNode, useState } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { StyleSheet, Text, TextInput, View } from 'react-native';
+import { Press } from './Press';
 
+import type { SoundName } from '../../sound/sounds';
 import { Frame } from './Frame';
 import { colors, fonts } from './theme';
 
@@ -12,6 +14,8 @@ type ButtonProps = {
   small?: boolean;
   disabled?: boolean;
   accessibilityLabel?: string;
+  /** Left out, it follows from how important the button is. */
+  sound?: SoundName | null;
 };
 
 export function Button({
@@ -21,9 +25,11 @@ export function Button({
   small = false,
   disabled = false,
   accessibilityLabel,
+  sound,
 }: ButtonProps) {
   return (
-    <Pressable
+    <Press
+      sound={sound ?? (small ? 'soft' : kind === 'primary' ? 'confirm' : 'tap')}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
       accessibilityState={{ disabled }}
@@ -47,7 +53,7 @@ export function Button({
           {label}
         </Text>
       </Frame>
-    </Pressable>
+    </Press>
   );
 }
 
@@ -102,8 +108,9 @@ export function ChoiceRow<T extends string>({ label, options, selected, onSelect
       {options.map(({ id, name }) => {
         const chosen = id === selected;
         return (
-          <Pressable
+          <Press
             key={id}
+            sound="toggle"
             accessibilityRole="radio"
             accessibilityState={{ checked: chosen }}
             onPress={() => onSelect(id)}
@@ -117,7 +124,7 @@ export function ChoiceRow<T extends string>({ label, options, selected, onSelect
             >
               <Text style={[styles.choiceText, chosen && styles.primaryText]}>{name}</Text>
             </Frame>
-          </Pressable>
+          </Press>
         );
       })}
     </View>

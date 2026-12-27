@@ -1,5 +1,7 @@
-import { ENEMIES, type Enemy, type EnemyId } from '../fight/enemies.ts';
+import { ENEMIES, type Enemy, type EnemyId, type Move, type Rank } from '../fight/enemies.ts';
 import { gearFor } from '../fight/enemyGear.ts';
+import { BOSSES } from '../fight/enemyList/bosses.ts';
+import { MINI_BOSSES } from '../fight/enemyList/miniBosses.ts';
 import type { PropId } from '../fight/props.ts';
 import { teamUp } from '../fight/roles.ts';
 import type { ItemId } from '../items/items.ts';
@@ -17,7 +19,8 @@ export type Room = {
   enemies: EnemyId[];
   /** Other groups that can turn up here instead. */
   others?: EnemyId[][];
-  boss?: boolean;
+  /** Who comes in once they are all beaten. */
+  guard?: Rank;
   /** A dead end that always holds an item and twice the parts. */
   treasure?: boolean;
 };
@@ -89,7 +92,7 @@ export const CIRCUITS: Circuit[] = [
         ],
       },
       {
-        x: 320, y: 60,
+        x: 320, y: 60, guard: 'mini',
         enemies: ['laser-drone', 'voltage-spike', 'voltage-spike'],
         others: [
           ['magnetron', 'blown-fuse'],
@@ -119,7 +122,7 @@ export const CIRCUITS: Circuit[] = [
           ['frame-skipper', 'laser-drone', 'case-fan'],
         ],
       },
-      { x: 80, y: 260, enemies: ['firewall'], boss: true },
+      { x: 80, y: 260, enemies: ['voltage-spike', 'blown-fuse'], others: [['packet-sniffer', 'case-fan']], guard: 'boss' },
     ],
     wires: [
       ...line(0, 1, 2),
@@ -171,7 +174,7 @@ export const CIRCUITS: Circuit[] = [
           ['crane-magnet'],
         ],
       },
-      { x: 350, y: 50, enemies: ['cryo-mainframe'] },
+      { x: 350, y: 50, guard: 'mini', enemies: ['cryo-mainframe'] },
       {
         x: 350, y: 270,
         enemies: ['heat-sink', 'cryo-nanite'],
@@ -192,7 +195,7 @@ export const CIRCUITS: Circuit[] = [
           ['ice-auger', 'cryo-nanite', 'antifreeze-unit'],
         ],
       },
-      { x: 50, y: 270, enemies: ['cryo-mainframe', 'cryo-nanite'] },
+      { x: 50, y: 270, guard: 'mini', enemies: ['cryo-mainframe', 'cryo-nanite'] },
       {
         x: 50, y: 160,
         enemies: ['heat-sink', 'heat-sink'],
@@ -204,7 +207,7 @@ export const CIRCUITS: Circuit[] = [
           ['relief-valve', 'coolant-spill', 'antifreeze-unit'],
         ],
       },
-      { x: 200, y: 160, enemies: ['absolute-zero'], boss: true },
+      { x: 200, y: 160, enemies: ['cryo-nanite', 'coolant-pump'], others: [['vat-carrier']], guard: 'boss' },
     ],
     wires: line(0, 1, 2, 3, 4, 5, 6, 7),
     loot: [
@@ -239,7 +242,7 @@ export const CIRCUITS: Circuit[] = [
         ],
       },
       {
-        x: 150, y: 50,
+        x: 150, y: 50, guard: 'mini',
         enemies: ['malware-pod', 'malware-pod'],
         others: [
           ['malware-pod', 'spam-relay'],
@@ -248,9 +251,9 @@ export const CIRCUITS: Circuit[] = [
           ['rust-mite', 'seed-launcher'],
         ],
       },
-      { x: 150, y: 160, enemies: ['corroded-server'] },
+      { x: 150, y: 160, guard: 'mini', enemies: ['corroded-server'] },
       {
-        x: 150, y: 270,
+        x: 150, y: 270, guard: 'mini',
         enemies: ['wire-stripper', 'malware-pod'],
         others: [
           ['pin-crusher', 'spam-relay'],
@@ -280,7 +283,7 @@ export const CIRCUITS: Circuit[] = [
         ],
       },
       { x: 250, y: 270, enemies: ['corroded-server', 'wire-stripper'] },
-      { x: 350, y: 160, enemies: ['root-process'], boss: true },
+      { x: 350, y: 160, enemies: ['wire-stripper', 'malware-pod'], others: [['rust-mite', 'spam-relay']], guard: 'boss' },
     ],
     wires: [...line(0, 1, 4, 7), ...line(0, 2, 5, 7), ...line(0, 3, 6, 7)],
     loot: [
@@ -325,7 +328,7 @@ export const CIRCUITS: Circuit[] = [
       },
       { x: 50, y: 50, enemies: ['sleeper-daemon', 'ghost-process'], treasure: true },
       {
-        x: 150, y: 160,
+        x: 150, y: 160, guard: 'mini',
         enemies: ['sleeper-daemon', 'ghost-process'],
         others: [
           ['dead-pixel', 'signal-jammer'],
@@ -355,8 +358,8 @@ export const CIRCUITS: Circuit[] = [
           ['void-miner', 'sleeper-daemon'],
         ],
       },
-      { x: 250, y: 270, enemies: ['ghost-process', 'ghost-process', 'ghost-process'], treasure: true },
-      { x: 350, y: 50, enemies: ['null-pointer'], boss: true },
+      { x: 250, y: 270, guard: 'mini', enemies: ['ghost-process', 'ghost-process', 'ghost-process'], treasure: true },
+      { x: 350, y: 50, enemies: ['ghost-process', 'echo-beacon'], others: [['dead-pixel']], guard: 'boss' },
     ],
     wires: [...line(0, 1, 3, 5, 6, 8), ...line(1, 2), ...line(3, 4), ...line(5, 7)],
     loot: [
@@ -405,16 +408,25 @@ export type Visit = { room: number; classId: ClassId; seed: number };
 
 /** The enemies in a room on this visit. The seed belongs to the visit, so a retry meets the same ones. */
 export function guards({ rooms, joining }: Circuit, { room, classId, seed }: Visit): EnemyId[] {
-  const { enemies, others = [], boss } = rooms[room];
+  const { enemies, others = [] } = rooms[room];
   const groups = [enemies, ...others];
   const group = groups[seed % groups.length];
   const { extraEnemies } = classById(classId);
-  if (extraEnemies < 0) return boss ? group : group.slice(0, Math.max(1, group.length + extraEnemies));
+  if (extraEnemies < 0) return group.slice(0, Math.max(1, group.length + extraEnemies));
   // One of each is enough before anyone comes twice.
   const fresh = joining.filter((id) => !group.includes(id));
   const pool = [...fresh, ...joining.filter((id) => group.includes(id))];
   const joined = Array.from({ length: extraEnemies }, (_, index) => pool[(seed + index) % pool.length]);
   return teamUp([...group, ...joined].map((id) => ENEMIES[id])).map(({ id }) => id);
+}
+
+/** The boss or mini-boss that comes in after them, if the room has one. */
+export function lastGuard({ id, rooms }: Circuit, { room, seed }: Visit): Enemy | undefined {
+  const { guard, others = [] } = rooms[room];
+  if (!guard) return undefined;
+  const all = (guard === 'boss' ? BOSSES : MINI_BOSSES)[id];
+  // Every group can come with every boss.
+  return all[Math.floor(seed / (1 + others.length)) % all.length];
 }
 
 const HEALTH_PER_LAP = 0.15;
@@ -425,24 +437,49 @@ function gearOf({ role }: Enemy, seed: number): string {
   return gear[seed % gear.length].id;
 }
 
-/** The enemies behind a door, made easier or harder by the session's class and earlier laps. */
-export function enemiesFor(circuit: Circuit, laps: number, visit: Visit): Enemy[] {
-  const { room, classId, seed } = visit;
-  const { health, damage, gear } = classById(classId);
+/** Makes an enemy easier or harder by the session's class and earlier laps. */
+function strengthener(laps: number, classId: ClassId) {
+  const { health, damage } = classById(classId);
   const healthBy = health * (1 + laps * HEALTH_PER_LAP);
   const damageBy = damage * (1 + laps * DAMAGE_PER_LAP);
+  const stronger = (move: Move) => (move.damage ? { ...move, damage: Math.round(move.damage * damageBy) } : move);
+  return (enemy: Enemy): Enemy => ({
+    ...enemy,
+    health: Math.round(enemy.health * healthBy),
+    moves: enemy.moves.map(stronger),
+    rage: enemy.rage?.map(stronger),
+  });
+}
+
+/** The enemies behind a door. */
+export function enemiesFor(circuit: Circuit, laps: number, visit: Visit): Enemy[] {
+  const { room, classId, seed } = visit;
+  const { gear } = classById(classId);
+  const strengthen = strengthener(laps, classId);
   // The very first room is for learning, so nobody there carries anything extra.
   const geared = circuit === CIRCUITS[0] && room === 0 && laps === 0 ? 0 : gear;
 
   return guards(circuit, visit).map((id, index) => {
     const enemy = ENEMIES[id];
     return {
-      ...enemy,
+      ...strengthen(enemy),
       gear: index < geared ? gearOf(enemy, seed + index * 5) : undefined,
-      health: Math.round(enemy.health * healthBy),
-      moves: enemy.moves.map((move) =>
-        move.damage ? { ...move, damage: Math.round(move.damage * damageBy) } : move,
-      ),
     };
   });
+}
+
+export function bossFor(circuit: Circuit, laps: number, visit: Visit): Enemy | undefined {
+  const boss = lastGuard(circuit, visit);
+  return boss && strengthener(laps, visit.classId)(boss);
+}
+
+const HELPER_HEALTH = 0.5;
+
+/** The enemies its boss can call in, with half their usual health. */
+export function helpersFor(circuit: Circuit, laps: number, visit: Visit): Enemy[] {
+  const { moves = [], rage = [] } = lastGuard(circuit, visit) ?? {};
+  const ids = new Set([...moves, ...rage].flatMap(({ summons }) => summons ?? []));
+  return [...ids]
+    .map((id) => strengthener(laps, visit.classId)(ENEMIES[id]))
+    .map((enemy) => ({ ...enemy, health: Math.round(enemy.health * HELPER_HEALTH) }));
 }

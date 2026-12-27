@@ -18,7 +18,7 @@ import { expectedReward, rollReward, sessionWorth } from '../../src/game/items/r
 import { NEW_SAVE, type Save } from '../../src/game/save/save.ts';
 import { MAX_MINUTES } from '../../src/game/study/duration.ts';
 import {
-  CIRCUITS, circuitById, enemiesFor, guards, openableRooms, visibleRooms,
+  CIRCUITS, circuitById, enemiesFor, guards, lastGuard, openableRooms, visibleRooms,
 } from '../../src/game/world/circuits.ts';
 import { CLASSES, type ClassId } from '../../src/game/world/classes.ts';
 import { CREATURES } from '../../src/game/world/creatures.ts';
@@ -34,7 +34,7 @@ describe('circuits', () => {
         cleared.push(openableRooms(circuit, cleared)[0]);
       }
       assert.equal(cleared.length, circuit.rooms.length);
-      assert.equal(circuit.rooms.filter((room) => room.boss).length, 1);
+      assert.equal(circuit.rooms.filter((room) => room.guard === 'boss').length, 1);
       assert.ok(circuit.rooms.every((room) => [room.enemies, ...(room.others ?? [])].flat().every((id) => id in ENEMIES)));
       assert.ok(circuit.loot.every((id) => id in ITEMS));
     });
@@ -44,6 +44,23 @@ describe('circuits', () => {
     const garden = circuitById('garden');
     assert.deepEqual(openableRooms(garden, [0]), [1, 2, 3]);
     assert.ok(openableRooms(garden, [0, 2, 5]).includes(7));
+  });
+
+  test('every Circuit has a boss at the end and a mini-boss every 2 to 3 rooms, from 5 or more', () => {
+    for (const circuit of CIRCUITS) {
+      const visits = (room: number) => Array.from({ length: 60 }, (_, seed) => lastGuard(circuit, { room, classId: 'spark', seed })?.id);
+      const walk = (room: number, since: number) => {
+        const { guard } = circuit.rooms[room];
+        const next = circuit.wires.filter(({ from, decoration }) => from === room && !decoration);
+        assert.equal(guard === 'boss', next.length === 0 && !circuit.rooms[room].treasure, `${circuit.id} ${room}`);
+        assert.ok(since <= 3, `${circuit.id} ${room} is ${since} rooms after the last one`);
+        next.forEach(({ to }) => walk(to, guard ? 1 : since + 1));
+        const met = new Set(visits(room));
+        if (guard) assert.ok(met.size >= 5);
+        else assert.deepEqual([...met], [undefined]);
+      };
+      walk(0, 1);
+    }
   });
 
   test('dark rooms appear next to cleared ones', () => {
@@ -56,7 +73,7 @@ describe('circuits', () => {
     const [starter] = CIRCUITS;
     const met = (classId: ClassId, room = 0, laps = 0) => enemiesFor(starter, laps, { room, classId, seed: 0 });
     assert.deepEqual(CLASSES.map(({ id }) => met(id).length), [1, 2, 3, 4]);
-    assert.deepEqual(CLASSES.map(({ id }) => met(id, 5).length), [1, 1, 2, 3], 'the boss always shows up');
+    assert.deepEqual(CLASSES.map(({ id }) => met(id, 5).length), [1, 2, 3, 4]);
     assert.ok(met('spark')[0].health < met('charge')[0].health && met('charge')[0].health < met('overload')[0].health);
     assert.ok(met('charge', 0, 1)[0].health > met('charge')[0].health);
     const tiles = CLASSES.map(({ size }) => size.columns * size.rows);

@@ -134,6 +134,7 @@ function Upgrade({ id, upgrades, save, dispatch }: UpgradeProps) {
           />
           <Button
             small
+            sound="upgrade"
             label={`${name} for ${cost.parts} parts`}
             disabled={!canUpgrade(save, id, kind)}
             onPress={() => dispatch({ type: 'upgrade', item: id, kind })}
@@ -166,6 +167,7 @@ function Evolution({ into, save, dispatch, onMerge }: EvolutionProps) {
         {dispatch && (
           <Button
             small
+            sound="upgrade"
             label={`Merge into ${name}`}
             disabled={!canMerge(save, into)}
             onPress={() => {

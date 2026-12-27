@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { ROOM_ART } from '../art/rooms.ts';
 import { cardAt, isInReach } from '../game/fight/actions.ts';
@@ -26,6 +26,7 @@ import type { Action } from '../game/save/update.ts';
 import { dayOf } from '../game/study/dates.ts';
 import { circuitById } from '../game/world/circuits.ts';
 import { classById, type ClassId, easierClass } from '../game/world/classes.ts';
+import { useLoop } from '../sound/useLoop';
 import { Backpack } from '../ui/fight/Backpack';
 import { Battlefield } from '../ui/fight/Battlefield';
 import { EnemyBox } from '../ui/fight/EnemyBox';
@@ -36,10 +37,12 @@ import { offScreen } from '../ui/fight/perspective';
 import { StatusLine } from '../ui/fight/StatusLine';
 import { useBattle } from '../ui/fight/useBattle';
 import { GameCard } from '../ui/items/GameCard';
+import { SettingsButton } from '../ui/settings/SettingsButton';
 import { AsciiArt } from '../ui/shared/AsciiArt';
 import { coloredText } from '../ui/shared/coloredText';
 import { Body, Button, Title } from '../ui/shared/components';
 import { FadeToBlack } from '../ui/shared/FadeToBlack';
+import { Frame } from '../ui/shared/Frame';
 import { colors, fonts } from '../ui/shared/theme';
 import { BreakTimer } from '../ui/study/BreakTimer';
 
@@ -63,6 +66,8 @@ export function FightScreen({ save, classId, dispatch }: Props) {
   // Artillery gives itself away by firing, even when you can't see it.
   const known = order.filter((index) => hasYou(fight, fight.opponents[index]));
   const circuit = circuitById(save.circuit);
+  const arrived = fight.arrivedOn === fight.turn && !selected ? fight.opponents.findLast(({ enemy }) => enemy.rank)?.enemy : undefined;
+  useLoop(fight.arrivedOn === null ? save.circuit : 'boss');
   const room = `Room ${save.room + 1}`;
 
   if (battle.over && fight.result === 'won') {
@@ -108,12 +113,19 @@ export function FightScreen({ save, classId, dispatch }: Props) {
         <View style={styles.top}>
           <View>
             <Title>{room}</Title>
-            <Text style={styles.class}>{classById(classId).name}</Text>
+            <Text style={styles.class}>
+              {classById(classId).name}
+              {fight.coming && `, ${fight.coming.rank === 'boss' ? 'boss' : 'mini-boss'} next`}
+            </Text>
             <BreakTimer endsAt={save.breakEndsAt} />
           </View>
           <View style={styles.topRight}>
             <HowToFight />
             <EnemyInfo opponents={fight.opponents} />
+            <SettingsButton
+              settings={save.settings}
+              onChange={(changes) => dispatch({ type: 'changeSettings', changes })}
+            />
             <Backpack items={save.items} loadout={save.loadout} />
           </View>
         </View>
@@ -148,7 +160,7 @@ export function FightScreen({ save, classId, dispatch }: Props) {
           fight={fight}
           playing={playing}
           move={playing?.move ?? null}
-          boss={!!circuit.rooms[save.room].boss}
+          settings={save.settings}
           selected={selected}
           disabled={enemiesMoving}
           onStep={(tile) => battle.set(step(fight, tile, Math.random))}
@@ -158,17 +170,35 @@ export function FightScreen({ save, classId, dispatch }: Props) {
       </View>
 
       <View style={styles.controls}>
-        {selected ? (
+        {arrived ? (
+          <Text style={styles.arrival} accessibilityLiveRegion="polite">
+            {arrived.name} steps in! You catch your breath and act first.
+          </Text>
+        ) : selected ? (
           <Text style={styles.tip}>
             {propById(selected.id).name}: {coloredText(propById(selected.id).text)}
           </Text>
         ) : (
           fight.turn <= 2 && <Text style={styles.tip}>{tipFor(fight)}</Text>
         )}
-        <View style={styles.player}>
-          <HealthBar name="You" health={fight.health} max={fight.maxHealth} block={fight.block} />
+        <Frame
+          color={PLAYER_COLOR}
+          fill={PLAYER_FILL}
+          glitching="lightly"
+          style={styles.player}
+          header={
+            <View style={styles.playerHeader} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
+              <Text style={styles.playerText}>You</Text>
+              <Text style={styles.playerText}>
+                {fight.block > 0 && `+${fight.block} block   `}
+                {fight.health}/{fight.maxHealth}
+              </Text>
+            </View>
+          }
+        >
+          <HealthBar bare name="You" health={fight.health} max={fight.maxHealth} block={fight.block} />
           <StatusLine statuses={fight.statuses} place={labelsAt(fight, fight.tile)} reactions={fight.reactions} />
-        </View>
+        </Frame>
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
@@ -230,6 +260,10 @@ const FOG_TIP = "Enemies in the fog can't attack you, unless they are artillery.
 const STEP_TIP = 'Red tiles get hit next. New here? Tap the ? above.';
 const SLICK_TIP = 'Slick floor: a step slides until something stops you.';
 
+/** The same as your picture in the room. */
+const PLAYER_COLOR = '#e8fbff';
+const PLAYER_FILL = '#0e2027';
+
 /** Bright enough to see the room, dim enough that the enemies stand out. */
 const BACKGROUND = '#176e2d';
 
@@ -241,12 +275,14 @@ const styles = StyleSheet.create({
   background: { ...StyleSheet.absoluteFill, bottom: 110, justifyContent: 'flex-end' },
   top: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'flex-start',
     justifyContent: 'space-between',
+    rowGap: 6,
     paddingHorizontal: 20,
     paddingTop: 12,
   },
-  topRight: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  topRight: { flexDirection: 'row', marginLeft: 'auto', alignItems: 'center', gap: 8 },
   class: { color: colors.muted, fontFamily: fonts.body, fontSize: 14 },
   enemyRow: { flexGrow: 0, minHeight: 112 },
   enemies: {
@@ -265,8 +301,11 @@ const styles = StyleSheet.create({
     paddingBottom: 12,
     gap: 10,
   },
+  arrival: { color: colors.accent, fontFamily: fonts.bold, fontSize: 15, lineHeight: 19 },
   tip: { color: colors.muted, fontFamily: fonts.body, fontSize: 14, lineHeight: 18 },
-  player: { gap: 6 },
+  player: { gap: 8, paddingHorizontal: 16, paddingTop: 7, paddingBottom: 13 },
+  playerHeader: { flexDirection: 'row', justifyContent: 'space-between', paddingLeft: 6, paddingBottom: 3 },
+  playerText: { color: colors.background, fontFamily: fonts.bold, fontSize: 15 },
   chargeName: { color: colors.muted, fontFamily: fonts.body, fontSize: 14 },
   charge: { color: colors.accent, fontFamily: fonts.heading, fontSize: 20 },
   stepCost: { color: colors.muted, fontFamily: fonts.body, fontSize: 13 },

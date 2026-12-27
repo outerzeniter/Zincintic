@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { BackHandler, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import { BackHandler, FlatList, StyleSheet, Text, View } from 'react-native';
+import { Press } from '../ui/shared/Press';
 
 import { type BlockableApp, focusBlocker } from '../../modules/focus-blocker';
 import { useBlockerPermissions } from '../hooks/useBlockerPermissions';
@@ -66,7 +67,7 @@ export function BlockingScreen({ blockedApps, onChange, onDone }: Props) {
         renderItem={({ item }) => {
           const blocked = blockedApps.includes(item.id);
           return (
-            <Pressable
+            <Press sound="toggle"
               accessibilityRole="checkbox"
               accessibilityState={{ checked: blocked }}
               onPress={() => toggle(item.id)}
@@ -80,7 +81,7 @@ export function BlockingScreen({ blockedApps, onChange, onDone }: Props) {
                 <Text style={styles.name}>{item.name}</Text>
                 <Text style={styles.state}>{blocked ? 'Blocked' : 'Allowed'}</Text>
               </Frame>
-            </Pressable>
+            </Press>
           );
         }}
       />
