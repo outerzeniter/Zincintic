@@ -115,7 +115,8 @@ export function FightScreen({ save, classId, dispatch }: Props) {
             <Title>{room}</Title>
             <Text style={styles.class}>
               {classById(classId).name}
-              {fight.coming && `, ${fight.coming.rank === 'boss' ? 'boss' : 'mini-boss'} next`}
+              {/* On a line of its own, so the buttons fit next to it. */}
+              {fight.coming && `\n${fight.coming.rank === 'boss' ? 'Boss' : 'Mini-boss'} next`}
             </Text>
             <BreakTimer endsAt={save.breakEndsAt} />
           </View>
