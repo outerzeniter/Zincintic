@@ -19,7 +19,7 @@ const TILES: { name: string; look: Partial<Look>; text: string }[] = [
   {
     name: 'Dashed yellow',
     look: { edge: 'step' },
-    text: 'You can step here. Tap it. Your first step each turn is free, and the next ones cost 1 charge.',
+    text: 'You can step here. Tap it. Next to End turn you see if it is free or costs 1 charge.',
   },
   {
     name: 'Red with dashed yellow',
@@ -55,7 +55,7 @@ const TILES: { name: string; look: Partial<Look>; text: string }[] = [
 const TURN = [
   'You get 3 charge and 5 cards. The number on a card is the charge it costs.',
   'Look at the red tiles and at what each enemy does next.',
-  'Step, attack and block in any order. Some weapons hit harder up close, others from afar.',
+  'Step, attack and block in any order. You get 1 free step each turn, or 2 with a melee weapon.',
   'End your turn. The enemies act in the order of their numbers. One that waits acts after your next turn.',
   'Beat them all to win the room. In some rooms a boss or mini-boss steps in after that.',
 ];
@@ -88,6 +88,15 @@ export function HowToFight() {
         ))}
         <Heading>A turn</Heading>
         <Steps steps={TURN} />
+        <Heading>Reach</Heading>
+        <Body>
+          Melee weapons only hit enemies next to you. Spears, flails and whips get 2 tiles far. On slick floors, you
+          stop as soon as an enemy is close enough to hit.
+        </Body>
+        <Body>
+          Bows, blasters and staffs hit any enemy you can see, as long as no solid prop stands on the straight line
+          to it. Step aside, or shoot the prop if it can blow up. Drones fly over everything.
+        </Body>
         <Heading>Enemy roles</Heading>
         {ROLES.map(({ id, name, text }) => (
           <Body key={id}>

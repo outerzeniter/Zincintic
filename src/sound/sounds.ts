@@ -32,6 +32,8 @@ export const SOUNDS = {
   step: require('../../assets/sounds/step.wav') as number,
   /** Right after the logo. */
   boot: require('../../assets/sounds/boot.wav') as number,
+  /** Seven seconds, from the end of the timer until the fight. */
+  ready: require('../../assets/sounds/ready.wav') as number,
   bossArrives: require('../../assets/sounds/boss.wav') as number,
   win: require('../../assets/sounds/win.wav') as number,
   lose: require('../../assets/sounds/lose.wav') as number,

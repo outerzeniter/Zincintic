@@ -1,4 +1,4 @@
-import { equipment } from '../items/items.ts';
+import { equipment, weaponReach } from '../items/items.ts';
 import { type Reward, rollReward } from '../items/rewards.ts';
 import type { Save } from '../save/save.ts';
 import type { Day } from '../study/dates.ts';
@@ -36,6 +36,7 @@ export function openRoom(save: Save, today: Day, random: Random): Fight | null {
       size,
       sight,
       mostDrops: drops,
+      reach: weaponReach(save.loadout),
     },
     random,
   );

@@ -49,33 +49,11 @@ jobs:
       - run: node check/check.mjs "dist/win-unpacked/Zincintic Timer.exe"
         env:
           CHECK_REAL_RELAY: '1'
-      # Installs it the way a player would, and checks that it starts.
       - run: mv dist/Zincintic-Timer-Setup.exe "dist/Zincintic Timer Version $env:VERSION.exe"
         shell: pwsh
       - name: Try the installer
         shell: pwsh
-        run: |
-          Start-Process "dist/Zincintic Timer Version $env:VERSION.exe" -ArgumentList '/S' -Wait
-          $exe = Get-ChildItem "$env:LOCALAPPDATA/Programs" -Recurse -Filter 'Zincintic Timer.exe' | Select-Object -First 1
-          if (-not $exe) { throw 'It was not installed' }
-          Start-Process $exe.FullName
-          Start-Sleep 8
-          if (-not (Get-Process 'Zincintic Timer' -ErrorAction SilentlyContinue)) { throw 'It did not start' }
-          Write-Output "PASS it installs and starts from $($exe.FullName)"
-          # Installing a new version while the old one runs has to leave an app that opens.
-          Start-Process "dist/Zincintic Timer Version $env:VERSION.exe" -ArgumentList '/S' -Wait
-          Get-Process 'Zincintic Timer' -ErrorAction SilentlyContinue | Stop-Process -Force
-          Start-Sleep 2
-          $link = Get-ChildItem "$env:APPDATA/Microsoft/Windows/Start Menu" -Recurse -Filter 'Zincintic Timer.lnk' | Select-Object -First 1
-          Start-Process $link.FullName
-          Start-Sleep 8
-          if (-not (Get-Process 'Zincintic Timer' -ErrorAction SilentlyContinue)) { throw 'It did not start after installing twice' }
-          Write-Output 'PASS it opens from the Start menu after installing over a running copy'
-          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
-          $screen = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
-          $picture = New-Object System.Drawing.Bitmap $screen.Width, $screen.Height
-          [System.Drawing.Graphics]::FromImage($picture).CopyFromScreen(0, 0, 0, 0, $picture.Size)
-          $picture.Save("$PWD/screenshots/desktop.png")
+        run: check/installer.ps1 "$PWD/dist/Zincintic Timer Version $env:VERSION.exe"
       - uses: actions/upload-artifact@v4
         with:
           name: Zincintic Timer Version ${{ env.VERSION }}

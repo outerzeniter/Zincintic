@@ -1,13 +1,16 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 
+import { canHit } from '../../src/game/fight/aim.ts';
+import { distance, type Tile } from '../../src/game/fight/board.ts';
 import { block, damage, delay, type Effect, rush } from '../../src/game/fight/effects.ts';
 import { nextMove } from '../../src/game/fight/enemyMoves.ts';
 import {
-  canPlay, chooseTarget, type Fight, isAttack, playCard, startFight,
+  canPlay, chooseTarget, type Fight, isAttack, isSeen, playCard, reachableTiles, startFight, step,
 } from '../../src/game/fight/fight.ts';
+import { isInDanger } from '../../src/game/fight/positions.ts';
 import { endTurn, playTurn } from '../../src/game/fight/turns.ts';
-import { type Card, equipment, STARTING_ITEMS, STARTING_LOADOUT } from '../../src/game/items/items.ts';
+import { type Card, equipment, STARTING_ITEMS, STARTING_LOADOUT, weaponReach } from '../../src/game/items/items.ts';
 import { CIRCUITS } from '../../src/game/world/circuits.ts';
 import { enemiesFor } from '../../src/game/world/guards.ts';
 import { card, enemy, enemySteps, handOf, play, random, withFirst } from '../helpers/fight.ts';
@@ -96,12 +99,17 @@ test('the first room can be won with the starting gear', () => {
   assert.ok(won.length / rounds >= 0.9, `wins ${won.length} of ${rounds}`);
 });
 
-/** Draws first, then attacks, and blocks before a hard hit. */
+/** Gets out of the way of big hits, or walks up to an enemy to reach it. Draws first, then attacks, and blocks before a hard hit. */
 function autoPlay(random: () => number): Fight {
   const { deck, perks, maxHealth } = equipment(STARTING_ITEMS, STARTING_LOADOUT);
   const enemies = enemiesFor(CIRCUITS[0], 0, { room: 0, classId: 'charge', seed: 0 });
-  let fight = startFight({ deck, perks, enemies, maxHealth }, random);
+  let fight = startFight({ deck, perks, enemies, maxHealth, reach: weaponReach(STARTING_LOADOUT) }, random);
   while (fight.result === 'fighting') {
+    const tile = safeTile(fight) ?? closerTile(fight);
+    if (tile) {
+      fight = step(fight, tile, random);
+      continue;
+    }
     const incoming = fight.opponents
       .filter((opponent) => opponent.health > 0)
       .map((opponent) => nextMove(fight, opponent))
@@ -121,3 +129,31 @@ function autoPlay(random: () => number): Fight {
   }
   return fight;
 }
+
+/** The step that brings you nearer to an enemy, when you can't hit anyone from here. */
+function closerTile(fight: Fight): Tile | undefined {
+  if (bigHit(fight, fight.tile)) return undefined;
+  const seen = fight.opponents.filter((opponent) => isSeen(fight, opponent));
+  if (seen.some((opponent) => canHit(fight, fight.reach, opponent))) return undefined;
+  const away = (tile: Tile) => Math.min(...seen.map((opponent) => distance(tile, opponent.tile)));
+  const best = reachableTiles(fight)
+    .filter((tile) => !bigHit(fight, tile))
+    .sort((a, b) => away(a) - away(b))[0];
+  return best && away(best) < away(fight.tile) ? best : undefined;
+}
+
+/** The step that gets you away from a big hit, when one is coming. It can take two. */
+function safeTile(fight: Fight): Tile | undefined {
+  if (!bigHit(fight, fight.tile)) return undefined;
+  const away = (tile: Tile) =>
+    (bigHit(fight, tile) ? 0 : 100) +
+    Math.min(...fight.opponents.filter(({ health }) => health > 0).map((opponent) => distance(tile, opponent.tile)));
+  const best = reachableTiles(fight).sort((a, b) => away(b) - away(a))[0];
+  return best && away(best) > away(fight.tile) ? best : undefined;
+}
+
+const bigHit = (fight: Fight, tile: Tile) =>
+  fight.opponents.some((opponent) => {
+    const move = nextMove(fight, opponent);
+    return opponent.health > 0 && (move.damage ?? 0) >= 20 && isInDanger(fight, opponent, move, tile);
+  });

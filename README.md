@@ -65,12 +65,15 @@ scripts/              Makes the sounds and icons, and the check that runs on an 
 | App icons | Replace the files in `assets/` and `desktop/resources/`, or change `scripts/make_icons.py` |
 | What the phone tells the computer, and the codes | `src/game/study/computerLink.ts` |
 | How the box on the computer looks | `themes.ts` for its colors, `box.ts` and `box.css`, all in `desktop/src/` |
+| How the installer looks | The words and pictures in `desktop/installer/screens.ts`, its size in `layout.ts`, and what it does in `desktop/resources/installer.nsh` |
 | Settings | `src/game/save/settings.ts` and `src/features/settings/` |
 | An item, its cards and upgrades | `src/game/items/list/`, explained in its `index.ts` |
 | What cards and items can do | `src/game/fight/effects.ts` |
 | Effects that last, such as burn, and how they react | `statuses.ts` and `synthesis.ts` in `src/game/fight/` |
 | Crates, tanks and special props | `src/game/fight/props.ts`, and `props` in `src/game/world/circuitList/` for where they stand |
 | Traps you put down | `src/game/fight/traps.ts`, and their cards in `src/game/items/list/tools.ts` |
+| How far weapons get, and what blocks a shot | `src/game/fight/aim.ts`, and `REACH` in `src/game/items/items.ts` |
+| The "Are you ready to fight?" screen | `src/features/fight/ReadyScreen.tsx` |
 | Shapes of attacks | `src/game/fight/board.ts` |
 | Who acts when | `src/game/fight/order.ts` |
 | What a session or a bounty pays | `src/game/items/rewards.ts` and `src/game/study/bounties.ts` |

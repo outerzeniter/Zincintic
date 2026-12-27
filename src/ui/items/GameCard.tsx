@@ -1,5 +1,6 @@
 import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
+import { REACH_TILES } from '../../game/fight/aim.ts';
 import { isAttack } from '../../game/fight/fight.ts';
 import { type Card, describeCard } from '../../game/items/items.ts';
 import { coloredText } from '../coloredText';
@@ -23,19 +24,16 @@ type Props = {
   /** How many of this card there are. */
   count: number;
   disabled?: boolean;
-  /** You stand at the distance it is made for. */
-  boosted?: boolean;
   /** Leave out for a card that is only shown. */
   onPress?: () => void;
 };
 
-export function GameCard({ card, count, disabled = false, boosted = false, onPress }: Props) {
+export function GameCard({ card, count, disabled = false, onPress }: Props) {
   const size = useWindowDimensions().height < SHORT_SCREEN ? SMALL_SIZE : SIZE;
   const cardSize = [
     styles.card,
     { width: size.width + SPARE, height: size.height + SPARE },
   ];
-  const isBoosted = boosted && isAttack(card);
   const behind = Math.min(MOST_BEHIND, count - 1);
   const face = (
     <>
@@ -70,10 +68,7 @@ export function GameCard({ card, count, disabled = false, boosted = false, onPre
         </View>
         <Text style={styles.text}>{coloredText(describeCard(card))}</Text>
         <View style={styles.bottom}>
-          <Text style={[styles.kind, isBoosted && styles.boosted]}>
-            {kindOf(card)}
-            {isBoosted && ' +25%'}
-          </Text>
+          <Text style={styles.kind}>{kindOf(card)}</Text>
           {count > 1 && <Text style={styles.count}>× {count}</Text>}
         </View>
       </Frame>
@@ -105,7 +100,8 @@ export function GameCard({ card, count, disabled = false, boosted = false, onPre
 function kindOf(card: Card) {
   if (card.trap) return 'Trap';
   if (!isAttack(card)) return 'Support';
-  return card.reach === 'close' ? 'Close' : card.reach === 'far' ? 'Ranged' : 'Attack';
+  if (!card.reach) return 'Attack';
+  return card.reach === 'far' ? 'Ranged' : `Melee, ${REACH_TILES[card.reach]} ${card.reach === 'close' ? 'tile' : 'tiles'}`;
 }
 
 const styles = StyleSheet.create({
@@ -145,6 +141,5 @@ const styles = StyleSheet.create({
     minHeight: 22,
   },
   kind: { color: colors.muted, fontFamily: fonts.body, fontSize: 13 },
-  boosted: { color: colors.accent, fontFamily: fonts.bold },
   count: { color: colors.accent, fontFamily: fonts.heading, fontSize: 18 },
 });

@@ -256,7 +256,10 @@ def main():
     print("PASS: the blocker stopped and sent its alert")
 
     return_to_game()
-    wait_for("Scan the enemies", 30)
+    wait_for("Yeah!!", 30)
+    screenshot("5-ready")
+    tap("Yeah!!")
+    wait_for("Scan the enemies")
     screenshot("5-fight")
     print("PASS: the door is open")
 
@@ -270,7 +273,10 @@ def main():
     tap("Back to the fight")
     # The emulator's screen is short, so the fight has to be scrolled to reach the buttons.
     scroll_to("Step to row")
-    tap("Step to row")
+    # The weapon you start with is a melee one, which gives two free steps.
+    for _ in range(2):
+        tap("Step to row")
+        time.sleep(1)
     wait_for("for 1 charge")
     screenshot("7-stepped")
     print("PASS: you can step across the room")
@@ -329,6 +335,7 @@ def check_dev_mode(apk):
     tap("Overload")
     scroll_to("Fight here")
     tap("Fight here")
+    tap("Yeah!!")
     wait_for("Scan the enemies")
     print("PASS: Dev Mode is a separate app and unlocks everything")
 

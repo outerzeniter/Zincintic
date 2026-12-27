@@ -12,7 +12,7 @@ export type Card = {
   effects: Effect[];
   /** The item it came from, for its picture. */
   item?: ItemId;
-  /** The distance its damage is made for. */
+  /** How far it gets. */
   reach?: Reach;
   /** It leaves a trap on the floor instead of hitting anyone right away. See traps.ts. */
   trap?: boolean;
@@ -58,20 +58,21 @@ export type ItemId = string;
 
 export const ITEMS: Record<ItemId, Item> = Object.fromEntries(ITEM_LIST.map((item) => [item.id, item]));
 
-/** The distance each class hits harder from. Classes that aren't here hit the same from anywhere. */
+/** How far the attacks of each class get. Classes that aren't here hit anyone you can see. */
 const REACH: Record<string, Reach> = {
   Swords: 'close',
-  Spears: 'close',
   Hammers: 'close',
   Daggers: 'close',
-  Flails: 'close',
-  Whips: 'close',
   Gauntlets: 'close',
+  Spears: 'long',
+  Flails: 'long',
+  Whips: 'long',
   Bows: 'far',
   Blasters: 'far',
   Staffs: 'far',
-  Drones: 'far',
 };
+
+export const weaponReach = ({ weapon }: Loadout): Reach => (weapon && REACH[ITEMS[weapon].itemClass]) || 'far';
 
 /** How often an item was enhanced, and how many of its extras were added. */
 export type Upgrades = { enhanced: number; added: number };
@@ -113,6 +114,12 @@ export function upgraded(id: ItemId, upgrades: Upgrades, kind: UpgradeKind): Upg
 
 export type ItemStats = { cards: CardStack[]; perks: Perk[]; health: number };
 
+/** Hitting from up close is a risk, so it does more. */
+const MELEE_DAMAGE: Record<Reach, number> = { close: 1.25, long: 1, far: 1 };
+
+const withReach = (effect: Effect, reach: Reach = 'far'): Effect =>
+  effect.type === 'damage' ? { ...effect, amount: Math.ceil(effect.amount * MELEE_DAMAGE[reach]) } : effect;
+
 /** What an item gives you with its upgrades counted. */
 export function itemStats(id: ItemId, { enhanced, added }: Upgrades): ItemStats {
   const item = ITEMS[id];
@@ -125,7 +132,7 @@ export function itemStats(id: ItemId, { enhanced, added }: Upgrades): ItemStats 
         item: id,
         reach: REACH[item.itemClass],
         trap: item.itemClass === 'Traps' && card.effects.some(isOnEnemy),
-        effects: stronger(card.effects),
+        effects: stronger(card.effects).map((effect) => withReach(effect, REACH[item.itemClass])),
       },
       count,
     })),

@@ -10,7 +10,7 @@
     "build": "node build.mjs",
     "start": "npm run build && electron .",
     "typecheck": "tsc",
-    "installer": "npm run build && electron-builder --publish never"
+    "installer": "node build.mjs --installer && electron-builder --publish never"
   },
   "build": {
     "appId": "com.outerzeniter.zincintic.timer",
@@ -26,12 +26,13 @@
     },
     "win": {
       "target": "nsis",
-      "icon": "../assets/icon.png"
+      "icon": "resources/icon.png"
     },
     "nsis": {
-      "oneClick": true,
+      "oneClick": false,
       "artifactName": "Zincintic-Timer-Setup.${ext}",
-      "packElevateHelper": false
+      "packElevateHelper": false,
+      "include": "resources/installer.nsh"
     },
     "copyright": "Zincintic"
   },

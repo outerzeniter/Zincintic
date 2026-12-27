@@ -2,9 +2,10 @@
 
 import type { Card } from '../items/items.ts';
 import { drawCards, shuffle } from './actions.ts';
+import { aimOf, needsEnemy } from './aim.ts';
 import { bossArrives, newOpponent } from './arrivals.ts';
 import { canSee, distance, isSame, placeEnemies, type Size, SMALL, startTile, type Tile } from './board.ts';
-import { type Effect, effectRules, isOnEnemy, type Perk, type Trigger } from './effects.ts';
+import { type Effect, effectRules, type Perk, type Reach, type Trigger } from './effects.ts';
 import type { Enemy } from './enemies.ts';
 import { gearById } from './enemyGear.ts';
 import { type Actor, startOrder } from './order.ts';
@@ -15,8 +16,11 @@ import { ownEffects, placeTrap, type Trap, trapTiles } from './traps.ts';
 
 export const CHARGE_PER_TURN = 3;
 export const HAND_SIZE = 5;
-/** The first step of each turn is free. */
+/** What a step costs after the free ones of a turn. */
 export const STEP_COST = 1;
+/** With a melee weapon you have to get up close, so more of your steps are free. */
+const FREE_STEPS = 1;
+const FREE_MELEE_STEPS = 2;
 export const SHOT_COST = 1;
 export const FROZEN_CHARGE = 1;
 
@@ -66,8 +70,10 @@ export type Fight = {
   tile: Tile;
   /** Where the player stood when this turn started. The enemies' next moves are aimed there. */
   aimedAt: Tile;
-  /** Whether the free step of this turn is gone. */
-  stepped: boolean;
+  /** How many steps you took this turn. */
+  steps: number;
+  /** How far your weapon gets. */
+  reach: Reach;
   /** Each step slides on until something is in the way. */
   slick: boolean;
   props: PlacedProp[];
@@ -96,10 +102,11 @@ type Setup = {
   boss?: Enemy;
   helpers?: Enemy[];
   mostDrops?: number;
+  reach?: Reach;
 };
 
 export function startFight(
-  { deck, perks = [], enemies, maxHealth, props = [], slick = false, size = SMALL, sight, boss, helpers = [], mostDrops = 2 }: Setup,
+  { deck, perks = [], enemies, maxHealth, props = [], slick = false, size = SMALL, sight, boss, helpers = [], mostDrops = 2, reach = 'far' }: Setup,
   random: Random,
 ): Fight {
   const start = startTile(size);
@@ -127,7 +134,8 @@ export function startFight(
     order: startOrder(enemies.length),
     tile: start,
     aimedAt: start,
-    stepped: false,
+    steps: 0,
+    reach,
     slick,
     props: placeProps(size, props, [start, ...tiles], random),
     traps: [],
@@ -151,8 +159,7 @@ export function chooseTarget(fight: Fight, target: number): Fight {
 export function canPlay(fight: Fight, card: Card): boolean {
   if (fight.result !== 'fighting' || card.cost > fight.charge) return false;
   if (card.trap) return trapTiles(fight).length > 0;
-  // A card that only does something to enemies needs one in sight.
-  return !card.effects.every(isOnEnemy) || isSeen(fight, fight.opponents[fight.target]);
+  return !needsEnemy(card) || aimOf(fight, card) !== undefined;
 }
 
 export const isAttack = (card: Card) => card.effects.some(({ type }) => type === 'damage');
@@ -167,6 +174,7 @@ export function playCard(fight: Fight, handIndex: number, random: Random, tile?:
   const echoes = fight.statuses.echo ?? 0;
   let played: Fight = {
     ...forgetReactions(fight),
+    target: needsEnemy(card) ? aimOf(fight, card)! : fight.target,
     charge: fight.charge - card.cost,
     hand: fight.hand.filter((_, index) => index !== handIndex),
     statuses: { ...fight.statuses, echo: Math.max(0, echoes - 1) },
@@ -244,7 +252,8 @@ export function settle(changed: Fight): Fight {
 }
 
 /** What the next step costs. */
-export const stepCost = ({ stepped }: Fight) => (stepped ? STEP_COST : 0);
+export const stepCost = ({ steps, reach }: Fight) =>
+  steps < (reach === 'far' ? FREE_STEPS : FREE_MELEE_STEPS) ? 0 : STEP_COST;
 
 /** The steps you can take right now, each with the tiles it crosses. On slick floors that can be many. */
 export const possibleSteps = (fight: Fight): Tile[][] =>
@@ -255,7 +264,7 @@ export const reachableTiles = (fight: Fight): Tile[] => possibleSteps(fight).map
 
 export function step(fight: Fight, tile: Tile, random: Random): Fight {
   if (!reachableTiles(fight).some((reachable) => isSame(reachable, tile))) return fight;
-  const paid = { ...forgetReactions(fight), charge: fight.charge - stepCost(fight), stepped: true };
+  const paid = { ...forgetReactions(fight), charge: fight.charge - stepCost(fight), steps: fight.steps + 1 };
   return settle(walkTo(paid, tile, random));
 }
 

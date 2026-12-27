@@ -86,7 +86,7 @@ export function playTurn(fight: Fight, random: Random): Turn {
       drained: 0,
       turn: next.turn + 1,
       aimedAt: next.tile,
-      stepped: false,
+      steps: 0,
       order: [...next.order.slice(1), 'you'],
       hand: [],
       discard: [...next.discard, ...next.hand],

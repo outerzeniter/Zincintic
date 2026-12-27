@@ -2,8 +2,9 @@ import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 
 import { cornerFor, isOnScreen, viewOf } from '../../src/features/fight/perspective.ts';
+import { whyNotHit } from '../../src/game/fight/aim.ts';
 import { type Area, distance, type Tile } from '../../src/game/fight/board.ts';
-import { block, damage } from '../../src/game/fight/effects.ts';
+import { block, damage, type Reach } from '../../src/game/fight/effects.ts';
 import { openRoom } from '../../src/game/fight/encounter.ts';
 import { describeMove, type Enemy, type Move } from '../../src/game/fight/enemies.ts';
 import { nextMove } from '../../src/game/fight/enemyMoves.ts';
@@ -34,7 +35,7 @@ describe('the battlefield', () => {
     assert.deepEqual([twice.tile, twice.charge], [at(1, 2), 2]);
     assert.equal(step(fight, at(0, 0), random), fight, 'too far');
     assert.equal(step({ ...once, charge: 0 }, at(1, 2), random).tile.row, 3, 'no charge left');
-    assert.equal(endTurn(twice, random).stepped, false);
+    assert.equal(endTurn(twice, random).steps, 0);
   });
 
   test('solid props and enemies are in the way', () => {
@@ -103,10 +104,48 @@ describe('the battlefield', () => {
     assert.deepEqual([after.health, after.opponents[0].health, after.props.length], [24, 30, 0]);
   });
 
-  test('weapons hit a quarter harder from the distance they are made for', () => {
-    const hit = (reach: Card['reach'], row: number) =>
-      40 - healths(play(withFirst(handOf([{ ...card(damage(6)), reach }]), { tile: at(2, row) })))[0];
-    assert.deepEqual([hit('close', 2), hit('close', 1), hit('far', 0), hit('far', 1), hit(undefined, 2)], [8, 6, 8, 6, 6]);
+  const reaching = (reach: Reach): Card => ({ ...card(damage(6)), reach });
+
+  test('melee hits near you, spears get 2 tiles far, and ranged goes as far as you see', () => {
+    const hits = (reach: Reach, row: number) => {
+      const fight = withFirst(handOf([reaching(reach)], { enemies: [enemy()] }), { tile: at(2, row) });
+      return canPlay(fight, fight.hand[0]) && healths(play(fight))[0] < 40;
+    };
+    assert.deepEqual([hits('close', 2), hits('close', 1)], [true, false]);
+    assert.deepEqual([hits('long', 1), hits('long', 0)], [true, false]);
+    assert.ok(hits('far', 0));
+  });
+
+  test('a solid prop on the line stops a shot, but not one beside it', () => {
+    const shot = (props: PlacedProp[], tile: Tile) => {
+      const fight = withFirst(handOf([reaching('far')], { enemies: [enemy()], props }), { tile });
+      return whyNotHit(fight, 'far', fight.opponents[0]);
+    };
+    assert.equal(shot([crate(2, 1)], at(2, 0)), 'blocked');
+    assert.equal(shot([crate(1, 1)], at(2, 0)), undefined);
+    assert.equal(shot([crate(1, 2)], at(0, 1)), 'blocked', 'diagonally too');
+    assert.equal(whyNotHit(handOf([], { props: [crate(2, 1)] }), 'close', handOf([]).opponents[0]) === 'blocked', false);
+  });
+
+  test('an attack goes for the nearest enemy when your target is out of reach', () => {
+    const base = withFirst(handOf([reaching('close')]), { tile: at(2, 0) });
+    const fight = { ...base, target: 0, opponents: base.opponents.map((o, i) => (i === 1 ? { ...o, tile: at(3, 2) } : o)) };
+    assert.deepEqual(healths(play(fight)), [40, 34]);
+  });
+
+  test('a melee weapon gives a second free step', () => {
+    const fight = step(handOf([], { reach: 'close' }), at(1, 3), random);
+    assert.equal(step(fight, at(1, 2), random).charge, 3);
+  });
+
+  test('on slick floors a melee weapon stops you next to the enemy you slide past', () => {
+    const slide = (reach: Reach) => {
+      const fight = withFirst(handOf([], { enemies: [enemy()], slick: true, reach }), { tile: at(1, 1) });
+      const up = possibleSteps(fight).find((path) => path[0].column === 2 && path[0].row === 2)!;
+      return up[up.length - 1];
+    };
+    assert.deepEqual(slide('close'), at(2, 2));
+    assert.deepEqual(slide('far'), at(2, 0));
   });
 
   test('melee enemies run up to attack and step back to defend, and the front row stays yours', () => {

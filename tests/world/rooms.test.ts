@@ -63,7 +63,7 @@ describe('rooms and gear', () => {
     const stronger = update(rich, { type: 'upgrade', item: 'arc-blade', kind: 'enhance' });
     assert.equal(stronger.cogs, 80);
     assert.equal(stronger.materials.wire, 0);
-    assert.ok(deckOf(stronger).includes('7 damage') && !deckOf(rich).includes('7 damage'));
+    assert.ok(deckOf(stronger).includes('9 damage') && !deckOf(rich).includes('9 damage'));
     const wider = update(stronger, { type: 'upgrade', item: 'arc-blade', kind: 'add' });
     assert.equal(wider.cogs, 0, 'the second upgrade costs more');
     assert.equal(deckOf(wider).length, deckOf(rich).length + 1);

@@ -18,12 +18,12 @@ export type Effect = {
   times?: number;
   /** Damage that ignores block. */
   pierce?: boolean;
-  /** The distance it hits harder from. Cards get this from their item's class. */
+  /** How far it gets. Anywhere you can see if left out. Cards get this from their item's class. */
   reach?: Reach;
 };
 
-/** Close is right next to an enemy. Far is at least FAR tiles away. */
-export type Reach = 'close' | 'far';
+/** Close and long are for melee, 1 and 2 tiles. Far needs a line that no solid prop stands on. See aim.ts. */
+export type Reach = 'close' | 'long' | 'far';
 
 type EffectRules = {
   name: string;
@@ -107,7 +107,7 @@ export function effectRules(type: EffectId): EffectRules {
     text: (effect) => text(effect.amount) + toAll(effect),
     help,
     grows,
-    apply: (fight, { amount, all }) => putStatus(fight, id, amount, goesOn, all),
+    apply: (fight, effect) => putStatus(fight, id, effect, goesOn),
   };
 }
 

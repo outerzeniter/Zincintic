@@ -1,6 +1,7 @@
 // Where everyone stands and what that does: stepping, cover, picking things up and blowing them up.
 
 import { afflictEnemy, afflictYou, takeHit } from './actions.ts';
+import { REACH_TILES } from './aim.ts';
 import { canSee, DIRECTIONS, distance, isInArea, isSame, keyOf, nextTile, type Tile, tilesOf } from './board.ts';
 import { effectRules } from './effects.ts';
 import { type Enemy, isAimed, type Move } from './enemies.ts';
@@ -24,7 +25,11 @@ function isFree(fight: Fight, tile: Tile) {
 function pathOf(fight: Fight, direction: Tile): Tile[] {
   const path: Tile[] = [];
   let next = nextTile(fight.size, fight.tile, direction);
-  while (next && isFree(fight, next) && (fight.slick || path.length === 0)) {
+  // On slick floors you slide on, but with a melee weapon you catch yourself as soon as you can hit someone.
+  const { reach } = fight;
+  const catches = (tile: Tile) =>
+    reach !== 'far' && fight.opponents.some((other) => other.health > 0 && distance(other.tile, tile) <= REACH_TILES[reach]);
+  while (next && isFree(fight, next) && (path.length === 0 || (fight.slick && !catches(path[path.length - 1])))) {
     path.push(next);
     next = nextTile(fight.size, next, direction);
   }

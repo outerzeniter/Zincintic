@@ -1,6 +1,5 @@
 import { StyleSheet, View } from 'react-native';
 
-import { FAR } from '../../game/fight/actions.ts';
 import { describePerk, keywords, type Reach } from '../../game/fight/effects.ts';
 import { isAttack } from '../../game/fight/fight.ts';
 import {
@@ -23,8 +22,9 @@ const UPGRADES: { kind: UpgradeKind; name: string; text: string }[] = [
 ];
 
 const REACH_TEXT: Record<Reach, string> = {
-  close: 'Close attacks do a quarter more damage to enemies on the tiles around you.',
-  far: `Ranged attacks do a quarter more damage to enemies at least ${FAR} tiles away.`,
+  close: 'Melee: hits enemies on the 8 tiles around you, for a quarter more damage. That is already counted.',
+  long: 'Long melee: hits enemies up to 2 tiles away.',
+  far: 'Ranged: hits any enemy you can see, unless a solid prop stands in between.',
 };
 
 type Props = {

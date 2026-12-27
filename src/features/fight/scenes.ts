@@ -2,6 +2,7 @@
 // whom. The effects themselves are drawn in src/art/effects.ts.
 
 import type { EffectName } from '../../art/effects.ts';
+import { aimOf, canHit } from '../../game/fight/aim.ts';
 import { distance } from '../../game/fight/board.ts';
 import type { EffectId } from '../../game/fight/effects.ts';
 import { isAimed, type Move } from '../../game/fight/enemies.ts';
@@ -74,11 +75,12 @@ export function sceneOfCard(card: Card, before: Fight, after: Fight): Scene {
   const own = card.effects.filter(({ type }) => !ON_ENEMIES.includes(type));
   const weapon = card.item ? BY_WEAPON[ITEMS[card.item].itemClass] : undefined;
   const attack = aimed.map(({ type }) => BY_EFFECT[type]).find(Boolean) ?? weapon ?? 'slash';
+  const target = aimOf(before, card);
   const hits: Hit[] = [];
   before.opponents.forEach(({ health }, index) => {
     if (health === 0) return;
     const change = after.opponents[index].health - health;
-    const reached = aimed.some(({ all }) => all || index === before.target);
+    const reached = canHit(before, card.reach, before.opponents[index]) && aimed.some(({ all }) => all || index === target);
     // Item effects can also reach enemies that the card wasn't aimed at.
     if (reached || change !== 0) hits.push({ on: index, effect: attack, change });
   });

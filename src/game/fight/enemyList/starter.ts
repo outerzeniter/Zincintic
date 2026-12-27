@@ -7,11 +7,11 @@ export const STARTER: Enemy[] = [
     name: 'Sentry Node',
     role: 'melee',
     type: 'machine',
-    health: 51,
+    health: 38,
     moves: [
       { name: 'Jolt', damage: 13 },
       { name: 'Raise firewall', damage: 8, block: 5, reach: 2 },
-      { name: 'Overload', damage: 28, reach: 2 },
+      { name: 'Overload', damage: 18, reach: 2 },
     ],
   },
   {
@@ -55,7 +55,7 @@ export const STARTER: Enemy[] = [
     name: 'Arc Welder',
     role: 'melee',
     type: 'thermal',
-    health: 51,
+    health: 38,
     moves: [
       { name: 'Torch', damage: 15 },
       { name: 'Spot weld', heal: 6, block: 4 },

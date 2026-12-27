@@ -1,12 +1,14 @@
-import { useCallback, useEffect } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 
 import { FightScreen } from '../features/fight/FightScreen';
+import { ReadyScreen } from '../features/fight/ReadyScreen';
 import { RewardScreen } from '../features/fight/RewardScreen';
 import { useCalendar } from '../features/missions/useCalendar';
 import { LinkStateContext, useComputerLink } from '../features/settings/useComputerLink';
 import { TimerScreen } from '../features/study/TimerScreen';
 import type { Save } from '../game/save/save.ts';
 import type { Action } from '../game/save/update.ts';
+import { classById } from '../game/world/classes.ts';
 import { playSound, setUpSound, setVolumes } from '../sound/player';
 import { MenuScreens } from './MenuScreens';
 import { useSave } from './useSave';
@@ -44,6 +46,8 @@ function Screens({ save, dispatch }: ScreensProps) {
   useEffect(setUpSound, []);
   useEffect(() => setVolumes(sounds, music), [sounds, music]);
   useEffect(() => playSound('boot'), []);
+  /** The open door that you went through, by its seed. */
+  const [entered, setEntered] = useState<number | null>(null);
   const { checkTimer, startStudying, pause, resume, stopEarly } = useStudySession(dispatch);
 
   if (save.session) {
@@ -61,6 +65,10 @@ function Screens({ save, dispatch }: ScreensProps) {
   }
   if (save.door.state === 'open') {
     const { class: classId, seed } = save.door;
+    if (entered !== seed) {
+      const place = `Room ${save.room + 1}, ${classById(classId).name}`;
+      return <ReadyScreen key={seed} place={place} onReady={() => setEntered(seed)} />;
+    }
     // The key starts a new fight when the player picks an easier class or enters another room.
     return <FightScreen key={`${save.circuit} ${save.room} ${classId} ${seed}`} classId={classId} save={save} dispatch={dispatch} />;
   }

@@ -122,6 +122,18 @@ def make_moments():
     t = time(1.5)
     hum = sweep(t, 55, 220, 0.6) * np.minimum(1, t / 0.25) * np.exp(-np.clip(t - 0.5, 0, None) / 0.25) * np.minimum(1, (t[-1] - t) / 0.02)
     save("boot", room(0.6 * hum + sum(pluck(t, p, 0.5, 0.45 + i * 0.05, 0.2) for i, p in enumerate((294, 440, 587))), 0.3, 0.45), 0.5)
+    # Walking up to the door: a heartbeat that gets faster, under a rising hum.
+    t = time(7)
+    rise = (t / t[-1]) ** 2
+    walk = 0.35 * rise * (sweep(t, 73, 147, 1.5) + 0.6 * sweep(t, 110, 220, 1.5)) + 0.25 * rise * noise(t, 300, 2200)
+    beat, gap = 0.3, 0.95
+    while beat < 6.6:
+        for late, level in ((0, 1), (0.16, 0.6)):
+            s = np.clip(t - beat - late, 0, None)
+            walk += np.where(s > 0, level * (0.5 + rise) * np.sin(2 * np.pi * (52 + 30 * np.exp(-s / 0.03)) * s) * np.exp(-s / 0.09), 0)
+        beat += gap
+        gap = max(0.42, gap * 0.9)
+    save("ready", room(walk * np.minimum(1, (t[-1] - t) / 0.25), 0.15, 0.3), 0.6)
 
 
 # Background loops. Every wave fits a whole number of times and echoes wrap around, so the end runs

@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { ROOM_ART } from '../../art/rooms.ts';
-import { cardAt, isInReach } from '../../game/fight/actions.ts';
+import { aimOf, canHit, needsEnemy, whyNotHit } from '../../game/fight/aim.ts';
 import { openRoom, rewardFor } from '../../game/fight/encounter.ts';
 import { nextMove } from '../../game/fight/enemyMoves.ts';
 import {
@@ -132,6 +132,7 @@ export function FightScreen({ save, classId, dispatch }: Props) {
               place={isWaiting(fight, index) ? (enemiesMoving ? '' : 'Waits') : order.length > 1 ? `${order.indexOf(index) + 1}` : ''}
               hidden={!isSeen(fight, fight.opponents[index])}
               away={offScreen(fight.size, fight.tile, fight.opponents[index].tile)}
+              outOfReach={REASONS[whyNotHit(fight, fight.reach, fight.opponents[index]) ?? 'none']}
               zone={labelsAt(fight, fight.opponents[index].tile)}
               targeted={index === fight.target}
               onPress={() => target(index)}
@@ -189,7 +190,7 @@ export function FightScreen({ save, classId, dispatch }: Props) {
             )}
           </Text>
         ) : (
-          fight.turn <= 2 && <Text style={styles.tip}>{tipFor(fight)}</Text>
+          <Tip fight={fight} />
         )}
         <Frame
           color={PLAYER_COLOR}
@@ -218,8 +219,7 @@ export function FightScreen({ save, classId, dispatch }: Props) {
           {stackCards(fight.hand).map(({ card, count, index }) => (
             <GameCard
               key={`${card.item} ${card.id}`}
-              card={cardAt(fight, card)}
-              boosted={isInReach(fight, card.reach, fight.opponents[fight.target])}
+              card={card}
               count={count}
               disabled={enemiesMoving || !canPlay(fight, card)}
               onPress={() => play(index)}
@@ -266,11 +266,30 @@ export function FightScreen({ save, classId, dispatch }: Props) {
 const describeWin = ({ opponents }: Fight) =>
   opponents.length === 1 ? `${opponents[0].enemy.name} is beaten.` : `All ${opponents.length} enemies are beaten.`;
 
-/** One short hint at a time, during the first turns. */
-function tipFor({ turn, slick, sight }: Fight) {
+/** Shown on an enemy that your weapon can't hit from here. The fog already says so itself. */
+const REASONS = { far: 'Out of reach', blocked: 'Behind a prop', fog: null, none: null };
+
+/** One short hint at a time: why you can't attack, or how to play during the first turns. */
+function Tip({ fight }: { fight: Fight }) {
+  const text = tipFor(fight);
+  return text && <Text style={styles.tip}>{text}</Text>;
+}
+
+function tipFor(fight: Fight) {
+  const { turn, slick, sight, reach, hand, opponents } = fight;
+  const seen = opponents.filter((opponent) => isSeen(fight, opponent));
+  const stuck = hand.some((card) => card.reach === reach && needsEnemy(card) && aimOf(fight, card) === undefined);
+  if (seen.length > 0 && stuck && !seen.some((opponent) => canHit(fight, reach, opponent))) {
+    return reach === 'far' ? BLOCKED_TIP : slick ? SLIDE_CLOSER_TIP : CLOSER_TIP;
+  }
+  if (turn > 2) return null;
   if (sight !== null && turn === 1) return FOG_TIP;
   return slick ? SLICK_TIP : STEP_TIP;
 }
+
+const CLOSER_TIP = 'Too far to hit anyone. Step closer: tap a dashed yellow tile.';
+const SLIDE_CLOSER_TIP = 'Too far to hit anyone. Slide closer: you stop as soon as an enemy is in reach.';
+const BLOCKED_TIP = 'A prop is in the way of every shot. Step aside, or shoot it if it can blow up.';
 
 const FOG_TIP = "Enemies in the fog can't attack you, unless they are artillery.";
 const STEP_TIP = 'Red tiles get hit next. New here? Tap the ? above.';
