@@ -31,6 +31,11 @@ const TILES: { name: string; look: Partial<Look>; text: string }[] = [
     look: { crossed: true },
     text: 'On slick floors you slide across these until something stops you. Tap any of them to go that way.',
   },
+  {
+    name: 'Dashed orange',
+    look: { edge: 'place' },
+    text: 'The trap you are holding can go here.',
+  },
   { name: 'Solid yellow', look: { edge: 'target' }, text: 'Your target. Tap another enemy to aim at that one.' },
   { name: 'White', look: { edge: 'you' }, text: 'You.' },
   {
@@ -111,6 +116,11 @@ export function HowToFight() {
         <Body>
           Each Circuit also has 2 special props that you find nowhere else. Fight next to the ones that help you,
           and lure enemies to the ones that hurt.
+        </Body>
+        <Heading>Traps</Heading>
+        <Body>
+          Play a trap card, then tap a tile up to 3 away. When you end your turn, or when an enemy comes near, it
+          hits every enemy in reach. It never hurts you. Put it where they will be.
         </Body>
         <Heading>Why you fight</Heading>
         <Steps steps={LOOP} />

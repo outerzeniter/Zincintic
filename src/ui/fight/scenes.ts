@@ -2,10 +2,11 @@
 // whom. The effects themselves are drawn in src/art/effects.ts.
 
 import type { EffectName } from '../../art/effects.ts';
+import { distance } from '../../game/fight/board.ts';
 import type { EffectId } from '../../game/fight/effects.ts';
 import { isAimed, type Move } from '../../game/fight/enemies.ts';
 import { type EnemyType, typeById } from '../../game/fight/enemyTypes.ts';
-import type { EnemyStep, Fight, PropStep } from '../../game/fight/fight.ts';
+import type { EnemyStep, Fight, PropStep, TrapStep } from '../../game/fight/fight.ts';
 import { type PlacedProp, propById } from '../../game/fight/props.ts';
 import { type Card, ITEMS } from '../../game/items/items.ts';
 
@@ -67,7 +68,8 @@ export const sceneSounds = ({ hits, ground }: Scene): EffectName[] =>
   [...new Set([...(ground ? [ground] : []), ...hits.map(({ effect }) => effect)])].slice(0, 2);
 
 export function sceneOfCard(card: Card, before: Fight, after: Fight): Scene {
-  const aimed = card.effects.filter(({ type }) => ON_ENEMIES.includes(type));
+  // A trap only does something to enemies later.
+  const aimed = card.trap ? [] : card.effects.filter(({ type }) => ON_ENEMIES.includes(type));
   const own = card.effects.filter(({ type }) => !ON_ENEMIES.includes(type));
   const weapon = card.item ? BY_WEAPON[ITEMS[card.item].itemClass] : undefined;
   const attack = aimed.map(({ type }) => BY_EFFECT[type]).find(Boolean) ?? weapon ?? 'slash';
@@ -116,6 +118,17 @@ export function sceneOfPulse({ prop, fight }: PropStep, before: Fight): Scene {
   const { heal, statuses = {} } = propById(prop.id).pulse ?? {};
   const [status] = Object.keys(statuses) as EffectId[];
   return { hits: blastHits(before, fight, heal ? 'heal' : (BY_EFFECT[status] ?? 'void')) };
+}
+
+export function sceneOfTrap({ trap, fight }: TrapStep, before: Fight): Scene {
+  const effect = trap.effects.map(({ type }) => BY_EFFECT[type]).find(Boolean) ?? 'fire';
+  const hits = fight.opponents.flatMap(({ health }, on): Hit[] => {
+    const was = before.opponents[on];
+    // Someone a boss called in, or the boss itself, wasn't there yet.
+    if (!was || was.health === 0 || distance(was.tile, trap.tile) > trap.reach) return [];
+    return [{ on, effect, change: health - was.health }];
+  });
+  return { hits };
 }
 
 function teamHits(helps: NonNullable<Move['helps']>, from: number, before: Fight, after: Fight): Hit[] {

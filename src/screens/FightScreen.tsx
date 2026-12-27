@@ -20,6 +20,7 @@ import {
 import { enemyOrder, isWaiting } from '../game/fight/order.ts';
 import { hasYou } from '../game/fight/positions.ts';
 import { type PlacedProp, propById } from '../game/fight/props.ts';
+import { type Trap, trapTiles } from '../game/fight/traps.ts';
 import { labelsAt } from '../game/fight/zones.ts';
 import { stackCards } from '../game/items/items.ts';
 import type { Save } from '../game/save/save.ts';
@@ -27,9 +28,10 @@ import type { Action } from '../game/save/update.ts';
 import { dayOf } from '../game/study/dates.ts';
 import { circuitById } from '../game/world/circuits.ts';
 import { classById, type ClassId, easierClass } from '../game/world/classes.ts';
+import { playSound } from '../sound/player';
 import { useLoop } from '../sound/useLoop';
 import { Backpack } from '../ui/fight/Backpack';
-import { Battlefield } from '../ui/fight/Battlefield';
+import { Battlefield, describeTrap } from '../ui/fight/Battlefield';
 import { EnemyBox } from '../ui/fight/EnemyBox';
 import { EnemyInfo } from '../ui/fight/EnemyInfo';
 import { HealthBar } from '../ui/fight/HealthBar';
@@ -59,9 +61,23 @@ export function FightScreen({ save, classId, dispatch }: Props) {
     const pictures = ROOM_ART[save.circuit];
     return pictures[Math.floor(Math.random() * pictures.length)];
   });
-  const [chosen, setSelected] = useState<PlacedProp | null>(null);
-  // It may have been picked up or blown up since.
-  const selected = chosen && fight.props.includes(chosen) ? chosen : null;
+  const [chosen, setSelected] = useState<PlacedProp | Trap | null>(null);
+  // It may have been picked up or gone off since.
+  const selected = [...fight.props, ...fight.traps].find((thing) => thing === chosen) ?? null;
+  const selectedProp = selected && 'id' in selected ? selected : null;
+  /** The trap card you are putting down, by its place in your hand. */
+  const [holding, setHolding] = useState<number | null>(null);
+  const held = holding === null || enemiesMoving ? undefined : fight.hand[holding];
+  const placing = held?.trap && canPlay(fight, held) ? trapTiles(fight) : [];
+  const play = (index: number) => {
+    if (!fight.hand[index].trap) {
+      setHolding(null);
+      return battle.playCard(index);
+    }
+    playSound('toggle');
+    setSelected(null);
+    setHolding(index === holding ? null : index);
+  };
   const target = (index: number) => !enemiesMoving && battle.set(chooseTarget(fight, index));
   const order = enemyOrder(fight);
   // Artillery gives itself away by firing, even when you can't see it.
@@ -165,6 +181,11 @@ export function FightScreen({ save, classId, dispatch }: Props) {
           move={playing?.move ?? null}
           settings={save.settings}
           selected={selected}
+          placing={placing}
+          onPlace={(tile) => {
+            setHolding(null);
+            battle.playCard(holding!, tile);
+          }}
           disabled={enemiesMoving}
           onStep={(tile) => battle.set(step(fight, tile, Math.random))}
           onTarget={target}
@@ -181,9 +202,22 @@ export function FightScreen({ save, classId, dispatch }: Props) {
           <Text style={styles.arrival} accessibilityLiveRegion="polite">
             {arrived.name} steps in! You catch your breath and act first.
           </Text>
+        ) : placing.length > 0 ? (
+          <View style={styles.placing}>
+            <Text style={[styles.arrival, styles.grow]} accessibilityLiveRegion="polite">
+              Tap an orange tile to put down {held!.name}. It goes off when an enemy comes near.
+            </Text>
+            <Button small kind="secondary" label="Cancel" onPress={() => setHolding(null)} />
+          </View>
         ) : selected ? (
           <Text style={styles.tip}>
-            {propById(selected.id).name}: {coloredText(propById(selected.id).text)}
+            {selectedProp ? (
+              <>
+                {propById(selectedProp.id).name}: {coloredText(propById(selectedProp.id).text)}
+              </>
+            ) : (
+              coloredText(describeTrap(selected as Trap))
+            )}
           </Text>
         ) : (
           fight.turn <= 2 && <Text style={styles.tip}>{tipFor(fight)}</Text>
@@ -219,7 +253,7 @@ export function FightScreen({ save, classId, dispatch }: Props) {
               boosted={isInReach(fight, card.reach, fight.opponents[fight.target])}
               count={count}
               disabled={enemiesMoving || !canPlay(fight, card)}
-              onPress={() => battle.playCard(index)}
+              onPress={() => play(index)}
             />
           ))}
         </ScrollView>
@@ -233,14 +267,14 @@ export function FightScreen({ save, classId, dispatch }: Props) {
             </Text>
             <Text style={styles.stepCost}>{stepCost(fight) === 0 ? 'Free step' : `Step costs ${stepCost(fight)}`}</Text>
           </View>
-          {selected && propById(selected.id).blast && (
+          {selectedProp && propById(selectedProp.id).blast && (
             <View style={styles.grow}>
               <Button
                 kind="secondary"
                 label={`Shoot it (${SHOT_COST})`}
-                accessibilityLabel={`Shoot the ${propById(selected.id).name} for ${SHOT_COST} charge`}
-                disabled={enemiesMoving || !canShoot(fight, selected)}
-                onPress={() => battle.shoot(selected)}
+                accessibilityLabel={`Shoot the ${propById(selectedProp.id).name} for ${SHOT_COST} charge`}
+                disabled={enemiesMoving || !canShoot(fight, selectedProp)}
+                onPress={() => battle.shoot(selectedProp)}
               />
             </View>
           )}
@@ -248,7 +282,10 @@ export function FightScreen({ save, classId, dispatch }: Props) {
             <Button
               label="End turn"
               disabled={enemiesMoving || fight.result !== 'fighting'}
-              onPress={battle.endTurn}
+              onPress={() => {
+                setHolding(null);
+                battle.endTurn();
+              }}
             />
           </View>
         </View>
@@ -312,6 +349,7 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   arrival: { color: colors.accent, fontFamily: fonts.bold, fontSize: 15, lineHeight: 19 },
+  placing: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   tip: { color: colors.muted, fontFamily: fonts.body, fontSize: 14, lineHeight: 18 },
   player: { gap: 8, paddingHorizontal: 16, paddingTop: 7, paddingBottom: 13 },
   playerHeader: { flexDirection: 'row', justifyContent: 'space-between', paddingLeft: 6, paddingBottom: 3 },

@@ -233,7 +233,8 @@ export function dropProp(fight: Fight, id: PropId, droppedBy: string, random: Ra
   const corners = tilesOf(fight.size).filter(
     ({ column, row }) =>
       Math.abs(column - fight.tile.column) === 1 && Math.abs(row - fight.tile.row) === 1
-      && canBePut(fight, NOBODY, { column, row }),
+      && canBePut(fight, NOBODY, { column, row })
+      && !fight.traps.some(({ tile }) => isSame(tile, { column, row })),
   );
   if (corners.length === 0) return fight;
   const tile = corners[Math.floor(random() * corners.length)];

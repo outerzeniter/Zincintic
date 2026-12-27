@@ -14,6 +14,7 @@ Every picture is text between backticks. Edit the text and the game shows it.
 | `enemies/bosses.ts` | Bosses and mini-bosses. An enhanced enemy has no picture of its own: it is the plain one with a crown and plates. | up to 28 wide, 12 tall |
 | `items/` | Items, by id. Weapons are in `weapons.ts`, armor in `armor.ts`, tools in `tools.ts`, and evolved items and clocks in `index.ts`. An item without a picture uses the one of its class. One picture is enough: the characters under `glow` or `tints` flicker by themselves. | 15 wide, 7 tall |
 | `props.ts` | Things that stand in a room, by the ids in `src/game/fight/props.ts`. `worn` shows once something took a hit. `glow` colors its outline and the floor it reaches. | 12 wide, 6 tall |
+| `traps.ts` | Traps you put down, by the id of their item. `glow` colors the floor they reach. | 12 wide, 5 tall |
 | `player.ts` | You, seen from behind. | 13 wide, 9 tall |
 | `rooms.ts` | Room backgrounds, five for each Circuit. | 48 wide |
 | `creatures.ts` | Creatures in the codex, by the ids in `src/game/world/creatures.ts`. | 16 wide, 7 tall |

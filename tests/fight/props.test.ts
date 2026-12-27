@@ -38,7 +38,7 @@ describe('special props', () => {
 
   test('a tesla coil and a bio-reactor act after the enemies', () => {
     const zapped = playTurn(duel([place('tesla-coil', 1, 0)]), random);
-    assert.equal(zapped.pulses.length, 1);
+    assert.equal(zapped.steps.filter((step) => 'prop' in step).length, 1);
     assert.deepEqual(healths(zapped.fight), [36]);
     assert.equal(zapped.fight.health, 32);
     const healed = endTurn({ ...duel([place('bio-reactor', 1, 2)]), health: 20 }, random);

@@ -7,13 +7,16 @@ import { TINTS } from '../../art/art.ts';
 import { ENEMY_ART } from '../../art/enemies/index.ts';
 import { PLAYER_ART } from '../../art/player.ts';
 import { PROP_ART } from '../../art/props.ts';
-import { canSee, isSame, keyOf, type Tile, tilesOf } from '../../game/fight/board.ts';
+import { TRAP_ART } from '../../art/traps.ts';
+import { canSee, distance, isSame, keyOf, type Tile, tilesOf } from '../../game/fight/board.ts';
 import type { Move } from '../../game/fight/enemies.ts';
 import { type Fight, isEnraged, isSeen, nextMove, possibleSteps, stepCost } from '../../game/fight/fight.ts';
 import { enemyOrder, isWaiting } from '../../game/fight/order.ts';
 import { isInDanger, isNearBlast } from '../../game/fight/positions.ts';
 import { type PlacedProp, propById, PROPS } from '../../game/fight/props.ts';
+import type { Trap } from '../../game/fight/traps.ts';
 import { isWithinReach } from '../../game/fight/zones.ts';
+import { describeEffects } from '../../game/fight/effects.ts';
 import type { Settings } from '../../game/save/settings.ts';
 import type { SoundName } from '../../sound/sounds';
 import { AsciiArt } from '../shared/AsciiArt';
@@ -33,6 +36,7 @@ const ENEMY_SIZE = { width: 1.6, height: 1.5 };
 const GUARD_SIZES = { boss: { width: 2.5, height: 2.05 }, mini: { width: 2, height: 1.75 } };
 const PLAYER_SIZE = { width: 1.1, height: 1.25 };
 const PROP_SIZE = { width: 0.95, height: 0.8 };
+const TRAP_SIZE = { width: 0.85, height: 0.5 };
 /** The smallest button that is easy to tap. */
 const LEAST_TAP = 44;
 /** An artillery blast covers three tiles. */
@@ -61,22 +65,30 @@ const PROP_BODIES = Object.fromEntries(
   }),
 );
 
+/** Traps are yours, so they are filled like you are. */
+const TRAP_BODIES = Object.fromEntries(
+  Object.entries(TRAP_ART).map(([id, { glow }]) => [id, { fill: BODIES.you.fill, edge: TINTS[glow] }]),
+);
+
 type Props = {
   fight: Fight;
   playing: ComponentProps<typeof Fighter>['playing'];
   /** The enemy move that plays right now. */
   move: Move | null;
   settings: Settings;
-  selected: PlacedProp | null;
+  selected: PlacedProp | Trap | null;
+  /** Where the trap you are holding can go. Empty when you aren't putting one down. */
+  placing: Tile[];
   disabled: boolean;
   onStep: (tile: Tile) => void;
   onTarget: (index: number) => void;
-  onSelect: (prop: PlacedProp) => void;
+  onSelect: (prop: PlacedProp | Trap) => void;
+  onPlace: (tile: Tile) => void;
 };
 
 /** The room's floor in perspective, with flat pictures standing on it. */
 export function Battlefield({
-  fight, playing, move, settings, selected, disabled, onStep, onTarget, onSelect,
+  fight, playing, move, settings, selected, placing, disabled, onStep, onTarget, onSelect, onPlace,
 }: Props) {
   const [size, setSize] = useState({ width: 0, height: 0 });
   const corner = cornerFor(fight.size, fight.tile);
@@ -90,12 +102,13 @@ export function Battlefield({
   // Pictures glide to their new place by themselves, and the floor under them goes along.
   const movingFloor = { ...floor, corner: useGlide(corner) };
   const drift = useArtFrame(FOG_SHADES.length, fight.sight !== null);
-  const steps = (disabled ? [] : possibleSteps(fight)).map((path) => ({ path, end: path[path.length - 1] }));
+  const steps = (disabled || placing.length > 0 ? [] : possibleSteps(fight)).map((path) => ({ path, end: path[path.length - 1] }));
   const cost = stepCost(fight);
   const order = enemyOrder(fight);
   const threatening = order.filter((index) => !isWaiting(fight, index)).map((index) => fight.opponents[index]);
   const isShown = (tile: Tile) => canSee(fight, tile) && isOnScreen(floor, tile);
   const props = fight.props.filter(({ tile }) => isShown(tile));
+  const traps = fight.traps.filter(({ tile }) => isShown(tile));
   // The selected one comes first, so its area is always clear.
   const glowing = props
     .filter((prop) => propById(prop.id).near || propById(prop.id).pulse)
@@ -107,16 +120,25 @@ export function Battlefield({
   const actor = playing?.scene.actor;
   const attacker = typeof actor === 'number' ? fight.opponents[actor] : undefined;
 
+  const trapGlowAt = (tile: Tile) => {
+    const trap = traps
+      .filter((other) => settings.showPropAreas || other === selected)
+      .find((other) => distance(other.tile, tile) <= other.reach);
+    return trap ? TRAP_ART[trap.item].glow : null;
+  };
+
   const lookOf = (tile: Tile): Look => {
     const threats = !settings.showTileHints ? [] : threatening.filter((opponent) => isInDanger(fight, opponent, nextMove(fight, opponent), tile));
     return {
       fog: canSee(fight, tile) ? null : FOG_SHADES[(tile.column * 2 + tile.row * 3 + drift) % FOG_SHADES.length],
       danger: threats.length > 0,
       struck: !!move && !!attacker && isInDanger(fight, attacker, move, tile),
-      blast: !!selected && propById(selected.id).blast !== undefined && isNearBlast(selected, tile),
-      glow: glowOf(glowing.find((prop) => isWithinReach(prop, tile))),
+      blast: !!selected && 'id' in selected && propById(selected.id).blast !== undefined && isNearBlast(selected, tile),
+      glow: glowOf(glowing.find((prop) => isWithinReach(prop, tile))) ?? trapGlowAt(tile),
       crossed: settings.showTileHints && steps.some(({ path }) => path.some((other) => isSame(other, tile))),
-      edge: settings.showTileHints && steps.some(({ end }) => isSame(end, tile))
+      edge: placing.some((free) => isSame(free, tile))
+        ? 'place'
+        : settings.showTileHints && steps.some(({ end }) => isSame(end, tile))
         ? 'step'
         : isSame(tile, fight.tile)
           ? 'you'
@@ -156,6 +178,17 @@ export function Battlefield({
               </Standing>
             );
           })}
+
+          {traps.map((trap) => (
+            <Standing key={`trap ${keyOf(trap.tile)}`} floor={floor} tile={trap.tile} size={TRAP_SIZE} untouchable>
+              <AsciiArt
+                art={TRAP_ART[trap.item].art}
+                color={trap === selected ? colors.accent : colors.text}
+                body={TRAP_BODIES[trap.item]}
+                style={styles.fill}
+              />
+            </Standing>
+          ))}
 
           {fight.opponents.map(({ enemy, health, tile }, index) => {
             // Once a boss is here, the ones beaten before it are gone.
@@ -211,6 +244,26 @@ export function Battlefield({
               />
             );
           })}
+          {traps.map((trap) => (
+            <TileButton
+              key={`trap ${keyOf(trap.tile)}`}
+              floor={floor}
+              tile={trap.tile}
+              label={`Your trap, ${placeOf(trap.tile)}. ${describeTrap(trap)}`}
+              selected={trap === selected}
+              onPress={() => onSelect(trap)}
+            />
+          ))}
+          {placing.filter((tile) => isOnScreen(floor, tile)).map((tile) => (
+            <TileButton
+              key={`place ${keyOf(tile)}`}
+              floor={floor}
+              tile={tile}
+              label={`Put the trap on ${placeOf(tile)}`}
+              sound={null}
+              onPress={() => onPlace(tile)}
+            />
+          ))}
           {/* A slide can end far off the screen, so every tile it crosses can be tapped. The first is always in view. */}
           {steps
             .flatMap(({ path, end }) => path.map((tile, away) => ({ tile, away, end })))
@@ -234,6 +287,11 @@ export function Battlefield({
   );
 }
 
+/** Such as "Snare: 10 damage, weaken 5 to every enemy within 1 tile." */
+export const describeTrap = ({ name, effects, reach }: Trap) =>
+  `${name}: ${describeEffects(effects.map((effect) => ({ ...effect, all: false }))).toLowerCase()} to every enemy within ` +
+  `${reach} ${reach === 1 ? 'tile' : 'tiles'}, once one comes near.`;
+
 const glowOf = (prop?: PlacedProp) => (prop && PROP_ART[prop.id].glow) ?? null;
 
 const placeOf = ({ column, row }: Tile) => `row ${row + 1}, column ${column + 1}`;
@@ -245,7 +303,7 @@ type TileButtonProps = {
   selected?: boolean;
   /** Does the same as another button, so a screen reader skips it. */
   repeated?: boolean;
-  sound?: SoundName;
+  sound?: SoundName | null;
   onPress: () => void;
 };
 

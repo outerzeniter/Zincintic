@@ -1,4 +1,5 @@
-import { describeEffects, describePerk, type Effect, enhance, type Perk, type Reach } from '../fight/effects.ts';
+import { describeEffects, describePerk, type Effect, enhance, isOnEnemy, type Perk, type Reach } from '../fight/effects.ts';
+import { ownEffects, trapEffects, trapReach } from '../fight/traps.ts';
 import { ITEM_LIST } from './list/index.ts';
 
 export type Card = {
@@ -11,6 +12,8 @@ export type Card = {
   item?: ItemId;
   /** The distance its damage is made for. */
   reach?: Reach;
+  /** It leaves a trap on the floor instead of hitting anyone right away. See traps.ts. */
+  trap?: boolean;
 };
 
 export type CardStack = { card: Card; count: number };
@@ -115,7 +118,13 @@ export function itemStats(id: ItemId, { enhanced, added }: Upgrades): ItemStats 
   const stronger = (effects: Effect[]) => effects.map((effect) => enhance(effect, enhanced));
   return {
     cards: [...item.cards, ...extras.filter((extra) => 'card' in extra)].map(({ card, count }) => ({
-      card: { ...card, item: id, reach: REACH[item.itemClass], effects: stronger(card.effects) },
+      card: {
+        ...card,
+        item: id,
+        reach: REACH[item.itemClass],
+        trap: item.itemClass === 'Traps' && card.effects.some(isOnEnemy),
+        effects: stronger(card.effects),
+      },
       count,
     })),
     perks: [item.perk, ...extras.filter((extra) => 'when' in extra)].map((perk) => ({
@@ -146,7 +155,16 @@ export function equipment(items: OwnedItems, loadout: Loadout) {
   };
 }
 
-export const describeCard = (card: Card) => describeEffects(card.effects);
+/** Such as "7 damage, burn 2", or "5 block. Trap, 1 tile around: weaken 7". */
+export function describeCard(card: Card): string {
+  if (!card.trap) return describeEffects(card.effects);
+  const own = ownEffects(card);
+  const reach = trapReach(card);
+  // Everyone in reach is hit anyway, so it doesn't have to say so for each effect.
+  const left = trapEffects(card).map((effect) => ({ ...effect, all: false }));
+  const text = `Trap, ${reach} ${reach === 1 ? 'tile' : 'tiles'} around: ${describeEffects(left).toLowerCase()}`;
+  return own.length > 0 ? `${describeEffects(own)}. ${text}` : text;
+}
 
 /** Every effect an item can have right now, for explaining them. */
 export const effectsOf = ({ cards, perks }: ItemStats): Effect[] => [

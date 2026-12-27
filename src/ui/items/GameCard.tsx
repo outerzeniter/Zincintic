@@ -103,6 +103,7 @@ export function GameCard({ card, count, disabled = false, boosted = false, onPre
 }
 
 function kindOf(card: Card) {
+  if (card.trap) return 'Trap';
   if (!isAttack(card)) return 'Support';
   return card.reach === 'close' ? 'Close' : card.reach === 'far' ? 'Ranged' : 'Attack';
 }

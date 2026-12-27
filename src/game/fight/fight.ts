@@ -12,6 +12,7 @@ import {
 } from './positions.ts';
 import { type PlacedProp, placeProps, propById, type PropId } from './props.ts';
 import { addStatuses, afterTurn, blockGained, damageBack, hitDamage, isFrozen, type Statuses } from './statuses.ts';
+import { ownEffects, placeTrap, readyTrap, spring, type Trap, trapTiles } from './traps.ts';
 import { statusesAt } from './zones.ts';
 
 export const CHARGE_PER_TURN = 3;
@@ -72,7 +73,9 @@ export type Fight = {
   /** Each step slides on until something is in the way. */
   slick: boolean;
   props: PlacedProp[];
-  /** How many props one attack can have in the room at the same time. */
+  /** The ones you put down that haven't gone off yet, oldest first. */
+  traps: Trap[];
+  /** How many props one attack can have in the room at the same time, and how many traps you can. */
   mostDrops: number;
   /** Turns up once everyone else is beaten. */
   coming: Enemy | null;
@@ -129,6 +132,7 @@ export function startFight(
     stepped: false,
     slick,
     props: placeProps(size, props, [start, ...tiles], random),
+    traps: [],
     mostDrops,
     coming: boss ?? null,
     arrivedOn: null,
@@ -193,17 +197,20 @@ export function chooseTarget(fight: Fight, target: number): Fight {
 
 export function canPlay(fight: Fight, card: Card): boolean {
   if (fight.result !== 'fighting' || card.cost > fight.charge) return false;
+  if (card.trap) return trapTiles(fight).length > 0;
   // A card that only does something to enemies needs one in sight.
   return !card.effects.every(isOnEnemy) || isSeen(fight, fight.opponents[fight.target]);
 }
 
 export const isAttack = (card: Card) => card.effects.some(({ type }) => type === 'damage');
 
-export function playCard(fight: Fight, handIndex: number, random: Random): Fight {
+/** Plays a card from your hand. A trap also needs the tile it goes on. */
+export function playCard(fight: Fight, handIndex: number, random: Random, tile?: Tile): Fight {
   const card = fight.hand[handIndex];
   if (!card || !canPlay(fight, card)) return fight;
+  if (card.trap && !trapTiles(fight).some((free) => tile && isSame(free, tile))) return fight;
 
-  const effects = card.effects.map((effect) => ({ ...effect, reach: card.reach }));
+  const effects = (card.trap ? ownEffects(card) : card.effects).map((effect) => ({ ...effect, reach: card.reach }));
   const echoes = fight.statuses.echo ?? 0;
   let played: Fight = {
     ...forgetReactions(fight),
@@ -211,7 +218,9 @@ export function playCard(fight: Fight, handIndex: number, random: Random): Fight
     hand: fight.hand.filter((_, index) => index !== handIndex),
     statuses: { ...fight.statuses, echo: Math.max(0, echoes - 1) },
   };
-  for (let i = 0; i < (echoes > 0 ? 2 : 1); i++) played = apply(played, effects, random);
+  const times = echoes > 0 ? 2 : 1;
+  for (let i = 0; i < times; i++) played = apply(played, effects, random);
+  if (card.trap) played = placeTrap(played, card, tile!, times);
   played = fire(played, isAttack(card) ? 'attack' : 'support', random);
   // The played card is discarded after drawing, so a draw card can't draw itself again.
   return { ...played, discard: [...played.discard, card] };
@@ -313,21 +322,33 @@ export type EnemyStep = { enemy: number; move: Move; fight: Fight };
 /** What a prop did after the enemies acted, and the fight right after it. */
 export type PropStep = { prop: PlacedProp; fight: Fight };
 
-type Turn = { steps: EnemyStep[]; pulses: PropStep[]; fight: Fight };
+/** A trap of yours that went off, and the fight right after it. */
+export type TrapStep = { trap: Trap; fight: Fight };
+
+/** Everything that happened, in order. */
+type Turn = { steps: (EnemyStep | PropStep | TrapStep)[]; fight: Fight };
 
 export const endTurn = (fight: Fight, random: Random): Fight => playTurn(fight, random).fight;
 
 /**
- * Your statuses wear down, the enemies before you in the order act, then you get a fresh hand. Also returns
- * each enemy's move and what props did on the way there, so the screen can show them one by one.
+ * Your statuses wear down, traps next to enemies go off, the enemies before you in the order act, then you
+ * get a fresh hand and they move. Also returns what everyone and everything did on the way there, so the
+ * screen can show it step by step.
  */
 export function playTurn(fight: Fight, random: Random): Turn {
-  const steps: EnemyStep[] = [];
-  const pulses: PropStep[] = [];
-  if (fight.result !== 'fighting') return { steps, pulses, fight };
+  const steps: Turn['steps'] = [];
+  if (fight.result !== 'fighting') return { steps, fight };
+  const springTraps = (before: Fight): Fight => {
+    let after = before;
+    for (let trap = readyTrap(after); trap && after.result === 'fighting'; trap = readyTrap(after)) {
+      after = settle(spring(after, trap));
+      steps.push({ trap, fight: after });
+    }
+    return after;
+  };
 
   let next = fire(forgetReactions(fight), 'turnEnd', random);
-  if (next.result !== 'fighting') return { steps, pulses, fight: next };
+  if (next.result !== 'fighting') return { steps, fight: next };
   const worn = afterTurn(next.statuses);
   next = settle({
     ...next,
@@ -337,6 +358,7 @@ export function playTurn(fight: Fight, random: Random): Turn {
 
   const { health } = next;
   const beaten = beatenIn(next);
+  next = springTraps(next);
   const acted: number[] = [];
   while (next.result === 'fighting' && next.order[0] !== 'you') {
     const [index, ...others] = next.order as number[];
@@ -347,16 +369,18 @@ export function playTurn(fight: Fight, random: Random): Turn {
     next = { ...next, order: [...next.order, index] };
     acted.push(index);
     if (move !== SEARCHING) steps.push({ enemy: index, move, fight: next });
+    // It may have leapt next to one, or called someone in there.
+    next = springTraps(next);
   }
   for (const prop of next.props.filter(({ id }) => propById(id).pulse)) {
     if (next.result !== 'fighting') break;
     const before = next;
     next = settle(pulse(next, prop));
-    if (hasChanged(before, next)) pulses.push({ prop, fight: next });
+    if (hasChanged(before, next)) steps.push({ prop, fight: next });
   }
   const hurt = next.health < health;
   next = celebrate(next, beaten, random);
-  if (next.result !== 'fighting') return { steps, pulses, fight: next };
+  if (next.result !== 'fighting') return { steps, fight: next };
 
   next = drawCards(
     {
@@ -377,9 +401,10 @@ export function playTurn(fight: Fight, random: Random): Turn {
   for (const index of acted) {
     next = moveEnemy(next, index, nextMove(next, next.opponents[index]), random);
   }
-  next = settle(next);
+  const standing = beatenIn(next);
+  next = celebrate(springTraps(settle(next)), standing, random);
   if (hurt) next = fire(next, 'hurt', random);
-  return { steps, pulses, fight: fire(next, 'turnStart', random) };
+  return { steps, fight: fire(next, 'turnStart', random) };
 }
 
 /** Whether anyone was hurt, healed or moved. */

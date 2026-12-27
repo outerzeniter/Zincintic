@@ -55,6 +55,7 @@ scripts/              The check that runs on an Android emulator
 | What cards and items can do | `src/game/fight/effects.ts` |
 | Effects that last, such as burn, and how they react | `statuses.ts` and `synthesis.ts` in `src/game/fight/` |
 | Crates, tanks and special props | `src/game/fight/props.ts`, and `props` in `src/game/world/circuits.ts` for where they stand |
+| Traps you put down | `src/game/fight/traps.ts`, and their cards in `src/game/items/list/tools.ts` |
 | Shapes of attacks | `src/game/fight/board.ts` |
 | Who acts when | `src/game/fight/order.ts` |
 | What a session or a bounty pays | `src/game/items/rewards.ts` and `src/game/study/bounties.ts` |

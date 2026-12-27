@@ -21,13 +21,14 @@ export type Look = {
   glow: Tint | null;
   /** Only crossed on the way when a step slides. */
   crossed: boolean;
-  edge: 'step' | 'you' | 'target' | null;
+  /** `place` is for a trap you are about to put down. */
+  edge: 'step' | 'place' | 'you' | 'target' | null;
 };
 
 const LINE_COLOR = '#0f4f21';
 const FOG_COLOR = '#9db8a4';
 
-const EDGES = { step: colors.accent, you: colors.text, target: colors.accent };
+const EDGES = { step: colors.accent, place: TINTS.power, you: colors.text, target: colors.accent };
 
 /** One tile of the floor, colored by what is going on there. */
 export function FloorTile({ floor, tile, look }: { floor: Floor; tile: Tile; look: Look }) {
@@ -45,8 +46,9 @@ export function FloorTile({ floor, tile, look }: { floor: Floor; tile: Tile; loo
         fillOpacity={struck ? 0.75 : danger ? 0.3 : 0.06}
         stroke={edge ? EDGES[edge] : crossed ? EDGES.step : danger ? TINTS.hot : fog === null ? LINE_COLOR : 'none'}
         strokeWidth={edge ? 2 : 1}
-        strokeDasharray={edge === 'step' ? '5 3' : crossed && !edge ? '2 7' : undefined}
+        strokeDasharray={edge === 'step' || edge === 'place' ? '5 3' : crossed && !edge ? '2 7' : undefined}
       />
+      {edge === 'place' && <Polygon points={points} fill={EDGES.place} fillOpacity={0.14} />}
       {fog !== null && <Polygon points={points} fill={FOG_COLOR} fillOpacity={fog} />}
       {glow && <Polygon points={points} fill={TINTS[glow]} fillOpacity={danger ? 0.08 : 0.22} />}
       {blast && <Polygon points={points} fill={TINTS.power} fillOpacity={0.4} />}

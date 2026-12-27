@@ -2,7 +2,7 @@
 
 import type { Effect, Perk } from '../../src/game/fight/effects.ts';
 import type { Enemy } from '../../src/game/fight/enemies.ts';
-import { type Fight, playCard, startFight } from '../../src/game/fight/fight.ts';
+import { type Fight, playCard, playTurn, startFight } from '../../src/game/fight/fight.ts';
 import type { Card } from '../../src/game/items/items.ts';
 import { seeded } from './seeded.ts';
 
@@ -23,6 +23,9 @@ export function handOf(hand: Card[], { enemies = [enemy(), enemy()], withPerks, 
   const fight = startFight({ deck: [], perks: withPerks, enemies, maxHealth: 32 }, random);
   return { ...fight, hand, ...changes };
 }
+
+/** Only the moves of enemies, without what props and traps did. */
+export const enemySteps = ({ steps }: ReturnType<typeof playTurn>) => steps.filter((step) => 'enemy' in step);
 
 export const withFirst = (fight: Fight, changes: Partial<Fight['opponents'][0]>): Fight => ({
   ...fight,

@@ -7,14 +7,14 @@ import {
 } from '../../src/game/fight/fight.ts';
 import { type Card, equipment, STARTING_ITEMS, STARTING_LOADOUT } from '../../src/game/items/items.ts';
 import { CIRCUITS, enemiesFor } from '../../src/game/world/circuits.ts';
-import { random, enemy, card, handOf, withFirst, play } from '../helpers/fight.ts';
+import { card, enemy, enemySteps, handOf, play, random, withFirst } from '../helpers/fight.ts';
 import { seeded } from '../helpers/seeded.ts';
 
 describe('turns', () => {
   test('each enemy moves in turn, and the steps lead to the same end', () => {
     const fight = handOf([], { enemies: [enemy({ moves: [{ name: 'A', damage: 3 }] }), enemy({ moves: [{ name: 'B', block: 4 }] })] });
-    const { steps, fight: end } = playTurn(fight, seeded(5));
-    assert.deepEqual(steps.map((step) => [step.enemy, step.move.name, step.fight.health]), [[0, 'A', 29], [1, 'B', 29]]);
+    const { fight: end, ...turn } = playTurn(fight, seeded(5));
+    assert.deepEqual(enemySteps({ ...turn, fight: end }).map((step) => [step.enemy, step.move.name, step.fight.health]), [[0, 'A', 29], [1, 'B', 29]]);
     assert.deepEqual(end, endTurn(fight, seeded(5)));
   });
 
@@ -59,9 +59,9 @@ describe('turn order', () => {
     const late = play(three([card(delay(3))]));
     assert.deepEqual(late.order, [1, 2, 'you', 0]);
     const next = playTurn(late, random);
-    assert.deepEqual(next.steps.map((step) => step.enemy), [1, 2]);
+    assert.deepEqual(enemySteps(next).map((step) => step.enemy), [1, 2]);
     assert.deepEqual(next.fight.order, [0, 1, 2, 'you']);
-    assert.deepEqual(playTurn(next.fight, random).steps.map((step) => step.enemy), [0, 1, 2]);
+    assert.deepEqual(enemySteps(playTurn(next.fight, random)).map((step) => step.enemy), [0, 1, 2]);
   });
 
   test('an enemy cannot be held back twice before it acts', () => {

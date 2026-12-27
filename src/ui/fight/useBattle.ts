@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
+import type { Tile } from '../../game/fight/board.ts';
 import type { Move } from '../../game/fight/enemies.ts';
 import { type Fight, playCard, playTurn, shoot } from '../../game/fight/fight.ts';
 import type { PlacedProp } from '../../game/fight/props.ts';
 import { playSound } from '../../sound/player';
 import { useReducedMotion } from '../shared/useReducedMotion';
-import { type Scene, sceneSounds, sceneOfCard, sceneOfMove, sceneOfPulse, sceneOfShot } from './scenes';
+import { type Scene, sceneSounds, sceneOfCard, sceneOfMove, sceneOfPulse, sceneOfShot, sceneOfTrap } from './scenes';
 
 /** How long one effect plays, and how many frames it has. */
 export const SCENE_MS = 520;
@@ -76,8 +77,10 @@ export function useBattle(newFight: () => Fight) {
     /** The fight is over, and you had a moment to see how it ended. */
     over: over && ending,
     set,
-    playCard(index: number) {
-      const after = playCard(fight, index, Math.random);
+    /** A trap card also needs the tile it goes on. */
+    playCard(index: number, tile?: Tile) {
+      const after = playCard(fight, index, Math.random, tile);
+      if (tile && after !== fight) playSound('tap');
       if (after !== fight) play([{ fight: after, scene: sceneOfCard(fight.hand[index], fight, after) }], after);
     },
     shoot(prop: PlacedProp) {
@@ -87,15 +90,13 @@ export function useBattle(newFight: () => Fight) {
     endTurn() {
       const turn = playTurn(fight, Math.random);
       let before = fight;
-      const steps: Step[] = turn.steps.map((step) => {
-        const scene = sceneOfMove(step, before);
+      const steps: Step[] = [];
+      for (const step of turn.steps) {
+        const scene =
+          'enemy' in step ? sceneOfMove(step, before) : 'trap' in step ? sceneOfTrap(step, before) : sceneOfPulse(step, before);
         before = step.fight;
-        return { fight: step.fight, scene, move: step.move };
-      });
-      for (const pulse of turn.pulses) {
-        const scene = sceneOfPulse(pulse, before);
-        before = pulse.fight;
-        if (scene.hits.length > 0) steps.push({ fight: pulse.fight, scene });
+        const move = 'enemy' in step ? step.move : undefined;
+        if (move || scene.hits.length > 0) steps.push({ fight: step.fight, scene, move });
       }
       setEnemiesMoving(true);
       play(steps, turn.fight);
