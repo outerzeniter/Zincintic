@@ -47,8 +47,11 @@ def fail(message):
 
 
 def crashes():
-    """Every crash since the emulator started, in Java, JavaScript or native code."""
-    return adb("logcat", "-b", "crash", "-d", check=False).strip()
+    """Every crash since the emulator started, in Java, JavaScript or native code, and every time the
+    game stopped responding."""
+    log = adb("logcat", "-d", "-s", "ActivityManager:E", check=False)
+    hangs = [line for line in log.splitlines() if f"ANR in {GAME}" in line]
+    return "\n".join([adb("logcat", "-b", "crash", "-d", check=False).strip(), *hangs]).strip()
 
 
 def elements():
@@ -160,6 +163,9 @@ def return_to_game():
 
 
 def main():
+    # A slow emulator can show "Pixel Launcher isn't responding" over the game. crashes() still finds
+    # it when the game itself hangs.
+    shell("settings put global hide_error_dialogs 1")
     adb("install", "-r", sys.argv[1])
     shell(f"appops set {GAME} SYSTEM_ALERT_WINDOW allow")
     shell(f"appops set {GAME} GET_USAGE_STATS allow")
