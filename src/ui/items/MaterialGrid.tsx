@@ -2,8 +2,8 @@ import { StyleSheet, Text, View } from 'react-native';
 
 import { MATERIAL_ART } from '../../art/materials.ts';
 import type { Material } from '../../game/items/materials.ts';
-import { AsciiArt } from '../shared/AsciiArt';
-import { colors, fonts } from '../shared/theme';
+import { AsciiArt } from '../AsciiArt';
+import { colors, fonts } from '../theme';
 
 type Props = {
   /** The text goes under the name, such as "× 3" or "40% chance". */

@@ -11,7 +11,7 @@ export type Bounty = {
   goal: number;
   /** Counting from 1. Beating a tier opens the next one. */
   tier: number;
-  /** Parts paid out. */
+  /** Cogs paid out. */
   reward: number;
   period: 'daily' | 'weekly';
 };

@@ -2,7 +2,9 @@ import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 
 import { NEW_SAVE, type Save } from '../../src/game/save/save.ts';
-import { endsWithGoodbye, GOODBYE, messageFor, newCode, readCode, readMessage, showCode, shownAt } from '../../src/game/study/computerLink.ts';
+import {
+  endsWithGoodbye, GOODBYE, messageFor, newCode, readCode, readMessage, showCode, shownAt,
+} from '../../src/game/study/computerLink.ts';
 import { seeded } from '../helpers/seeded.ts';
 
 const MINUTE = 60_000;

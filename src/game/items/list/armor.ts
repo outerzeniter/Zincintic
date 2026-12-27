@@ -1,9 +1,8 @@
 import {
-  block, burn, charge, chill, cleanse, damage, draw, echo, heal, keep, poison, power, shock, thorns,
-  weaken,
+  block, burn, charge, chill, cleanse, damage, draw, echo, heal, keep, poison, power, shock, thorns, weaken,
 } from '../../fight/effects.ts';
 import type { Item } from '../items.ts';
-import { cards, perk, armor, ALL } from './make.ts';
+import { ALL, armor, cards, perk } from './make.ts';
 
 export const ARMOR_ITEMS: Item[] = [
   armor(

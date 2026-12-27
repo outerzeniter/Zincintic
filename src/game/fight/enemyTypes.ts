@@ -1,7 +1,7 @@
 // What an enemy is made of. Its type gives it an effect of its own, one thing that can't hurt it
 // and one that hurts it more. The player has no type: only items give the player effects.
 
-import type { StatusId, Statuses } from './statuses.ts';
+import type { Statuses, StatusId } from './statuses.ts';
 
 export type EnemyType = 'machine' | 'thermal' | 'cryo' | 'toxic' | 'volt' | 'void' | 'artillery';
 

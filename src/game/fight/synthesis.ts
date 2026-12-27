@@ -1,7 +1,7 @@
 // Two statuses on the same body can react and turn into something else. This works the same way on
 // enemies and on the player. To add a reaction, add an entry to REACTIONS.
 
-import { addStatuses, type StatusId, type Statuses } from './statuses.ts';
+import { addStatuses, type Statuses, type StatusId } from './statuses.ts';
 
 type Reaction = {
   name: string;

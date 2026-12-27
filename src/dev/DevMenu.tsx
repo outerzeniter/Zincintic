@@ -9,13 +9,15 @@ import { MINI_BOSSES } from '../game/fight/enemyList/miniBosses.ts';
 import { NEW_SAVE, type Save } from '../game/save/save.ts';
 import { update } from '../game/save/update.ts';
 import { dayOf } from '../game/study/dates.ts';
-import { CIRCUITS, circuitById, type CircuitId, guards, lastGuard } from '../game/world/circuits.ts';
+import { circuitById, type CircuitId, CIRCUITS } from '../game/world/circuits.ts';
 import { CLASSES, type ClassId } from '../game/world/classes.ts';
-import { Body, Button, ChoiceRow, Heading, Note, Stepper, Title } from '../ui/shared/components';
-import { Sheet } from '../ui/shared/Sheet';
-import { fonts } from '../ui/shared/theme';
+import { guards, lastGuard } from '../game/world/guards.ts';
+import { Body, Button, ChoiceRow, Heading, Note, Stepper, Title } from '../ui/components';
+import { Sheet } from '../ui/Sheet';
+import { fonts } from '../ui/theme';
 import {
-  finishTimer, giveParts, leaveFight, logSession, openRoomNow, resetBounties, unlockEverything, upgradeEverything,
+  finishTimer, giveCogs, leaveFight, logSession, openRoomNow, resetBounties, unlockEverything,
+  upgradeEverything,
 } from './cheats.ts';
 
 type Props = { save: Save; replace: (save: Save) => void };
@@ -52,14 +54,14 @@ export function DevMenu({ save, replace }: Props) {
       <Sheet open={open} onClose={() => setOpen(false)} closeLabel="Back to the game">
         <Title>Dev Mode</Title>
         <Note>
-          {save.parts} parts, {Object.keys(save.items).length} items, door {door.state}
+          {save.cogs} cogs, {Object.keys(save.items).length} items, door {door.state}
           {session && ', timer running'}
         </Note>
 
         <Heading>Unlock</Heading>
         <Button label="Unlock everything" onPress={() => replace(unlockEverything(save))} />
         <Button kind="secondary" label="Fully upgrade my items" onPress={() => replace(upgradeEverything(save))} />
-        <Button kind="secondary" label="Fill up parts" onPress={() => replace(giveParts(save))} />
+        <Button kind="secondary" label="Fill up cogs" onPress={() => replace(giveCogs(save))} />
 
         <Heading>Right now</Heading>
         <Button

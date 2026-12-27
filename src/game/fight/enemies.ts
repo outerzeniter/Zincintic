@@ -12,7 +12,7 @@ import { STARTER } from './enemyList/starter.ts';
 import type { EnemyType } from './enemyTypes.ts';
 import { propById, type PropId } from './props.ts';
 import type { RoleId } from './roles.ts';
-import { type Statuses, STATUSES, type StatusId } from './statuses.ts';
+import { STATUSES, type Statuses, type StatusId } from './statuses.ts';
 
 export type Move = {
   name: string;

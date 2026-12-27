@@ -4,9 +4,9 @@ import { type Art, flicker, type Tint } from '../../art/art.ts';
 import { CLASS_ART, ITEM_ART } from '../../art/items/index.ts';
 import type { EffectId } from '../../game/fight/effects.ts';
 import { effectsOf, type ItemId, ITEMS, itemStats, maxLevel, NOT_UPGRADED } from '../../game/items/items.ts';
-import { AsciiArt } from '../shared/AsciiArt';
-import { EFFECT_TINTS } from '../shared/coloredText';
-import { colors } from '../shared/theme';
+import { AsciiArt } from '../AsciiArt';
+import { EFFECT_TINTS } from '../coloredText';
+import { colors } from '../theme';
 
 type Props = {
   id: ItemId;

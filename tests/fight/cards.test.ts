@@ -2,11 +2,11 @@ import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 
 import {
-  block, burn, charge, damage, describePerk, draw, type Effect, enhance, heal, poison, power, thorns,
-  weaken,
+  block, burn, charge, damage, describePerk, draw, type Effect, enhance, heal, poison, power, thorns, weaken,
 } from '../../src/game/fight/effects.ts';
-import { canPlay, chooseTarget, endTurn } from '../../src/game/fight/fight.ts';
-import { random, enemy, card, perk, handOf, withFirst, healths, play } from '../helpers/fight.ts';
+import { canPlay, chooseTarget } from '../../src/game/fight/fight.ts';
+import { endTurn } from '../../src/game/fight/turns.ts';
+import { card, enemy, handOf, healths, perk, play, random, withFirst } from '../helpers/fight.ts';
 
 describe('cards', () => {
   test('damage goes through block first, unless it pierces', () => {

@@ -1,17 +1,8 @@
 // Everything the game remembers. What changes it is in update.ts.
 
 import {
-  type ItemId,
-  ITEMS,
-  levelOf,
-  type Loadout,
-  MERGE_COST,
-  MERGE_LEVEL,
-  type OwnedItems,
-  STARTING_ITEMS,
-  STARTING_LOADOUT,
-  upgraded,
-  type UpgradeKind,
+  type ItemId, ITEMS, levelOf, type Loadout, MERGE_COST, MERGE_LEVEL, type OwnedItems, STARTING_ITEMS,
+  STARTING_LOADOUT, upgraded, type UpgradeKind,
 } from '../items/items.ts';
 import { canAfford, type Materials, upgradeCost } from '../items/materials.ts';
 import type { Reward } from '../items/rewards.ts';
@@ -19,7 +10,7 @@ import type { BreakStyle } from '../study/breaks.ts';
 import type { CalendarEvent } from '../study/calendar.ts';
 import type { Task } from '../study/navigator.ts';
 import type { LogEntry } from '../study/studyLog.ts';
-import { CIRCUITS, type CircuitId } from '../world/circuits.ts';
+import { type CircuitId, CIRCUITS } from '../world/circuits.ts';
 import type { ClassId } from '../world/classes.ts';
 import { DEFAULT_SETTINGS, type Settings } from './settings.ts';
 
@@ -63,7 +54,7 @@ export type Save = {
   fixedBreak: number;
   breakEndsAt: number | null;
 
-  parts: number;
+  cogs: number;
   materials: Materials;
   items: OwnedItems;
   loadout: Loadout;
@@ -120,7 +111,7 @@ export const NEW_SAVE: Save = {
   breakStyle: 'fixed',
   fixedBreak: 10,
   breakEndsAt: null,
-  parts: 0,
+  cogs: 0,
   materials: {},
   items: STARTING_ITEMS,
   loadout: STARTING_LOADOUT,
@@ -166,7 +157,7 @@ export function canMerge(save: Save, into: ItemId): boolean {
   const { from } = ITEMS[into];
   return (
     isIdle(save) &&
-    save.parts >= MERGE_COST &&
+    save.cogs >= MERGE_COST &&
     !!from?.every((id) => save.items[id] && levelOf(save.items[id]) >= MERGE_LEVEL)
   );
 }

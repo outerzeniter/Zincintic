@@ -1,13 +1,14 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 
+import { TRAP_ART } from '../../src/art/traps.ts';
 import type { Tile } from '../../src/game/fight/board.ts';
 import { block, damage, echo, weaken } from '../../src/game/fight/effects.ts';
 import type { Enemy } from '../../src/game/fight/enemies.ts';
-import { canPlay, endTurn, type Fight, playCard, playTurn } from '../../src/game/fight/fight.ts';
+import { canPlay, type Fight, playCard } from '../../src/game/fight/fight.ts';
 import { trapTiles } from '../../src/game/fight/traps.ts';
+import { endTurn, playTurn } from '../../src/game/fight/turns.ts';
 import { type Card, describeCard, equipment, ITEMS, NOT_UPGRADED } from '../../src/game/items/items.ts';
-import { TRAP_ART } from '../../src/art/traps.ts';
 import { card, enemy, handOf, healths, type Options, random, withFirst } from '../helpers/fight.ts';
 
 const at = (column: number, row: number): Tile => ({ column, row });

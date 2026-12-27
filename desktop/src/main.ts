@@ -3,7 +3,6 @@
 import { randomInt } from 'node:crypto';
 import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-
 import { app, BrowserWindow, ipcMain, Menu, nativeImage, net, powerMonitor, screen, Tray } from 'electron';
 
 import { channelOf, GOODBYE, newCode, readCode, RELAY, showCode } from '../../src/game/study/computerLink.ts';

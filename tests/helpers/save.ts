@@ -12,6 +12,6 @@ export const study = (minutes: number, now = NOW, pulses = 1): Action[] => [
   { type: 'startSession', now, minutes, pulses },
   { type: 'checkTimer', now: now + minutes * MINUTE },
 ];
-export const REWARD = { parts: 10, materials: { wire: 1 }, items: [], creature: null };
+export const REWARD = { cogs: 10, materials: { wire: 1 }, items: [], creature: null };
 export const win: Action = { type: 'winFight', reward: REWARD };
 export const leave: Action = { type: 'leaveRoom' };

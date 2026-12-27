@@ -1,9 +1,11 @@
 import { StyleSheet, View } from 'react-native';
 
 import { describePerk } from '../../game/fight/effects.ts';
-import { effectsOf, type ItemId, ITEMS, itemStats, levelOf, maxLevel, type Upgrades } from '../../game/items/items.ts';
-import { coloredText } from '../shared/coloredText';
-import { Body, Name, Note } from '../shared/components';
+import {
+  effectsOf, type ItemId, ITEMS, itemStats, levelOf, maxLevel, type Upgrades,
+} from '../../game/items/items.ts';
+import { coloredText } from '../coloredText';
+import { Body, Name, Note } from '../components';
 import { EffectIcons } from './EffectIcon';
 import { ItemArt } from './ItemArt';
 

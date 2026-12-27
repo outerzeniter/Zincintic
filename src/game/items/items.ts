@@ -1,4 +1,6 @@
-import { describeEffects, describePerk, type Effect, enhance, isOnEnemy, type Perk, type Reach } from '../fight/effects.ts';
+import {
+  describeEffects, describePerk, type Effect, enhance, isOnEnemy, type Perk, type Reach,
+} from '../fight/effects.ts';
 import { ownEffects, trapEffects, trapReach } from '../fight/traps.ts';
 import { ITEM_LIST } from './list/index.ts';
 
@@ -137,7 +139,7 @@ export function itemStats(id: ItemId, { enhanced, added }: Upgrades): ItemStats 
 
 export const EVOLVED_ITEMS = ITEM_LIST.filter((item) => item.from);
 
-/** Level both items need, and the parts it costs, to merge them. */
+/** Level both items need, and the cogs it costs, to merge them. */
 export const MERGE_LEVEL = 3;
 export const MERGE_COST = 250;
 

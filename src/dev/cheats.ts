@@ -4,25 +4,25 @@ import { ENEMIES } from '../game/fight/enemies.ts';
 import { ITEMS, maxLevel, NOT_UPGRADED, upgraded, type Upgrades } from '../game/items/items.ts';
 import { MATERIALS } from '../game/items/materials.ts';
 import type { Save } from '../game/save/save.ts';
-import { CIRCUITS, type CircuitId } from '../game/world/circuits.ts';
+import { type CircuitId, CIRCUITS } from '../game/world/circuits.ts';
 import { classById, type ClassId } from '../game/world/classes.ts';
 import { CREATURES } from '../game/world/creatures.ts';
 
-const MANY_PARTS = 99_999;
+const MANY_COGS = 99_999;
 const MANY_MATERIALS = 999;
 
-export function giveParts(save: Save): Save {
+export function giveCogs(save: Save): Save {
   const materials = Object.fromEntries(MATERIALS.map(({ id }) => [id, MANY_MATERIALS]));
-  return { ...save, parts: MANY_PARTS, materials };
+  return { ...save, cogs: MANY_COGS, materials };
 }
 
-/** Every Circuit, item, creature and enemy, with plenty of parts. Items start at level 1. */
+/** Every Circuit, item, creature and enemy, with plenty of cogs. Items start at level 1. */
 export function unlockEverything(save: Save): Save {
   const progress = { ...save.progress };
   for (const { id } of CIRCUITS) progress[id] = { ...progress[id], laps: Math.max(1, progress[id].laps) };
   const items = Object.fromEntries(Object.keys(ITEMS).map((id) => [id, save.items[id] ?? NOT_UPGRADED]));
   return {
-    ...giveParts(save),
+    ...giveCogs(save),
     progress,
     items,
     merged: [],

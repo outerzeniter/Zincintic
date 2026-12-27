@@ -1,4 +1,4 @@
-import { type Day, daysBetween, dayOf, END_OF_DAY, momentOf, type Time } from './dates.ts';
+import { type Day, dayOf, daysBetween, END_OF_DAY, momentOf, type Time } from './dates.ts';
 import { formatMinutes } from './duration.ts';
 
 /** Something to study for, such as an essay or a test. */

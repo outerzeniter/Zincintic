@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { CIRCUIT_ICONS } from '../../src/art/icons.ts';
+import { CIRCUIT_ICONS } from '../../src/art/circuitIcons.ts';
 import { ITEM_ART } from '../../src/art/items/index.ts';
 import { ITEMS } from '../../src/game/items/items.ts';
 

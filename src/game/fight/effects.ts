@@ -6,7 +6,7 @@
 import { drawCards, gainBlock, healPlayer, hitEnemies, putStatus } from './actions.ts';
 import type { Fight, Random } from './fight.ts';
 import { delay as delayTarget, rush as rushAhead } from './order.ts';
-import { type StatusId, STATUSES } from './statuses.ts';
+import { STATUSES, type StatusId } from './statuses.ts';
 import { cleanStatuses } from './synthesis.ts';
 
 export type Effect = {

@@ -5,8 +5,10 @@ import { tilesOf } from '../../src/game/fight/board.ts';
 import { block, damage } from '../../src/game/fight/effects.ts';
 import { openRoom } from '../../src/game/fight/encounter.ts';
 import { describeMove, ENEMIES, type Enemy, type Move } from '../../src/game/fight/enemies.ts';
-import { endTurn, type Fight, isEnraged, nextMove, startFight } from '../../src/game/fight/fight.ts';
+import { isEnraged, nextMove } from '../../src/game/fight/enemyMoves.ts';
+import { type Fight, startFight } from '../../src/game/fight/fight.ts';
 import { isWaiting } from '../../src/game/fight/order.ts';
+import { endTurn } from '../../src/game/fight/turns.ts';
 import { NEW_SAVE } from '../../src/game/save/save.ts';
 import { card, enemy, handOf, perk, play, random, withFirst } from '../helpers/fight.ts';
 

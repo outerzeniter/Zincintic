@@ -5,7 +5,7 @@ import { canSee, distance } from './board.ts';
 import type { Effect, Reach } from './effects.ts';
 import { changedByType } from './enemyTypes.ts';
 import type { Fight, Opponent, Random } from './fight.ts';
-import { blockGained, damageBack, hitDamage, type StatusId, type Statuses } from './statuses.ts';
+import { blockGained, damageBack, hitDamage, type Statuses, type StatusId } from './statuses.ts';
 import { mixStatuses } from './synthesis.ts';
 import { changedAt, statusesAt } from './zones.ts';
 

@@ -4,7 +4,7 @@
 import { isSame, type Size, type Tile, tilesOf } from './board.ts';
 import type { Effect } from './effects.ts';
 import type { Random } from './fight.ts';
-import type { StatusId, Statuses } from './statuses.ts';
+import type { Statuses, StatusId } from './statuses.ts';
 
 export type PropId =
   | 'crate' | 'battery' | 'repair-kit' | 'data-chip'

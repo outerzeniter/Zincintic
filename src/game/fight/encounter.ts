@@ -2,12 +2,12 @@ import { equipment } from '../items/items.ts';
 import { type Reward, rollReward } from '../items/rewards.ts';
 import type { Save } from '../save/save.ts';
 import type { Day } from '../study/dates.ts';
-import { bossFor, type Circuit, circuitById, enemiesFor, helpersFor } from '../world/circuits.ts';
+import { type Circuit, circuitById } from '../world/circuits.ts';
 import { classById } from '../world/classes.ts';
 import { dailyChange } from '../world/daily.ts';
+import { bossFor, enemiesFor, helpersFor } from '../world/guards.ts';
 import type { Enemy } from './enemies.ts';
-import type { Fight, Random } from './fight.ts';
-import { startFight } from './fight.ts';
+import { type Fight, type Random, startFight } from './fight.ts';
 import type { PropId } from './props.ts';
 
 /** Sets up the fight behind the open door, with today's change applied. */

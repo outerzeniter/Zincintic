@@ -5,28 +5,28 @@ import type { DailyChange } from '../world/daily.ts';
 import { type ItemId, ITEMS, type OwnedItems } from './items.ts';
 import { foundIn, type Material, type Materials } from './materials.ts';
 
-export type Reward = { parts: number; materials: Materials; items: ItemId[]; creature: string | null };
+export type Reward = { cogs: number; materials: Materials; items: ItemId[]; creature: string | null };
 
 type Found = { items: OwnedItems; merged: ItemId[]; creatures: string[] };
 
 const HOUR_IS_WORTH = 30;
 
 /**
- * Parts a session is worth. Each extra hour is worth twice as much as the one before it, so one
+ * Cogs a session is worth. Each extra hour is worth twice as much as the one before it, so one
  * long session always beats several short ones that add up to the same time.
  */
 export const sessionWorth = (minutes: number) => HOUR_IS_WORTH * (2 ** (minutes / 60) - 1);
 
 const GUARD_BONUS = { boss: 1.5, mini: 1.25 };
 const TREASURE_BONUS = 2;
-/** What is left of the parts each time a room is made easier. */
+/** What is left of the cogs each time a room is made easier. */
 const EASED = 0.75;
 
 /** Which room was opened, and how: the length of the session, and how often it was made easier. */
 export type Opened = { circuit: Circuit; room: number; minutes: number; eased?: number };
 
 export type Expected = {
-  parts: number;
+  cogs: number;
   /** How many of each material turn up on average. Below 1, it is the chance of finding one. */
   materials: { material: Material; amount: number }[];
 };
@@ -39,16 +39,16 @@ export function expectedReward({ circuit, room, minutes, eased = 0 }: Opened, to
     circuit.richness *
     (guard ? GUARD_BONUS[guard] : 1) *
     (treasure ? TREASURE_BONUS : 1) *
-    (today.parts ?? 1) *
+    (today.cogs ?? 1) *
     EASED ** eased;
   return {
     // Rounding down, because rounding up would make several short sessions worth more.
-    parts: Math.max(1, Math.floor(worth)),
+    cogs: Math.max(1, Math.floor(worth)),
     materials: foundIn(circuit.id).map((material) => ({ material, amount: worth * material.rate })),
   };
 }
 
-/** A session worth this many parts, about 40 minutes, always finds an item. */
+/** A session worth this many cogs, about 40 minutes, always finds an item. */
 const WORTH_AN_ITEM = 18;
 const MOST_ITEMS = 2;
 const CREATURE_CHANCE = 0.45;
@@ -86,5 +86,5 @@ export function rollReward(opened: Opened, today: DailyChange, found: Found, ran
   const appears = today.creatureAlways || random() < CREATURE_CHANCE;
   const [creature] = appears ? pick(unseen) : [];
 
-  return { parts: expected.parts, materials, items, creature: creature?.id ?? null };
+  return { cogs: expected.cogs, materials, items, creature: creature?.id ?? null };
 }

@@ -1,8 +1,8 @@
 // What the box in the corner shows, and its glitching outline.
 
-import { formatClock } from '../../src/game/study/duration.ts';
 import { showCode, type Shown, shownAt } from '../../src/game/study/computerLink.ts';
-import { jaggedOutline } from '../../src/ui/shared/jagged.ts';
+import { formatClock } from '../../src/game/study/duration.ts';
+import { jaggedOutline } from '../../src/ui/jagged.ts';
 import type { Bridge } from './preload.ts';
 import { colorsOf, THEMES } from './themes.ts';
 import type { Settings, View } from './view.ts';

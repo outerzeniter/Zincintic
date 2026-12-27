@@ -3,11 +3,12 @@ import { describe, test } from 'node:test';
 
 import { block, burn, chill, cleanse, damage, echo, keep, shock } from '../../src/game/fight/effects.ts';
 import { ENEMIES, type Enemy } from '../../src/game/fight/enemies.ts';
+import { nextMove } from '../../src/game/fight/enemyMoves.ts';
 import { ENEMY_TYPES } from '../../src/game/fight/enemyTypes.ts';
-import { endTurn, nextMove } from '../../src/game/fight/fight.ts';
 import type { Statuses } from '../../src/game/fight/statuses.ts';
 import { HARMFUL, mixStatuses, REACTIONS } from '../../src/game/fight/synthesis.ts';
-import { random, enemy, card, handOf, withFirst, healths, play } from '../helpers/fight.ts';
+import { endTurn } from '../../src/game/fight/turns.ts';
+import { card, enemy, handOf, healths, play, random, withFirst } from '../helpers/fight.ts';
 
 describe('lasting effects', () => {
   const alone = (statuses: Statuses, changes: Partial<Enemy> = {}) =>

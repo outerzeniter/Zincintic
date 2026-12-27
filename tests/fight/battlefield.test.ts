@@ -1,21 +1,23 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 
+import { cornerFor, isOnScreen, viewOf } from '../../src/features/fight/perspective.ts';
 import { type Area, distance, type Tile } from '../../src/game/fight/board.ts';
 import { block, damage } from '../../src/game/fight/effects.ts';
 import { openRoom } from '../../src/game/fight/encounter.ts';
 import { describeMove, type Enemy, type Move } from '../../src/game/fight/enemies.ts';
+import { nextMove } from '../../src/game/fight/enemyMoves.ts';
 import {
-  canPlay, chooseTarget, endTurn, type Fight, nextMove, possibleSteps, reachableTiles, shoot, startFight, step,
+  canPlay, chooseTarget, type Fight, possibleSteps, reachableTiles, shoot, startFight, step,
 } from '../../src/game/fight/fight.ts';
 import type { PlacedProp } from '../../src/game/fight/props.ts';
 import type { RoleId } from '../../src/game/fight/roles.ts';
+import { endTurn } from '../../src/game/fight/turns.ts';
 import type { Card } from '../../src/game/items/items.ts';
 import { NEW_SAVE } from '../../src/game/save/save.ts';
-import { CIRCUITS, circuitById } from '../../src/game/world/circuits.ts';
+import { circuitById, CIRCUITS } from '../../src/game/world/circuits.ts';
 import { CLASSES } from '../../src/game/world/classes.ts';
-import { cornerFor, isOnScreen, viewOf } from '../../src/ui/fight/perspective.ts';
-import { random, enemy, card, type Options, handOf, withFirst, healths, play } from '../helpers/fight.ts';
+import { card, enemy, handOf, healths, type Options, play, random, withFirst } from '../helpers/fight.ts';
 import { seeded } from '../helpers/seeded.ts';
 
 describe('the battlefield', () => {

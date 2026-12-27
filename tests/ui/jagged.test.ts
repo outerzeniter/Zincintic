@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { jaggedOutline } from '../../src/ui/shared/jagged.ts';
+import { jaggedOutline } from '../../src/ui/jagged.ts';
 import { seeded } from '../helpers/seeded.ts';
 
 test('jagged outlines never leave their box', () => {

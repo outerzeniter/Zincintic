@@ -3,7 +3,7 @@
 import { distance, type Tile } from './board.ts';
 import type { Fight } from './fight.ts';
 import { type PlacedProp, type Prop, propById } from './props.ts';
-import { addStatuses, type StatusId, type Statuses } from './statuses.ts';
+import { addStatuses, type Statuses, type StatusId } from './statuses.ts';
 
 export const isWithinReach = (prop: PlacedProp, tile: Tile) =>
   distance(prop.tile, tile) <= (propById(prop.id).reach ?? 1);

@@ -1,11 +1,11 @@
 import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
-import { Press } from '../shared/Press';
 
 import { isAttack } from '../../game/fight/fight.ts';
 import { type Card, describeCard } from '../../game/items/items.ts';
-import { coloredText } from '../shared/coloredText';
-import { Frame } from '../shared/Frame';
-import { colors, fonts } from '../shared/theme';
+import { coloredText } from '../coloredText';
+import { Frame } from '../Frame';
+import { Press } from '../Press';
+import { colors, fonts } from '../theme';
 import { EffectIcons } from './EffectIcon';
 import { ItemArt } from './ItemArt';
 

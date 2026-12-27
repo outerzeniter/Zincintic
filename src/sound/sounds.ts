@@ -30,6 +30,8 @@ export const SOUNDS = {
   open: require('../../assets/sounds/open.wav') as number,
   close: require('../../assets/sounds/close.wav') as number,
   step: require('../../assets/sounds/step.wav') as number,
+  /** Right after the logo. */
+  boot: require('../../assets/sounds/boot.wav') as number,
   bossArrives: require('../../assets/sounds/boss.wav') as number,
   win: require('../../assets/sounds/win.wav') as number,
   lose: require('../../assets/sounds/lose.wav') as number,
@@ -40,12 +42,18 @@ export const SOUNDS = {
 export type SoundName = keyof typeof SOUNDS;
 
 /** What plays softly in the background, over and over. */
-export const LOOPS: Record<CircuitId | 'boss', number> = {
+export const LOOPS: Record<CircuitId | 'boss' | 'menu' | 'workshop' | 'rest', number> = {
   starter: require('../../assets/sounds/loop-starter.wav'),
   coolant: require('../../assets/sounds/loop-coolant.wav'),
   garden: require('../../assets/sounds/loop-garden.wav'),
   dark: require('../../assets/sounds/loop-dark.wav'),
   boss: require('../../assets/sounds/loop-boss.wav'),
+  /** Circuit and Missions. */
+  menu: require('../../assets/sounds/music-menu.wav'),
+  /** Gear and Codex. */
+  workshop: require('../../assets/sounds/music-workshop.wav'),
+  /** After a fight. */
+  rest: require('../../assets/sounds/music-rest.wav'),
 };
 
 export type LoopName = keyof typeof LOOPS;

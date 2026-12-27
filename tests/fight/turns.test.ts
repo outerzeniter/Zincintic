@@ -2,11 +2,14 @@ import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 
 import { block, damage, delay, type Effect, rush } from '../../src/game/fight/effects.ts';
+import { nextMove } from '../../src/game/fight/enemyMoves.ts';
 import {
-  canPlay, chooseTarget, endTurn, type Fight, isAttack, nextMove, playCard, playTurn, startFight, step,
+  canPlay, chooseTarget, type Fight, isAttack, playCard, startFight,
 } from '../../src/game/fight/fight.ts';
+import { endTurn, playTurn } from '../../src/game/fight/turns.ts';
 import { type Card, equipment, STARTING_ITEMS, STARTING_LOADOUT } from '../../src/game/items/items.ts';
-import { CIRCUITS, enemiesFor } from '../../src/game/world/circuits.ts';
+import { CIRCUITS } from '../../src/game/world/circuits.ts';
+import { enemiesFor } from '../../src/game/world/guards.ts';
 import { card, enemy, enemySteps, handOf, play, random, withFirst } from '../helpers/fight.ts';
 import { seeded } from '../helpers/seeded.ts';
 

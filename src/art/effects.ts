@@ -1,7 +1,7 @@
 // The animations played over whoever gets hit, healed or shielded. Each plays once, frame by frame.
-// To add one, add it here and pick it in src/ui/fight/scenes.ts. How to edit them: README.md in this folder.
+// To add one, add it here and pick it in src/features/fight/scenes.ts. How to edit them: README.md in this folder.
 
-import { TINTS, type Tint } from './art.ts';
+import { type Tint, TINTS } from './art.ts';
 
 type Effect = { color: string; frames: string[] };
 

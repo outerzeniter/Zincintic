@@ -2,7 +2,8 @@
 
 import type { Effect, Perk } from '../../src/game/fight/effects.ts';
 import type { Enemy } from '../../src/game/fight/enemies.ts';
-import { type Fight, playCard, playTurn, startFight } from '../../src/game/fight/fight.ts';
+import { type Fight, playCard, startFight } from '../../src/game/fight/fight.ts';
+import { playTurn } from '../../src/game/fight/turns.ts';
 import type { Card } from '../../src/game/items/items.ts';
 import { seeded } from './seeded.ts';
 

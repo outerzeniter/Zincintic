@@ -3,13 +3,16 @@
 import type { Upgrades } from '../items/items.ts';
 import { snapMinutes } from '../study/duration.ts';
 import { classById } from '../world/classes.ts';
-import { type Session, type Door, type Save, NEW_SAVE, pausesFor, SECTION_PAGES } from './save.ts';
+import { type Door, NEW_SAVE, pausesFor, type Save, SECTION_PAGES, type Session } from './save.ts';
 
 const MINUTE = 60_000;
 
+/** Cogs were called parts before version 1.3. */
+type WithParts = { parts?: number };
+
 /** Fills in anything added to the game since the save was written. */
 export function loadSave(stored: string): Save {
-  const save = JSON.parse(stored) as Partial<Save>;
+  const { parts, ...save } = JSON.parse(stored) as Partial<Save> & WithParts;
   if (save.version !== NEW_SAVE.version) return NEW_SAVE;
   const items = Object.fromEntries(
     Object.entries(save.items ?? NEW_SAVE.items).map(([id, owned]) => [id, readUpgrades(owned)]),
@@ -17,6 +20,7 @@ export function loadSave(stored: string): Save {
   return {
     ...NEW_SAVE,
     ...save,
+    cogs: save.cogs ?? parts ?? NEW_SAVE.cogs,
     items,
     session: save.session ? readSession(save.session) : null,
     pulse: save.pulse ? { ...save.pulse, minutes: snapMinutes(save.pulse.minutes) } : null,
@@ -46,7 +50,8 @@ function readDoor(door: Door): Door {
     return { ...door, seed: door.seed ?? 0, minutes: door.minutes ?? from, eased: door.eased ?? 0 };
   }
   if (door.state === 'cleared') {
-    return { ...door, reward: { ...door.reward, materials: door.reward.materials ?? {} } };
+    const { parts, ...reward } = door.reward as typeof door.reward & WithParts;
+    return { ...door, reward: { ...reward, cogs: reward.cogs ?? parts ?? 0, materials: reward.materials ?? {} } };
   }
   return door;
 }

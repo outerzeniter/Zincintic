@@ -1,7 +1,7 @@
 // Special parts for upgrading items. Wire and capacitors turn up in every Circuit, the others only
 // in their own. To add one, add an entry here and a picture in src/art/materials.ts.
 
-import { CIRCUITS, type CircuitId } from '../world/circuits.ts';
+import { type CircuitId, CIRCUITS } from '../world/circuits.ts';
 import { type ItemId, ITEMS, levelOf, type UpgradeKind, type Upgrades } from './items.ts';
 
 export type MaterialId =
@@ -62,13 +62,13 @@ export function homeOf(id: ItemId): CircuitId {
   return CIRCUITS.find(({ loot }) => loot.includes(id))?.id ?? CIRCUITS[0].id;
 }
 
-export type Cost = { parts: number; materials: Materials };
+export type Cost = { cogs: number; materials: Materials };
 
 // With these costs, 'npm test' checks that finishing the game takes more than 65 hours of studying.
-// Upgrades cost 20, 80, 180, 320 and 500 parts.
+// Upgrades cost 20, 80, 180, 320 and 500 cogs.
 const FIRST_UPGRADE = 20;
-/** One wire or capacitor for this many parts. */
-const PARTS_PER_MATERIAL = 15;
+/** One wire or capacitor for this many cogs. */
+const COGS_PER_MATERIAL = 15;
 /** From this level on, upgrades also need a material from the item's own Circuit, 2 more each time. */
 const CIRCUIT_MATERIAL_FROM = 3;
 const CIRCUIT_MATERIALS = 2;
@@ -76,16 +76,16 @@ const CIRCUIT_MATERIALS = 2;
 /** What the next upgrade of this kind costs. */
 export function upgradeCost(id: ItemId, upgrades: Upgrades, kind: UpgradeKind): Cost {
   const level = levelOf(upgrades);
-  const parts = FIRST_UPGRADE * level ** 2;
+  const cogs = FIRST_UPGRADE * level ** 2;
   const materials: Materials = {};
   for (const { id: material, circuit, usedFor } of foundIn(homeOf(id))) {
     if (usedFor !== kind) continue;
-    const count = circuit ? CIRCUIT_MATERIALS * (level - CIRCUIT_MATERIAL_FROM + 1) : Math.floor(parts / PARTS_PER_MATERIAL);
+    const count = circuit ? CIRCUIT_MATERIALS * (level - CIRCUIT_MATERIAL_FROM + 1) : Math.floor(cogs / COGS_PER_MATERIAL);
     if (count > 0) materials[material] = count;
   }
-  return { parts, materials };
+  return { cogs, materials };
 }
 
 export const canAfford = (owned: Cost, cost: Cost) =>
-  owned.parts >= cost.parts &&
+  owned.cogs >= cost.cogs &&
   listMaterials(cost.materials).every(({ material, count }) => (owned.materials[material.id] ?? 0) >= count);

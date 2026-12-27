@@ -2,8 +2,8 @@ import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 
 import {
-  describeCard, equipment, EVOLVED_ITEMS, ITEMS, levelOf, NOT_UPGRADED, STARTING_ITEMS, STARTING_LOADOUT,
-  stackCards,
+  describeCard, equipment, EVOLVED_ITEMS, ITEMS, levelOf, NOT_UPGRADED, stackCards, STARTING_ITEMS,
+  STARTING_LOADOUT,
 } from '../../src/game/items/items.ts';
 import { rollReward } from '../../src/game/items/rewards.ts';
 import { loadSave } from '../../src/game/save/load.ts';
@@ -20,7 +20,7 @@ describe('rooms and gear', () => {
   test('a fight pays out once, clears the room and leads to the next one', () => {
     assert.equal(update(NEW_SAVE, win), NEW_SAVE);
     const won = update(open, win);
-    assert.equal(won.parts, 10);
+    assert.equal(won.cogs, 10);
     assert.equal(update(won, win), won);
     assert.deepEqual(won.log[0].beaten, ['Sentry Node', 'Voltage Spike']);
     const next = update(won, leave);
@@ -58,16 +58,16 @@ describe('rooms and gear', () => {
   });
 
   test('each upgrade either strengthens an item or adds something to it', () => {
-    const rich: Save = { ...NEW_SAVE, parts: 100, materials: { wire: 1, capacitor: 5 } };
+    const rich: Save = { ...NEW_SAVE, cogs: 100, materials: { wire: 1, capacitor: 5 } };
     const deckOf = (save: Save) => equipment(save.items, save.loadout).deck.map(describeCard);
     const stronger = update(rich, { type: 'upgrade', item: 'arc-blade', kind: 'enhance' });
-    assert.equal(stronger.parts, 80);
+    assert.equal(stronger.cogs, 80);
     assert.equal(stronger.materials.wire, 0);
     assert.ok(deckOf(stronger).includes('7 damage') && !deckOf(rich).includes('7 damage'));
     const wider = update(stronger, { type: 'upgrade', item: 'arc-blade', kind: 'add' });
-    assert.equal(wider.parts, 0, 'the second upgrade costs more');
+    assert.equal(wider.cogs, 0, 'the second upgrade costs more');
     assert.equal(deckOf(wider).length, deckOf(rich).length + 1);
-    for (const poor of [{ ...rich, parts: 19 }, { ...rich, materials: { wire: 5 } }]) {
+    for (const poor of [{ ...rich, cogs: 19 }, { ...rich, materials: { wire: 5 } }]) {
       assert.equal(update(poor, { type: 'upgrade', item: 'arc-blade', kind: 'add' }), poor);
     }
   });
@@ -75,12 +75,12 @@ describe('rooms and gear', () => {
   test('two upgraded items merge into an evolved one that replaces them', () => {
     const ready: Save = {
       ...NEW_SAVE,
-      parts: 255,
+      cogs: 255,
       items: { ...STARTING_ITEMS, 'arc-blade': { enhanced: 1, added: 1 }, 'fuse-saber': { enhanced: 2, added: 0 } },
     };
     const merge: Action = { type: 'merge', into: 'plasma-edge' };
     const merged = update(ready, merge);
-    assert.equal(merged.parts, 5);
+    assert.equal(merged.cogs, 5);
     assert.equal(merged.loadout.weapon, 'plasma-edge');
     assert.ok(!('arc-blade' in merged.items) && !('fuse-saber' in merged.items));
     assert.deepEqual(merged.merged, ['arc-blade', 'fuse-saber']);
@@ -119,8 +119,13 @@ describe('rooms and gear', () => {
   });
 
   test('a save from an older version of this format keeps its progress', () => {
-    const { claimed: _missing, ...older } = { ...NEW_SAVE, parts: 42 };
-    assert.deepEqual(loadSave(JSON.stringify(older)), { ...NEW_SAVE, parts: 42 });
+    const { claimed: _missing, ...older } = { ...NEW_SAVE, cogs: 42 };
+    assert.deepEqual(loadSave(JSON.stringify(older)), { ...NEW_SAVE, cogs: 42 });
+    const { cogs: _cogs, ...beforeCogs } = older;
+    const reward = { parts: 7, items: [], materials: {}, creature: null };
+    const renamed = loadSave(JSON.stringify({ ...beforeCogs, parts: 42, door: { state: 'cleared', reward } }));
+    const door = { state: 'cleared', reward: { cogs: 7, items: [], materials: {}, creature: null } };
+    assert.deepEqual(renamed, { ...NEW_SAVE, cogs: 42, door });
     const plainLevels = { ...NEW_SAVE, items: { 'arc-blade': 3, 'volt-bow': 2, 'scout-drone': 1 }, door: { state: 'open', class: 'surge' }, beaten: ['vine-crawler', 'dead-pixel'], pulse: { minutes: 37, total: 3, done: 1 } };
     const read = loadSave(JSON.stringify(plainLevels));
     assert.deepEqual(Object.values(read.items).map(levelOf), [3, 2, 1]);

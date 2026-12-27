@@ -97,7 +97,7 @@ describe('mission board', () => {
     const done = bountiesFor(log, TODAY, []).find((b) => b.progress === b.goal)!;
     const claim: Action = { type: 'claimBounty', id: done.id, now: NOW };
     const paid = run({ ...NEW_SAVE, log }, claim);
-    assert.equal(paid.parts, done.reward);
+    assert.equal(paid.cogs, done.reward);
     assert.equal(run(paid, claim), paid);
     const next = bountiesFor(log, TODAY, paid.claimed).find((b) => b.id.startsWith(done.id.slice(0, -1)))!;
     assert.equal(next.tier, 2);
@@ -106,7 +106,7 @@ describe('mission board', () => {
     assert.equal(run(NEW_SAVE, { type: 'claimBounty', id: unfinished.id, now: NOW }), NEW_SAVE);
   });
 
-  test('bounties pay at least 10 parts, and at least what their sessions earn', () => {
+  test('bounties pay at least 10 cogs, and at least what their sessions earn', () => {
     const seen = new Map<string, number[]>();
     for (let i = 0; i < 7 * WEEKLY.length; i++) {
       const day = addDays(TODAY, i);

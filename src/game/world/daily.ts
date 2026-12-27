@@ -4,7 +4,7 @@ import { type Day, seedFrom } from '../study/dates.ts';
 export type DailyChange = {
   name: string;
   text: string;
-  parts?: number;
+  cogs?: number;
   enemyHealth?: number;
   /** What the chance of finding items is multiplied by. */
   drops?: number;
@@ -13,7 +13,7 @@ export type DailyChange = {
 };
 
 export const DAILY_CHANGES: DailyChange[] = [
-  { name: 'Rich veins', text: 'Rooms hold 50% more parts today.', parts: 1.5 },
+  { name: 'Rich veins', text: 'Rooms hold 50% more cogs today.', cogs: 1.5 },
   { name: 'Rust', text: 'Enemies have 10% less health today.', enemyHealth: 0.9 },
   { name: 'Fresh supplies', text: 'Items are 50% easier to find today.', drops: 1.5 },
   { name: 'Wildlife', text: 'Every room has a creature to scan today.', creatureAlways: true },

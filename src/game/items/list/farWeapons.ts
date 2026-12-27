@@ -1,6 +1,5 @@
 import {
-  block, burn, charge, chill, cleanse, damage, delay, draw, echo, heal, poison, power, rust, shock,
-  weaken,
+  block, burn, charge, chill, cleanse, damage, delay, draw, echo, heal, poison, power, rust, shock, weaken,
 } from '../../fight/effects.ts';
 import type { Item } from '../items.ts';
 import { ALL, cards, perk, weapon } from './make.ts';

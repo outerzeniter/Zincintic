@@ -17,12 +17,11 @@ import { canAfford, MATERIALS, upgradeCost } from '../../src/game/items/material
 import { expectedReward, rollReward, sessionWorth } from '../../src/game/items/rewards.ts';
 import { NEW_SAVE, type Save } from '../../src/game/save/save.ts';
 import { MAX_MINUTES } from '../../src/game/study/duration.ts';
-import {
-  CIRCUITS, circuitById, enemiesFor, guards, lastGuard, openableRooms, visibleRooms,
-} from '../../src/game/world/circuits.ts';
+import { circuitById, CIRCUITS, openableRooms, visibleRooms } from '../../src/game/world/circuits.ts';
 import { CLASSES, type ClassId } from '../../src/game/world/classes.ts';
 import { CREATURES } from '../../src/game/world/creatures.ts';
 import { DAILY_CHANGES } from '../../src/game/world/daily.ts';
+import { enemiesFor, guards, lastGuard } from '../../src/game/world/guards.ts';
 import { run } from '../helpers/save.ts';
 import { seeded } from '../helpers/seeded.ts';
 
@@ -117,7 +116,7 @@ describe('circuits', () => {
 
   test('every enemy a room held counts as beaten', () => {
     const open: Save = { ...NEW_SAVE, door: { state: 'open', class: 'overload', seed: 0, minutes: 90, eased: 0 } };
-    const won = run(open, { type: 'winFight', reward: { parts: 1, items: [], materials: {}, creature: null } });
+    const won = run(open, { type: 'winFight', reward: { cogs: 1, items: [], materials: {}, creature: null } });
     assert.deepEqual(won.beaten, ['sentry-node', 'voltage-spike', 'packet-mortar', 'patch-bot']);
   });
 
@@ -163,24 +162,24 @@ describe('circuits', () => {
 
   test('one long session is always worth more than short ones that add up to it', () => {
     const [starter] = CIRCUITS;
-    const parts = (minutes: number) => expectedReward({ circuit: starter, room: 0, minutes }, DAILY_CHANGES[1]).parts;
+    const cogs = (minutes: number) => expectedReward({ circuit: starter, room: 0, minutes }, DAILY_CHANGES[1]).cogs;
     for (let minutes = 10; minutes <= MAX_MINUTES; minutes += 5) {
       for (let first = 5; first < minutes; first += 5) {
-        assert.ok(parts(first) + parts(minutes - first) <= parts(minutes), `${first} + ${minutes - first}`);
+        assert.ok(cogs(first) + cogs(minutes - first) <= cogs(minutes), `${first} + ${minutes - first}`);
       }
     }
-    assert.deepEqual([5, 25, 60, 120, 300].map(parts), [1, 10, 30, 90, 930]);
+    assert.deepEqual([5, 25, 60, 120, 300].map(cogs), [1, 10, 30, 90, 930]);
     assert.ok(sessionWorth(120) - sessionWorth(60) > 1.99 * sessionWorth(60), 'each hour is worth twice the one before');
   });
 
   test('what the study screen promises is what the room holds', () => {
     const coolant = circuitById('coolant');
     const opened = { circuit: coolant, room: 1, minutes: 120 };
-    const { parts, materials } = expectedReward(opened, DAILY_CHANGES[0]);
+    const { cogs, materials } = expectedReward(opened, DAILY_CHANGES[0]);
     const found = { items: {}, merged: [], creatures: [] };
     const random = seeded(1);
     const rolls = Array.from({ length: 2000 }, () => rollReward(opened, DAILY_CHANGES[0], found, random));
-    assert.ok(rolls.every((reward) => reward.parts === parts));
+    assert.ok(rolls.every((reward) => reward.cogs === cogs));
     for (const { material, amount } of materials) {
       const counts = rolls.map((reward) => reward.materials[material.id] ?? 0);
       assert.ok(counts.every((count) => count === Math.floor(amount) || count === Math.floor(amount) + 1), material.id);
@@ -192,10 +191,10 @@ describe('circuits', () => {
 
   test('later upgrades need a material from the Circuit an item was found in', () => {
     const first = upgradeCost('ice-drone', NOT_UPGRADED, 'enhance');
-    assert.deepEqual(first, { parts: 20, materials: { wire: 1 } });
+    assert.deepEqual(first, { cogs: 20, materials: { wire: 1 } });
     const third = upgradeCost('ice-drone', { enhanced: 1, added: 1 }, 'enhance');
-    assert.deepEqual(third, { parts: 180, materials: { wire: 12, coolant: 2 } });
-    assert.ok(!canAfford({ parts: 999, materials: { wire: 99 } }, third));
+    assert.deepEqual(third, { cogs: 180, materials: { wire: 12, coolant: 2 } });
+    assert.ok(!canAfford({ cogs: 999, materials: { wire: 99 } }, third));
     assert.deepEqual(upgradeCost('ice-drone', { enhanced: 1, added: 1 }, 'add').materials, { capacitor: 12, 'thermal-paste': 2 });
   });
 

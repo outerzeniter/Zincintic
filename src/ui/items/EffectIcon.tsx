@@ -1,11 +1,11 @@
 import { StyleSheet, View } from 'react-native';
 
 import { TINTS } from '../../art/art.ts';
-import { EFFECT_ICONS } from '../../art/icons.ts';
+import { EFFECT_ICONS } from '../../art/effectIcons.ts';
 import type { Effect, EffectId } from '../../game/fight/effects.ts';
-import { EFFECT_TINTS } from '../shared/coloredText';
-import { DotIcon } from '../shared/DotIcon';
-import { colors } from '../shared/theme';
+import { EFFECT_TINTS } from '../coloredText';
+import { DotIcon } from '../DotIcon';
+import { colors } from '../theme';
 
 /** A small picture of what an effect does. */
 export function EffectIcon({ type, size }: { type: EffectId; size?: number }) {

@@ -320,7 +320,7 @@ def check_dev_mode(apk):
     wait_for("Room 1 is locked", 90)
     tap("Dev menu")
     tap("Unlock everything")
-    wait_for("99999 parts")
+    wait_for("99999 cogs")
     screenshot("10-dev-mode")
     # The hardest place to move: big, slick and foggy, so slides end off the screen.
     scroll_to("Coolant Circuit")

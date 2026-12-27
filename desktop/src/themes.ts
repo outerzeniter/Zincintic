@@ -2,7 +2,7 @@
 
 import { TINTS } from '../../src/art/art.ts';
 import type { CircuitId } from '../../src/game/world/circuits.ts';
-import { colors } from '../../src/ui/shared/theme.ts';
+import { colors } from '../../src/ui/theme.ts';
 
 type Theme = { name: string; colors: Partial<typeof colors> };
 

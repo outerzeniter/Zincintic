@@ -4,8 +4,10 @@ import { describe, test } from 'node:test';
 import type { Tile } from '../../src/game/fight/board.ts';
 import { block, burn, chill, damage } from '../../src/game/fight/effects.ts';
 import type { Move } from '../../src/game/fight/enemies.ts';
-import { endTurn, nextMove, playTurn, shoot, step } from '../../src/game/fight/fight.ts';
+import { nextMove } from '../../src/game/fight/enemyMoves.ts';
+import { shoot, step } from '../../src/game/fight/fight.ts';
 import type { PlacedProp, PropId } from '../../src/game/fight/props.ts';
+import { endTurn, playTurn } from '../../src/game/fight/turns.ts';
 import { labelsAt } from '../../src/game/fight/zones.ts';
 import { card, enemy, handOf, healths, play, random, withFirst } from '../helpers/fight.ts';
 

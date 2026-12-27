@@ -119,6 +119,9 @@ def make_moments():
     t = time(2.4)
     drone = sum(np.sin(2 * np.pi * p * t) / (i + 1) for i, p in enumerate((110, 165, 220, 233)))
     save("boss", room(drone * np.sin(np.pi * t / t[-1]) ** 1.5 + 0.6 * sweep(t, 90, 40) * fade(t, 0.004, 0.3), 0.4, 0.4), 0.75)
+    t = time(1.5)
+    hum = sweep(t, 55, 220, 0.6) * np.minimum(1, t / 0.25) * np.exp(-np.clip(t - 0.5, 0, None) / 0.25) * np.minimum(1, (t[-1] - t) / 0.02)
+    save("boot", room(0.6 * hum + sum(pluck(t, p, 0.5, 0.45 + i * 0.05, 0.2) for i, p in enumerate((294, 440, 587))), 0.3, 0.45), 0.5)
 
 
 # Background loops. Every wave fits a whole number of times and echoes wrap around, so the end runs
@@ -149,15 +152,18 @@ def make_loop(name, chords, sparkle, air, seed):
         note = pluck(time(3), random.choice(sparkle), 0.7, 0, 0.1) * random.uniform(0.04, 0.1)
         at = random.integers(len(t))
         sound[(at + np.arange(len(note))) % len(t)] += note
-    tail = np.zeros(len(t))
-    long = time(3)
-    tail[: len(long)] = random.normal(size=len(long)) * np.exp(-long / 0.9)
-    echo = np.fft.irfft(np.fft.rfft(sound) * np.fft.rfft(tail), len(t))
-    mixed = sound + 0.5 * echo / np.max(np.abs(echo))
-    # Takes off the sharp top, for a sound that stays in the background.
-    spectrum = np.fft.rfft(mixed)
-    spectrum /= 1 + (np.fft.rfftfreq(len(t), 1 / RATE) / 1800) ** 2
-    save(f"loop-{name}", np.fft.irfft(spectrum, len(t)), 0.5)
+    save(f"loop-{name}", soften(sound, 0.9, 0.5), 0.5)
+
+
+def soften(sound, size, wet):
+    """A large room whose echo wraps around, without the sharp top, for sound that stays in the background."""
+    tail = np.zeros(len(sound))
+    long = time(size * 10 / 3)
+    tail[: len(long)] = random.normal(size=len(long)) * np.exp(-long / size)
+    echo = np.fft.irfft(np.fft.rfft(sound) * np.fft.rfft(tail), len(sound))
+    spectrum = np.fft.rfft(sound + wet * echo / np.max(np.abs(echo)))
+    spectrum /= 1 + (np.fft.rfftfreq(len(sound), 1 / RATE) / 1800) ** 2
+    return np.fft.irfft(spectrum, len(sound))
 
 
 def make_loops():
@@ -168,9 +174,94 @@ def make_loops():
     make_loop("boss", ((55, 82, 110, 131), (55, 87, 110, 139), (52, 78, 104, 131), (55, 82, 123, 147)), (330, 440, 466), 0.1, 5)
 
 
+# Music for the menus. It wraps around like the loops above.
+
+NOTES = {name: step for step, name in enumerate(("C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"))}
+
+
+def pitch_of(note):
+    """The pitch of a note such as F#4."""
+    return 440 * 2 ** ((NOTES[note[:-1]] + 12 * (int(note[-1]) - 4) - 9) / 12)
+
+
+def add(sound, at, note):
+    """Adds a note that starts at a second, and runs into the start of the loop if it has to."""
+    spots = (int(at * RATE) + np.arange(len(note))) % len(sound)
+    sound[spots] += note
+
+
+def pad(note, seconds, level):
+    """A slow, warm swell that overlaps with the next one."""
+    t = time(seconds * 1.6)
+    swell = np.sin(np.pi * t / t[-1]) ** 1.5
+    pitch = pitch_of(note)
+    voices = sum(np.sin(2 * np.pi * pitch * (1 + off) * t + random.random() * 6) for off in (-0.0025, 0, 0.003))
+    return level * swell * (voices / 3 + 0.15 * np.sin(2 * np.pi * pitch * 2 * t))
+
+
+def bell(note, seconds, level):
+    """A felt piano, more or less: soft at the start and long at the end."""
+    t = time(seconds)
+    pitch = pitch_of(note)
+    tone = sum(np.sin(2 * np.pi * pitch * n * t) * np.exp(-t * n / (seconds * 0.3)) / n**2.2 for n in (1, 2, 3))
+    return level * tone * np.minimum(1, t / 0.012) * np.minimum(1, (t[-1] - t) / 0.1)
+
+
+def make_music(name, beat, chords, melody, broken, seed, ticks=0.0):
+    """Eight beats for each chord. `melody` is a list of (beat, note), and `broken` the beats on which
+    the notes of a chord are played one by one."""
+    global random
+    random = np.random.default_rng(seed)
+    bar = 8 * beat
+    sound = np.zeros(int(RATE * bar * len(chords)))
+    for index, notes in enumerate(chords):
+        at = index * bar
+        notes = notes.split()
+        add(sound, at - 0.3 * bar, pad(notes[0], bar, 0.34))
+        for note in notes[1:]:
+            add(sound, at - 0.3 * bar, pad(note, bar, 0.13))
+        for turn, when in enumerate(broken):
+            note = notes[1:][turn % (len(notes) - 1)]
+            add(sound, at + when * beat, bell(note, 2.6, random.uniform(0.08, 0.12)))
+        for step in range(16 if ticks else 0):
+            t = time(0.05)
+            add(sound, at + step * beat / 2, ticks * (1 if step % 4 else 1.8) * noise(t, 1800, 5000) * fade(t, 0.001, 0.008))
+    for when, note in melody:
+        add(sound, when * beat, bell(note, 4, random.uniform(0.2, 0.25)))
+        # Answers from far away.
+        add(sound, (when + 1.5) * beat, bell(note, 3, 0.06))
+    save(f"music-{name}", soften(sound, 1.3, 0.4), 0.55)
+
+
+def make_songs():
+    # Circuit and Missions: slow and open.
+    make_music(
+        "menu", 0.8,
+        ("D2 A3 D4 F#4 E4", "B1 F#3 D4 A4 C#4", "G1 G3 B3 F#4 A4", "A1 E3 B3 D4 E4", "F#1 A3 C#4 E4 A4", "G1 D3 B3 F#4 A4", "E2 G3 B3 D4 F#4", "A1 E3 A3 C#4 E4"),
+        ((0, "F#5"), (3, "E5"), (4, "A5"), (10, "D5"), (12, "F#5"), (16, "B5"), (19, "A5"), (20, "F#5"), (26, "E5"), (28, "D5"),
+         (32, "C#5"), (35, "E5"), (36, "A5"), (42, "F#5"), (44, "B5"), (48, "A5"), (51, "G5"), (52, "F#5"), (58, "E5"), (60, "C#5")),
+        (1, 2.5, 5, 6.5), 11,
+    )
+    # Gear and Codex: a little busier, with a quiet clockwork.
+    make_music(
+        "workshop", 0.68,
+        ("E2 B3 E4 G4 D4", "C2 G3 E4 B4 D4", "A1 A3 C4 G4 E4", "D2 A3 F#4 C4 E4", "G1 B3 D4 A4 F#4", "C2 G3 B3 E4 D4", "A1 E3 C4 B4 G4", "B1 F#3 A3 D4 E4"),
+        ((2, "B5"), (6, "G5"), (13, "E5"), (18, "C5"), (20, "E5"), (22, "G5"), (29, "F#5"), (34, "D5"), (38, "A5"), (45, "G5"), (50, "E5"), (53, "B5"), (60, "F#5")),
+        (0, 1, 2, 3, 4, 5, 6, 7), 12, ticks=0.045,
+    )
+    # After a fight: warm and restful.
+    make_music(
+        "rest", 0.85,
+        ("G1 D3 B3 D4 A4", "C2 G3 E4 B3 D4", "E2 B3 G4 D4 F#4", "D2 A3 F#4 E4 A4"),
+        ((0, "D5"), (1, "G5"), (2, "B5"), (9, "A5"), (12, "G5"), (17, "F#5"), (20, "D5"), (25, "E5"), (28, "A5")),
+        (0, 1.5, 3, 4.5, 6), 13,
+    )
+
+
 if __name__ == "__main__":
     OUT.mkdir(parents=True, exist_ok=True)
     make_buttons()
     make_fights()
     make_moments()
     make_loops()
+    make_songs()

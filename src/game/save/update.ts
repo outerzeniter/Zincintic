@@ -3,28 +3,21 @@ import { type ItemId, ITEMS, MERGE_COST, NOT_UPGRADED, upgraded, type UpgradeKin
 import { addMaterials, upgradeCost } from '../items/materials.ts';
 import type { Reward } from '../items/rewards.ts';
 import { bountiesFor } from '../study/bounties.ts';
-import { type BreakStyle, breakMinutes } from '../study/breaks.ts';
+import { breakMinutes, type BreakStyle } from '../study/breaks.ts';
 import type { CalendarEvent } from '../study/calendar.ts';
 import { dayOf, seedFrom } from '../study/dates.ts';
 import { snapMinutes } from '../study/duration.ts';
 import { suggestOrder, type Task } from '../study/navigator.ts';
 import type { LogEntry } from '../study/studyLog.ts';
-import { circuitById, type CircuitId, guards, lastGuard, openableRooms } from '../world/circuits.ts';
-import { type ClassId, classFor, easierClass } from '../world/classes.ts';
+import { circuitById, type CircuitId, openableRooms } from '../world/circuits.ts';
+import { classFor, type ClassId, easierClass } from '../world/classes.ts';
+import { guards, lastGuard } from '../world/guards.ts';
 import {
-  type Session,
-  type Save,
-  pausesFor,
-  TIME_STEP,
-  MOST_TASK_MINUTES,
-  isUnlocked,
-  canUpgrade,
-  canMerge,
-  isIdle,
-  type SectionPage,
+  canMerge, canUpgrade, isIdle, isUnlocked, MOST_TASK_MINUTES, pausesFor, type Save, type SectionPage, 
+  type Session, TIME_STEP,
 } from './save.ts';
 import type { Settings } from './settings.ts';
-import { readCalendar, addEvents, placeTask } from './tasks.ts';
+import { addEvents, placeTask, readCalendar } from './tasks.ts';
 
 const MINUTE = 60_000;
 
@@ -146,7 +139,7 @@ export function update(save: Save, action: Action): Save {
       const cost = upgradeCost(action.item, upgrades, action.kind);
       return {
         ...save,
-        parts: save.parts - cost.parts,
+        cogs: save.cogs - cost.cogs,
         materials: addMaterials(save.materials, cost.materials, -1),
         items: { ...save.items, [action.item]: upgraded(action.item, upgrades, action.kind)! },
       };
@@ -233,7 +226,7 @@ export function update(save: Save, action: Action): Save {
       const today = dayOf(action.now);
       const bounty = bountiesFor(save.log, today, save.claimed).find(({ id }) => id === action.id);
       if (!bounty || bounty.progress < bounty.goal || save.claimed.includes(bounty.id)) return save;
-      return { ...save, parts: save.parts + bounty.reward, claimed: [...save.claimed, bounty.id] };
+      return { ...save, cogs: save.cogs + bounty.reward, claimed: [...save.claimed, bounty.id] };
     }
     case 'visit':
       return save.visited.includes(action.page) ? save : { ...save, visited: [...save.visited, action.page] };
@@ -258,7 +251,7 @@ function merge(save: Save, into: ItemId): Save {
   }
   return {
     ...save,
-    parts: save.parts - MERGE_COST,
+    cogs: save.cogs - MERGE_COST,
     items,
     loadout,
     merged: [...save.merged, ...from],
@@ -313,7 +306,7 @@ function clearRoom(save: Save, door: { class: ClassId; seed: number }, reward: R
   return {
     ...save,
     door: { state: 'cleared', reward },
-    parts: save.parts + reward.parts,
+    cogs: save.cogs + reward.cogs,
     materials: addMaterials(save.materials, reward.materials),
     items,
     loadout,

@@ -3,7 +3,7 @@ import {
   thorns, weaken,
 } from '../../fight/effects.ts';
 import type { Item } from '../items.ts';
-import { cards, perk, weapon, armor, tool, evolved, ALL } from './make.ts';
+import { ALL, armor, cards, evolved, perk, tool, weapon } from './make.ts';
 
 /** Each is made by merging the two items named first. They never turn up as loot. */
 export const EVOLVED: Item[] = [
