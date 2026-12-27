@@ -3,14 +3,18 @@ import { describe, test } from 'node:test';
 
 import { type Area, distance, type Tile } from '../../src/game/fight/board.ts';
 import { block, damage } from '../../src/game/fight/effects.ts';
+import { openRoom } from '../../src/game/fight/encounter.ts';
 import { describeMove, type Enemy, type Move } from '../../src/game/fight/enemies.ts';
 import {
-  canPlay, chooseTarget, endTurn, type Fight, nextMove, reachableTiles, shoot, startFight, step,
+  canPlay, chooseTarget, endTurn, type Fight, nextMove, possibleSteps, reachableTiles, shoot, startFight, step,
 } from '../../src/game/fight/fight.ts';
 import type { PlacedProp } from '../../src/game/fight/props.ts';
 import type { RoleId } from '../../src/game/fight/roles.ts';
 import type { Card } from '../../src/game/items/items.ts';
-import { CIRCUITS } from '../../src/game/world/circuits.ts';
+import { NEW_SAVE } from '../../src/game/save/save.ts';
+import { CIRCUITS, circuitById } from '../../src/game/world/circuits.ts';
+import { CLASSES } from '../../src/game/world/classes.ts';
+import { cornerFor, isOnScreen, viewOf } from '../../src/ui/fight/perspective.ts';
 import { random, enemy, card, type Options, handOf, withFirst, healths, play } from '../helpers/fight.ts';
 import { seeded } from '../helpers/seeded.ts';
 
@@ -122,6 +126,34 @@ describe('the battlefield', () => {
     const start = handOf([], { enemies: hitting('checkers') });
     assert.equal(endTurn(start, random).health, 24);
     assert.equal(endTurn(step(start, at(1, 3), random), random).health, 32);
+  });
+
+  test('wherever a slide ends, its first tile is on the screen to tap', () => {
+    for (let seed = 0; seed < 150; seed++) {
+      const room = seed % circuitById('coolant').rooms.length;
+      const door = { state: 'open' as const, class: 'overload' as const, seed, minutes: 90, eased: 0 };
+      const fight = openRoom({ ...NEW_SAVE, circuit: 'coolant', room, door }, '2026-12-26', seeded(seed))!;
+      const floor = { width: 372, top: 62, height: 200, corner: cornerFor(fight.size, fight.tile), view: viewOf(fight.size) };
+      const paths = possibleSteps(fight);
+      assert.ok(paths.length > 0);
+      for (const path of paths) {
+        assert.ok(isOnScreen(floor, path[0]));
+        assert.notDeepEqual(step(fight, path[path.length - 1], random).tile, fight.tile);
+      }
+    }
+  });
+
+  test('a room never starts with more props than its difficulty allows, and gates come in pairs', () => {
+    for (const { id, rooms } of CIRCUITS) {
+      for (const { id: classId, props } of CLASSES) {
+        for (let seed = 0; seed < 20; seed++) {
+          const door = { state: 'open' as const, class: classId, seed, minutes: 90, eased: 0 };
+          const fight = openRoom({ ...NEW_SAVE, circuit: id, room: seed % rooms.length, door }, '2026-12-26', seeded(seed))!;
+          assert.ok(fight.props.length <= props && fight.props.length >= props - 1, `${id} ${classId} ${fight.props.length}`);
+          assert.equal(fight.props.filter((prop) => prop.id === 'phase-gate').length % 2, 0);
+        }
+      }
+    }
   });
 
   test('every room fits its props, and you can always step out of your corner', () => {

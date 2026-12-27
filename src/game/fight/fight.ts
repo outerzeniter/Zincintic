@@ -8,7 +8,7 @@ import { gearById } from './enemyGear.ts';
 import { typeById } from './enemyTypes.ts';
 import { type Actor, enemyOrder, isWaiting, startOrder } from './order.ts';
 import {
-  blowUp, drag, dropProp, hasYou, isCovered, leap, moveEnemy, propsHitBy, pulse, stepTiles, walkTo, wearCover, whyMissed, OUT_OF_REACH,
+  blowUp, drag, dropProp, hasYou, isCovered, leap, moveEnemy, propsHitBy, pulse, stepPaths, walkTo, wearCover, whyMissed, OUT_OF_REACH,
 } from './positions.ts';
 import { type PlacedProp, placeProps, propById, type PropId } from './props.ts';
 import { addStatuses, afterTurn, blockGained, damageBack, hitDamage, isFrozen, type Statuses } from './statuses.ts';
@@ -70,6 +70,8 @@ export type Fight = {
   /** Each step slides on until something is in the way. */
   slick: boolean;
   props: PlacedProp[];
+  /** How many props one attack can have in the room at the same time. */
+  mostDrops: number;
   /** Turns up once everyone else is beaten. */
   coming: Enemy | null;
   /** The turn it did. */
@@ -90,10 +92,11 @@ type Setup = {
   sight?: number;
   boss?: Enemy;
   helpers?: Enemy[];
+  mostDrops?: number;
 };
 
 export function startFight(
-  { deck, perks = [], enemies, maxHealth, props = [], slick = false, size = SMALL, sight, boss, helpers = [] }: Setup,
+  { deck, perks = [], enemies, maxHealth, props = [], slick = false, size = SMALL, sight, boss, helpers = [], mostDrops = 2 }: Setup,
   random: Random,
 ): Fight {
   const start = startTile(size);
@@ -124,6 +127,7 @@ export function startFight(
     stepped: false,
     slick,
     props: placeProps(size, props, [start, ...tiles], random),
+    mostDrops,
     coming: boss ?? null,
     arrivedOn: null,
     helpers,
@@ -152,17 +156,27 @@ export function nextMove(fight: Fight, opponent: Opponent): Move {
 export const isEnraged = ({ enemy, health }: Opponent) => !!enemy.rage && health > 0 && health <= enemy.health / 2;
 
 /** The move whose turn it is, with what its gear adds. A support with nobody left to help only attacks. */
-function plannedMove({ opponents }: Fight, opponent: Opponent): Move {
+function plannedMove(fight: Fight, opponent: Opponent): Move {
+  const { opponents } = fight;
   const { gear, rage } = opponent.enemy;
   const moves = rage && isEnraged(opponent) ? rage : opponent.enemy.moves;
   const isAlone = opponents.every((other) => other === opponent || other.health === 0);
   const possible = isAlone ? moves.filter(({ helps }) => !helps) : moves;
   const next = possible[opponent.moved % possible.length];
-  const move = next.block ? { ...next, block: blockGained(next.block, opponent.statuses) } : next;
+  const allowed = next.drops && hasDroppedEnough(fight, opponent, next) ? { ...next, drops: undefined } : next;
+  const move = allowed.block ? { ...allowed, block: blockGained(allowed.block, opponent.statuses) } : allowed;
   const extra = gearById(gear)?.helps;
   if (!move.helps || !extra) return move;
   const { block, heal } = move.helps;
   return { ...move, helps: { ...move.helps, block: block && block + extra, heal: heal && heal + extra } };
+}
+
+const dropperOf = ({ opponents }: Fight, opponent: Opponent, { name }: Move) =>
+  `${opponents.indexOf(opponent)} ${name}`;
+
+function hasDroppedEnough(fight: Fight, opponent: Opponent, move: Move): boolean {
+  const dropper = dropperOf(fight, opponent, move);
+  return fight.props.filter(({ droppedBy }) => droppedBy === dropper).length >= fight.mostDrops;
 }
 
 /** What an enemy does while it can't see you. */
@@ -251,9 +265,12 @@ function settle(fight: Fight): Fight {
 /** What the next step costs. */
 export const stepCost = ({ stepped }: Fight) => (stepped ? STEP_COST : 0);
 
-/** The tiles you can step to right now. */
-export const reachableTiles = (fight: Fight): Tile[] =>
-  fight.result === 'fighting' && fight.charge >= stepCost(fight) ? stepTiles(fight) : [];
+/** The steps you can take right now, each with the tiles it crosses. On slick floors that can be many. */
+export const possibleSteps = (fight: Fight): Tile[][] =>
+  fight.result === 'fighting' && fight.charge >= stepCost(fight) ? stepPaths(fight) : [];
+
+/** Where those steps end. */
+export const reachableTiles = (fight: Fight): Tile[] => possibleSteps(fight).map((path) => path[path.length - 1]);
 
 export function step(fight: Fight, tile: Tile, random: Random): Fight {
   if (!reachableTiles(fight).some((reachable) => isSame(reachable, tile))) return fight;
@@ -361,7 +378,7 @@ function enemyTurn(fight: Fight, index: number, move: Move, random: Random): Fig
   }
   if (move.leaps) next = leap(next, index);
   if (move.summons) next = callIn(next, move.summons);
-  return move.drops ? dropProp(next, move.drops, random) : next;
+  return move.drops ? dropProp(next, move.drops, dropperOf(fight, fight.opponents[index], move), random) : next;
 }
 
 /** The part of a move that hits you and changes the enemy itself. */

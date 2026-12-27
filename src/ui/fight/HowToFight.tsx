@@ -8,7 +8,7 @@ import { Sheet } from '../shared/Sheet';
 import { FloorTile, FOG_SHADES, type Look } from './FloorTile';
 import type { Floor } from './perspective';
 
-const PLAIN: Look = { fog: null, danger: false, struck: false, blast: false, glow: null, edge: null };
+const PLAIN: Look = { fog: null, danger: false, struck: false, blast: false, glow: null, crossed: false, edge: null };
 
 const TILES: { name: string; look: Partial<Look>; text: string }[] = [
   {
@@ -25,6 +25,11 @@ const TILES: { name: string; look: Partial<Look>; text: string }[] = [
     name: 'Red with dashed yellow',
     look: { danger: true, edge: 'step' },
     text: 'You can step here, but it gets hit too.',
+  },
+  {
+    name: 'Dotted yellow',
+    look: { crossed: true },
+    text: 'On slick floors you slide across these until something stops you. Tap any of them to go that way.',
   },
   { name: 'Solid yellow', look: { edge: 'target' }, text: 'Your target. Tap another enemy to aim at that one.' },
   { name: 'White', look: { edge: 'you' }, text: 'You.' },

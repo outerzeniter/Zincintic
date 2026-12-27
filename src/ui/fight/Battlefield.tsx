@@ -9,7 +9,7 @@ import { PLAYER_ART } from '../../art/player.ts';
 import { PROP_ART } from '../../art/props.ts';
 import { canSee, isSame, keyOf, type Tile, tilesOf } from '../../game/fight/board.ts';
 import type { Move } from '../../game/fight/enemies.ts';
-import { type Fight, isEnraged, isSeen, nextMove, reachableTiles, stepCost } from '../../game/fight/fight.ts';
+import { type Fight, isEnraged, isSeen, nextMove, possibleSteps, stepCost } from '../../game/fight/fight.ts';
 import { enemyOrder, isWaiting } from '../../game/fight/order.ts';
 import { isInDanger, isNearBlast } from '../../game/fight/positions.ts';
 import { type PlacedProp, propById, PROPS } from '../../game/fight/props.ts';
@@ -90,7 +90,7 @@ export function Battlefield({
   // Pictures glide to their new place by themselves, and the floor under them goes along.
   const movingFloor = { ...floor, corner: useGlide(corner) };
   const drift = useArtFrame(FOG_SHADES.length, fight.sight !== null);
-  const reachable = disabled ? [] : reachableTiles(fight);
+  const steps = (disabled ? [] : possibleSteps(fight)).map((path) => ({ path, end: path[path.length - 1] }));
   const cost = stepCost(fight);
   const order = enemyOrder(fight);
   const threatening = order.filter((index) => !isWaiting(fight, index)).map((index) => fight.opponents[index]);
@@ -115,7 +115,8 @@ export function Battlefield({
       struck: !!move && !!attacker && isInDanger(fight, attacker, move, tile),
       blast: !!selected && propById(selected.id).blast !== undefined && isNearBlast(selected, tile),
       glow: glowOf(glowing.find((prop) => isWithinReach(prop, tile))),
-      edge: settings.showTileHints && reachable.some((other) => isSame(other, tile))
+      crossed: settings.showTileHints && steps.some(({ path }) => path.some((other) => isSame(other, tile))),
+      edge: settings.showTileHints && steps.some(({ end }) => isSame(end, tile))
         ? 'step'
         : isSame(tile, fight.tile)
           ? 'you'
@@ -210,16 +211,23 @@ export function Battlefield({
               />
             );
           })}
-          {reachable.map((tile) => (
-            <TileButton
-              key={keyOf(tile)}
-              floor={floor}
-              tile={tile}
-              label={`Step to ${placeOf(tile)}, ${cost ? `for ${cost} charge` : 'free'}`}
-              sound="step"
-              onPress={() => onStep(tile)}
-            />
-          ))}
+          {/* A slide can end far off the screen, so every tile it crosses can be tapped. The first is always in view. */}
+          {steps
+            .flatMap(({ path, end }) => path.map((tile, away) => ({ tile, away, end })))
+            .filter(({ tile }) => isOnScreen(floor, tile))
+            // The nearest ones are drawn last, so nothing else covers them.
+            .sort((a, b) => b.away - a.away)
+            .map(({ tile, away, end }) => (
+              <TileButton
+                key={keyOf(tile)}
+                floor={floor}
+                tile={tile}
+                label={`Step to ${placeOf(end)}, ${cost ? `for ${cost} charge` : 'free'}`}
+                repeated={away > 0}
+                sound="step"
+                onPress={() => onStep(end)}
+              />
+            ))}
         </>
       )}
     </View>
@@ -235,12 +243,14 @@ type TileButtonProps = {
   tile: Tile;
   label: string;
   selected?: boolean;
+  /** Does the same as another button, so a screen reader skips it. */
+  repeated?: boolean;
   sound?: SoundName;
   onPress: () => void;
 };
 
 /** An invisible button over a tile. */
-function TileButton({ floor, tile, label, selected, sound, onPress }: TileButtonProps) {
+function TileButton({ floor, tile, label, selected, repeated, sound, onPress }: TileButtonProps) {
   const [backLeft, backRight, frontRight, frontLeft] = cornersOf(floor, tile, 0);
   // A slide can end outside the view, so the button stays at the edge where it can be tapped.
   const left = Math.max(0, Math.min(backLeft.x, frontLeft.x, floor.width - LEAST_TAP));
@@ -250,6 +260,8 @@ function TileButton({ floor, tile, label, selected, sound, onPress }: TileButton
   return (
     <Press
       sound={sound}
+      aria-hidden={repeated}
+      importantForAccessibility={repeated ? 'no' : 'auto'}
       accessibilityRole="button"
       accessibilityLabel={label}
       accessibilityState={{ selected }}

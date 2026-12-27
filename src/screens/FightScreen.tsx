@@ -259,7 +259,7 @@ function tipFor({ turn, slick, sight }: Fight) {
 
 const FOG_TIP = "Enemies in the fog can't attack you, unless they are artillery.";
 const STEP_TIP = 'Red tiles get hit next. New here? Tap the ? above.';
-const SLICK_TIP = 'Slick floor: a step slides until something stops you.';
+const SLICK_TIP = 'Slick floor: tap a dotted path and you slide until something stops you.';
 
 /** The same as your picture in the room. */
 const PLAYER_COLOR = '#e8fbff';

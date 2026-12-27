@@ -181,8 +181,7 @@ function RoomPicker({ save, onOpen }: { save: Save; onOpen: (save: Save) => void
 const styles = StyleSheet.create({
   button: {
     position: 'absolute',
-    left: '50%',
-    marginLeft: -26,
+    left: 0,
     width: 52,
     paddingVertical: 3,
     alignItems: 'center',

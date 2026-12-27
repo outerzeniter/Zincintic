@@ -272,6 +272,11 @@ def check_animations():
     print("PASS: a turn plays with animations on")
 
 
+def steps():
+    """Where you can step to right now."""
+    return sorted(n.get("content-desc") for n in elements() if "Step to row" in n.get("content-desc", ""))
+
+
 def check_dev_mode(apk):
     adb("install", "-r", apk)
     open_app(f"{GAME}.dev")
@@ -280,6 +285,9 @@ def check_dev_mode(apk):
     tap("Unlock everything")
     wait_for("99999 parts")
     screenshot("10-dev-mode")
+    # The hardest place to move: big, slick and foggy, so slides end off the screen.
+    scroll_to("Coolant Circuit")
+    tap("Coolant Circuit")
     scroll_to("Overload")
     tap("Overload")
     scroll_to("Fight here")
@@ -290,7 +298,11 @@ def check_dev_mode(apk):
     # The biggest rooms have fog and a view that moves along, so walk a few steps in one.
     scroll_to("Step to row")
     for _ in range(3):
+        before = steps()
         tap("Step to row")
+        time.sleep(1)
+        if steps() == before:
+            fail("Tapping a tile did not move you")
     screenshot("11-fog")
     scroll_to("End turn")
     tap("End turn")

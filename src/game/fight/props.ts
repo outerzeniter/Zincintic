@@ -147,7 +147,13 @@ function tank(id: PropId, name: string, leaves: string, statuses: Statuses): Pro
 
 export const propById = (id: PropId) => PROPS.find((prop) => prop.id === id)!;
 
-export type PlacedProp = { id: PropId; tile: Tile; hitsLeft: number };
+export type PlacedProp = {
+  id: PropId;
+  tile: Tile;
+  hitsLeft: number;
+  /** The enemy and the move that left it here, if it wasn't here from the start. */
+  droppedBy?: string;
+};
 
 /**
  * Puts each prop on a random free tile. Solid ones stay out of the front row, so you can always move,

@@ -4,7 +4,7 @@ import { describe, test } from 'node:test';
 import type { Tile } from '../../src/game/fight/board.ts';
 import { block, burn, chill, damage } from '../../src/game/fight/effects.ts';
 import type { Move } from '../../src/game/fight/enemies.ts';
-import { endTurn, playTurn, shoot, step } from '../../src/game/fight/fight.ts';
+import { endTurn, nextMove, playTurn, shoot, step } from '../../src/game/fight/fight.ts';
 import type { PlacedProp, PropId } from '../../src/game/fight/props.ts';
 import { labelsAt } from '../../src/game/fight/zones.ts';
 import { card, enemy, handOf, healths, play, random, withFirst } from '../helpers/fight.ts';
@@ -97,6 +97,15 @@ describe('enemy tricks', () => {
     assert.equal(leapt.fight.opponents[0].tile.row, 2);
     const dropped = endTurn(duel([], [], [{ name: 'Mine', drops: 'fuel-cell' }]), random);
     assert.deepEqual(dropped.props.map(({ id, tile }) => [id, tile]), [['fuel-cell', at(1, 2)]]);
+  });
+
+  test('one attack can only have so many props in the room', () => {
+    let fight = { ...duel([], [], [{ name: 'Mine', drops: 'fuel-cell', block: 1 }]), mostDrops: 2, tile: at(2, 2) };
+    for (let i = 0; i < 6; i++) fight = endTurn(fight, random);
+    assert.equal(fight.props.length, 2);
+    assert.equal(nextMove(fight, fight.opponents[0]).drops, undefined);
+    const shot = shoot(fight, fight.props[0], random);
+    assert.equal(nextMove(shot, shot.opponents[0]).drops, 'fuel-cell');
   });
 
   test('block never goes below zero with rust', () => {

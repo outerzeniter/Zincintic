@@ -19,6 +19,8 @@ export type Look = {
   blast: boolean;
   /** The color of a prop whose effect reaches it. */
   glow: Tint | null;
+  /** Only crossed on the way when a step slides. */
+  crossed: boolean;
   edge: 'step' | 'you' | 'target' | null;
 };
 
@@ -32,7 +34,7 @@ export function FloorTile({ floor, tile, look }: { floor: Floor; tile: Tile; loo
   const points = cornersOf(floor, tile, 0.04)
     .map(({ x, y }) => `${x.toFixed(1)},${y.toFixed(1)}`)
     .join(' ');
-  const { fog, danger, struck, blast, glow, edge } = look;
+  const { fog, danger, struck, blast, glow, crossed, edge } = look;
   const color = danger ? TINTS.hot : colors.heading;
   return (
     <>
@@ -41,9 +43,9 @@ export function FloorTile({ floor, tile, look }: { floor: Floor; tile: Tile; loo
         points={points}
         fill={struck ? TINTS.hot : color}
         fillOpacity={struck ? 0.75 : danger ? 0.3 : 0.06}
-        stroke={edge ? EDGES[edge] : danger ? TINTS.hot : fog === null ? LINE_COLOR : 'none'}
+        stroke={edge ? EDGES[edge] : crossed ? EDGES.step : danger ? TINTS.hot : fog === null ? LINE_COLOR : 'none'}
         strokeWidth={edge ? 2 : 1}
-        strokeDasharray={edge === 'step' ? '5 3' : undefined}
+        strokeDasharray={edge === 'step' ? '5 3' : crossed && !edge ? '2 7' : undefined}
       />
       {fog !== null && <Polygon points={points} fill={FOG_COLOR} fillOpacity={fog} />}
       {glow && <Polygon points={points} fill={TINTS[glow]} fillOpacity={danger ? 0.08 : 0.22} />}

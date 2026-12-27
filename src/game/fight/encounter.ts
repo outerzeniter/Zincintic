@@ -2,13 +2,13 @@ import { equipment } from '../items/items.ts';
 import { type Reward, rollReward } from '../items/rewards.ts';
 import type { Save } from '../save/save.ts';
 import type { Day } from '../study/dates.ts';
-import { bossFor, circuitById, enemiesFor, helpersFor } from '../world/circuits.ts';
+import { bossFor, type Circuit, circuitById, enemiesFor, helpersFor } from '../world/circuits.ts';
 import { classById } from '../world/classes.ts';
 import { dailyChange } from '../world/daily.ts';
-import { SMALL } from './board.ts';
 import type { Enemy } from './enemies.ts';
 import type { Fight, Random } from './fight.ts';
 import { startFight } from './fight.ts';
+import type { PropId } from './props.ts';
 
 /** Sets up the fight behind the open door, with today's change applied. */
 export function openRoom(save: Save, today: Day, random: Random): Fight | null {
@@ -20,16 +20,8 @@ export function openRoom(save: Save, today: Day, random: Random): Fight | null {
   const visit = { room: save.room, classId, seed };
   const changed = (enemy: Enemy) => ({ ...enemy, health: Math.round(enemy.health * (change.enemyHealth ?? 1)) });
   const boss = bossFor(circuit, laps, visit);
-  const { always, sometimes, special } = circuit.props;
-  const { size, sight } = classById(classId);
-  // As crowded as a small room, however big it is.
-  const sets = Math.round((size.columns * size.rows) / (SMALL.columns * SMALL.rows));
-  const firstSpecial = Math.floor(random() * special.length);
-  const props = Array.from({ length: sets }, (_, index) => [
-    ...special[(firstSpecial + index) % special.length],
-    ...always,
-    sometimes[Math.floor(random() * sometimes.length)],
-  ]).flat();
+  const { size, sight, props: most, drops } = classById(classId);
+  const props = pickProps(circuit.props, most, random);
   const { deck, perks, maxHealth } = equipment(save.items, save.loadout);
   return startFight(
     {
@@ -43,9 +35,26 @@ export function openRoom(save: Save, today: Day, random: Random): Fight | null {
       slick: circuit.slick,
       size,
       sight,
+      mostDrops: drops,
     },
     random,
   );
+}
+
+/** Special props first, then the usual ones, until the room has as many as it can hold. */
+function pickProps({ always, sometimes, special }: Circuit['props'], most: number, random: Random): PropId[] {
+  const props: PropId[] = [];
+  const first = Math.floor(random() * special.length);
+  for (let round = 0; props.length < most; round++) {
+    const groups = [
+      special[(first + round) % special.length],
+      ...always.map((id) => [id]),
+      [sometimes[Math.floor(random() * sometimes.length)]],
+    ];
+    // Props that belong together, such as two gates, only come together.
+    for (const group of groups) if (props.length + group.length <= most) props.push(...group);
+  }
+  return props;
 }
 
 export function rewardFor(save: Save, today: Day, random: Random): Reward | null {

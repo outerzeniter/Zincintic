@@ -31,15 +31,13 @@ function pathOf(fight: Fight, direction: Tile): Tile[] {
   return path;
 }
 
-/** Where one step can take you. */
-export const stepTiles = (fight: Fight): Tile[] =>
-  DIRECTIONS.flatMap((direction) => pathOf(fight, direction).slice(-1));
+/** The tiles that each step you can take crosses. The last one is where it ends. */
+export const stepPaths = (fight: Fight): Tile[][] =>
+  DIRECTIONS.map((direction) => pathOf(fight, direction)).filter((path) => path.length > 0);
 
 /** Goes to a tile one step away and picks up what is on the way there. */
 export function walkTo(fight: Fight, tile: Tile, random: Random): Fight {
-  const path = DIRECTIONS.map((direction) => pathOf(fight, direction)).find(
-    (tiles) => tiles.length > 0 && isSame(tiles[tiles.length - 1], tile),
-  );
+  const path = stepPaths(fight).find((tiles) => isSame(tiles[tiles.length - 1], tile));
   if (!path) return fight;
   const isOnPath = (prop: PlacedProp) =>
     propById(prop.id).gives !== undefined && path.some((crossed) => isSame(crossed, prop.tile));
@@ -231,7 +229,7 @@ export function leap(fight: Fight, index: number): Fight {
 }
 
 /** Puts a prop on a free corner next to you, where it can't shut you in. */
-export function dropProp(fight: Fight, id: PropId, random: Random): Fight {
+export function dropProp(fight: Fight, id: PropId, droppedBy: string, random: Random): Fight {
   const corners = tilesOf(fight.size).filter(
     ({ column, row }) =>
       Math.abs(column - fight.tile.column) === 1 && Math.abs(row - fight.tile.row) === 1
@@ -239,7 +237,7 @@ export function dropProp(fight: Fight, id: PropId, random: Random): Fight {
   );
   if (corners.length === 0) return fight;
   const tile = corners[Math.floor(random() * corners.length)];
-  return { ...fight, props: [...fight.props, { id, tile, hitsLeft: propById(id).hits ?? 1 }] };
+  return { ...fight, props: [...fight.props, { id, tile, hitsLeft: propById(id).hits ?? 1, droppedBy }] };
 }
 
 /** Not you, so the front row stays empty. */
